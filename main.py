@@ -4373,7 +4373,21 @@ def claim_role():
             )
             flash('Platba nenalezena. Odesláno administrátorovi.', 'warning')
         return redirect(url_for('claim_role'))
-    return render_public(HTML_CLAIM)
+    prefill_discord = ""
+    try:
+        cookie_tok = request.cookies.get('web_session_token') or request.cookies.get('admin_session_token')
+        if cookie_tok:
+            u = get_cached_session_user(cookie_tok)
+            if u:
+                prefill_discord = str(u.get("nick") or u.get("discord_id") or "")
+    except Exception:
+        pass
+    try:
+        claim_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "claim.html")
+        with open(claim_path, "r", encoding="utf-8") as f_cl:
+            return render_template_string(f_cl.read(), prefill_discord=prefill_discord)
+    except Exception:
+        return render_public(HTML_CLAIM)
 
 @app.route('/webhook/bmac', methods=['POST', 'OPTIONS'])
 def bmac_webhook():
