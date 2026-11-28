@@ -4371,7 +4371,7 @@ def claim_role():
                 "INSERT INTO supporters (name, discord_nick, amount, norm_val, message, tier, sys_note, status, created_at) VALUES (?, ?, 'Neznámá', 0, '', 1, 'Nezaznamenáno z BMAC.', 'manual_review', ?)",
                 [bmac_name, discord_nick, get_prague_time().strftime("%d.%m.%Y %H:%M")]
             )
-            flash('Platba nenalezena. Odesláno administrátorovi.', 'warning')
+            flash('Platba nebyla nalezena. Žádost byla odeslána administrátorovi k ruční kontrole – po ověření platby obdržíte role a výsledek vám přijde do DM na Discordu.', 'warning')
         return redirect(url_for('claim_role'))
     prefill_discord = ""
     try:
@@ -9229,8 +9229,14 @@ def reject_claim():
             from cloudflare_d1 import get_d1_client
             d1 = get_d1_client()
             ensure_d1_supporters_table(d1)
-            d1.execute("UPDATE supporters SET status = 'rejected', sys_note = ? WHERE id = ?", [request.form.get("sys_note", "Zamítnuto"), int(claim_id)])
+            rows = d1.execute("SELECT * FROM supporters WHERE id = ?", [int(claim_id)]) or []
+            rec = rows[0] if rows else {}
+            reason = request.form.get("sys_note", "Zamítnuto")
+            d1.execute("UPDATE supporters SET status = 'rejected', sys_note = ? WHERE id = ?", [reason, int(claim_id)])
             _invalidate_supporters_cache()
+            dn = rec.get("discord_nick") or ""
+            if dn and bot.loop and bot.loop.is_running() and bot.is_ready():
+                asyncio.run_coroutine_threadsafe(send_user_dm(dn, "❌ Žádost o VIP role zamítnuta", f"Vaše žádost o spárování podpory z Buy Me a Coffee byla po kontrole zamítnuta.\n\n**Důvod:** {reason}", 0xef4444), bot.loop)
             flash('Zamítnuto.', 'success')
         except: pass
     return redirect(url_for('dashboard_supporters'))
