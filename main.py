@@ -2505,6 +2505,128 @@ def send_log(title, description, color=0x38bdf8, channel_name="🖥️・datacor
     except Exception:
         pass
 
+
+ADMIN_D1_ALERT_DISCORD_ID = "719896287301992449"
+
+
+def _send_admin_quota_email(subject: str, body_text: str):
+    """Odešle nouzový e-mail administrátorovi při kritickém přiblížení limitu D1."""
+    if not SMTP_EMAIL or not SMTP_PASSWORD:
+        return False
+    try:
+        to_email = (os.environ.get("ADMIN_EMAIL") or "").strip()
+        if not to_email:
+            try:
+                rec = find_user_record(ADMIN_D1_ALERT_DISCORD_ID)
+                if rec and rec.get("email"):
+                    to_email = str(rec.get("email")).strip()
+            except Exception:
+                pass
+        if not to_email:
+            to_email = SMTP_EMAIL
+
+        from email.mime.text import MIMEText
+        from email.mime.multipart import MIMEMultipart
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = subject
+        msg["From"] = f"DataCore Bot <{SMTP_EMAIL}>"
+        msg["To"] = to_email
+        msg.attach(MIMEText(body_text, "plain", "utf-8"))
+
+        server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15)
+        server.login(SMTP_EMAIL, SMTP_PASSWORD)
+        server.sendmail(SMTP_EMAIL, to_email, msg.as_string())
+        server.quit()
+        print(f"[D1 ALERT EMAIL] Odeslán nouzový e-mail na {to_email}", flush=True)
+        return True
+    except Exception as e_mail:
+        print(f"[D1 ALERT EMAIL ERR] {e_mail}", flush=True)
+        return False
+
+
+def _send_status_limited_notice(stats: dict = None):
+    """Odešle do Discord kanálu 🛜・status oznámení o dočasném omezeném režimu."""
+    async def _post():
+        if not bot.is_ready():
+            return
+        ch = discord.utils.get(bot.get_all_channels(), name="🛜・status")
+        if not ch:
+            ch = discord.utils.get(bot.get_all_channels(), name="status")
+        if not ch:
+            for g in bot.guilds:
+                for tc in g.text_channels:
+                    if "status" in tc.name.lower():
+                        ch = tc
+                        break
+                if ch:
+                    break
+        if not ch:
+            return
+        desc = (
+            "Databáze Cloudflare D1 se přiblížila k dennímu limitu a systém dočasně přešel do "
+            "**úsporného nouzového režimu**, aby nedošlo k výpadku přihlášení ani mapy.\n\n"
+            "**Co funguje normálně:**\n"
+            "• Přihlašování, účty, Launcher a ověřování\n"
+            "• Základní živá mapa vozidel\n\n"
+            "**Dočasně pozastaveno do půlnoci UTC (00:00 UTC):**\n"
+            "• Statistiky linek a zastávek, logy stahování, doplňková historie vozoven/spojů a návštěvy\n\n"
+            "Jakmile se denní kvóta o půlnoci UTC obnoví, vše se automaticky vrátí do plného provozu."
+        )
+        embed = discord.Embed(
+            title="⚠️ Systém dočasně v omezeném režimu",
+            description=desc,
+            color=0xdc2626,
+            timestamp=get_prague_time(),
+        )
+        embed.set_footer(text="Ochrana kvóty databáze • Automatické hlášení")
+        await ch.send(embed=embed)
+
+    try:
+        b_loop = get_bot_loop()
+        if bot.is_ready() and b_loop and b_loop.is_running():
+            asyncio.run_coroutine_threadsafe(_post(), b_loop)
+    except Exception as e_st:
+        print(f"[D1 STATUS NOTICE ERR] {e_st}", flush=True)
+
+
+def send_d1_quota_alert(tier: int, title: str, description: str, stats: dict = None):
+    """Vícekanálový alert při blížícím se vyčerpání Cloudflare D1 kvóty (Tier 1 = log, Tier 2 = log + status + DM + email)."""
+    color = 0xf59e0b if tier == 1 else 0xdc2626
+    send_log(f"📊 Databáze D1: {title}", description, color=color, channel_name="🖥️・datacore-logs")
+
+    if tier >= 2:
+        _send_status_limited_notice(stats=stats)
+        try:
+            b_loop = get_bot_loop()
+            if bot.is_ready() and b_loop and b_loop.is_running():
+                dm_desc = (
+                    f"⚠️ **OKAMŽITÁ POZORNOST:** Cloudflare D1 kvóta je na kritické úrovni (85 %+)!\n\n"
+                    f"{description}\n\n"
+                    f"Systém automaticky zakázal statistiky/logy/historii a nechal běžet jen **základní účty a mapu**. "
+                    f"Byl také informován kanál `#🛜・status` a odeslán záložní e-mail."
+                )
+                asyncio.run_coroutine_threadsafe(
+                    send_user_dm(
+                        ADMIN_D1_ALERT_DISCORD_ID,
+                        "🚨 KRITICKÝ LIMIT D1 — NOUZOVÝ REŽIM",
+                        dm_desc,
+                        color=0xdc2626,
+                        is_admin_direct=True,
+                    ),
+                    b_loop,
+                )
+        except Exception as e_dm:
+            print(f"[D1 ALERT DM ERR] {e_dm}", flush=True)
+
+        email_body = (
+            f"POZOR — DataCoreBot přepnul databázi Cloudflare D1 do NOUZOVÉHO REŽIMU (85 %+ denní kvóty).\n\n"
+            f"{description}\n\n"
+            f"Co zůstalo zapnuté: pouze základní účty/přihlašování a základní mapa.\n"
+            f"Dočasně vypnuto do 00:00 UTC: statistiky, logy stahování, historie a doplňkové zápisy.\n"
+            f"Status byl oznámen i na Discordu v kanálu 🛜・status."
+        )
+        _send_admin_quota_email("[KRITICKÉ] DataCoreBot D1 limit 85%+ — nouzový režim", email_body)
+
 async def async_send_discord_update_announcement(version_name, current_build, changelog="", target_role="User", patch_url="", update_type="patch", file_url=""):
     if not bot.is_ready():
         print("[ANNOUNCEMENT ERR] Discord bot neni online!", flush=True)
@@ -3261,9 +3383,15 @@ def api_submit_stats():
     except Exception as e_loc:
         print(f"[STATS] Chyba lokálního zápisu: {e_loc}", flush=True)
 
-    # 2. Pokus o zápis do Supabase (pokud je dostupný a povolený)
+    # 2. Pokus o zápis do D1 (při Tier >= 1 šetříme kvótu a statistiky necháváme jen lokálně v SQLite)
+    try:
+        from cloudflare_d1 import get_d1_protection_tier
+        _d1_tier_stats = get_d1_protection_tier()
+    except Exception:
+        _d1_tier_stats = 0
+
     db = get_db()
-    if db:
+    if db and _d1_tier_stats == 0:
         try:
             line_res = db.table("stats_lines").select("*").eq("line_name", line).execute().data
             if line_res: db.table("stats_lines").update({"play_count": int(line_res[0].get("play_count", 0)) + 1}).eq("id", line_res[0]["id"]).execute()
@@ -4914,6 +5042,10 @@ def api_silent_check():
         return _cors_jsonify({"status": "success", "app_id": str(user.get("app_id", ""))})
     except Exception as e: return _cors_jsonify({"status": "error", "message": str(e)})
 
+_APP_PING_BUFFER = {}
+_APP_PING_LOCK = threading.Lock()
+
+
 @app.route('/api/app_ping', methods=['POST', 'OPTIONS'], strict_slashes=False)
 def api_app_ping():
     if request.method == 'OPTIONS': return _cors_jsonify({})
@@ -4925,18 +5057,32 @@ def api_app_ping():
     db = get_db()
     if not db: return _cors_jsonify({"status": "error"})
     try:
+        try:
+            from cloudflare_d1 import get_d1_protection_tier
+            d1_tier = get_d1_protection_tier()
+        except Exception:
+            d1_tier = 0
+
+        now_ts = time.time()
         now_str = get_prague_time().strftime("%d.%m.%Y %H:%M:%S")
         if discord_id.startswith("email-"):
             user_id = discord_id.split("-")[1]
             user_resp = db.table("users").select("launch_count, total_time, discord_id, role").eq("id", user_id).execute()
         else:
             user_resp = db.table("users").select("launch_count, total_time, discord_id, role").eq("discord_id", discord_id).execute()
-        
+
         if not user_resp.data: return _cors_jsonify({"status": "error", "reason": "not_found"})
-        updates = {"last_active": now_str, "is_online": True}
+        buf_key = f"{discord_id}:{session_id}" if session_id else discord_id
+
         if action == "start":
-            updates["launch_count"] = (user_resp.data[0].get("launch_count") or 0) + 1
+            updates = {
+                "last_active": now_str,
+                "is_online": True,
+                "launch_count": (user_resp.data[0].get("launch_count") or 0) + 1,
+            }
             new_session_id = str(uuid.uuid4())
+            with _APP_PING_LOCK:
+                _APP_PING_BUFFER[f"{discord_id}:{new_session_id}"] = {"pending_mins": 0, "last_flush": now_ts}
             db.table("app_sessions").insert({
                 "session_id": new_session_id,
                 "discord_id": discord_id,
@@ -4949,12 +5095,12 @@ def api_app_ping():
             else:
                 db.table("users").update(updates).eq("discord_id", discord_id).execute()
             return _cors_jsonify({"status": "ok", "session_id": new_session_id, "roles": [user_resp.data[0].get("role", "User")]})
+
         elif action == "ping":
-            updates["total_time"] = (user_resp.data[0].get("total_time") or 0) + 1
-            if session_id:
-                db.table("app_sessions").update({"end_time": now_str}).eq("session_id", session_id).execute()
-            else:
+            need_new_session = not bool(session_id)
+            if need_new_session:
                 session_id = str(uuid.uuid4())
+                buf_key = f"{discord_id}:{session_id}"
                 db.table("app_sessions").insert({
                     "session_id": session_id,
                     "discord_id": discord_id,
@@ -4962,17 +5108,57 @@ def api_app_ping():
                     "end_time": now_str,
                     "version": app_ver
                 }).execute()
+
+            # V Tier 2 (nouzový režim) nezapisujeme průběžné minutové pingy do D1 vůbec
+            if d1_tier >= 2:
+                return _cors_jsonify({"status": "ok", "session_id": session_id})
+
+            # V Tier 0 zapisujeme do DB max 1x za 5 min (300 s), v Tier 1 max 1x za 10 min (600 s)
+            flush_interval = 600.0 if d1_tier == 1 else 300.0
+            mins_to_flush = 0
+            with _APP_PING_LOCK:
+                entry = _APP_PING_BUFFER.get(buf_key)
+                if entry is None:
+                    entry = {"pending_mins": 0, "last_flush": now_ts if not need_new_session else 0.0}
+                    _APP_PING_BUFFER[buf_key] = entry
+                entry["pending_mins"] += 1
+                if (now_ts - entry["last_flush"]) >= flush_interval:
+                    mins_to_flush = entry["pending_mins"]
+                    entry["pending_mins"] = 0
+                    entry["last_flush"] = now_ts
+
+            if mins_to_flush == 0:
+                return _cors_jsonify({"status": "ok", "session_id": session_id})
+
+            updates = {
+                "last_active": now_str,
+                "is_online": True,
+                "total_time": (user_resp.data[0].get("total_time") or 0) + mins_to_flush,
+            }
+            if session_id and not need_new_session:
+                db.table("app_sessions").update({"end_time": now_str}).eq("session_id", session_id).execute()
+
         elif action == "stop":
-            updates["is_online"] = False
-            updates["admin_bypass"] = False
+            with _APP_PING_LOCK:
+                entry = _APP_PING_BUFFER.pop(buf_key, None)
+                pending = entry["pending_mins"] if entry else 0
+            updates = {
+                "last_active": now_str,
+                "is_online": False,
+                "admin_bypass": False,
+            }
+            if pending > 0:
+                updates["total_time"] = (user_resp.data[0].get("total_time") or 0) + pending
             if session_id:
                 db.table("app_sessions").update({"end_time": now_str}).eq("session_id", session_id).execute()
-        
+        else:
+            updates = {"last_active": now_str, "is_online": True}
+
         if discord_id.startswith("email-"):
             db.table("users").update(updates).eq("id", user_id).execute()
         else:
             db.table("users").update(updates).eq("discord_id", discord_id).execute()
-        
+
         return _cors_jsonify({"status": "ok", "session_id": session_id})
     except Exception as e: return _cors_jsonify({"status": "error", "reason": "db_error", "message": str(e)})
 

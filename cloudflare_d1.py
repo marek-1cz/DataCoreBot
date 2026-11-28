@@ -25,10 +25,28 @@ _D1_ENDPOINT = (
     f"/d1/database/{CF_D1_DATABASE_ID}/query"
 )
 
+import re
+
 # Bezpečné denní stropy (Cloudflare Free Tier má 100k zápisů a 5M čtení)
-MAX_DAILY_WRITES = 85_000   # 85% kvóty - bezpečný limit, aby Cloudflare nikdy neposlal varování
-MAX_DAILY_READS = 4_000_000 # 80% kvóty čtení
+D1_FREE_DAILY_WRITES = 100_000
+D1_FREE_DAILY_READS = 5_000_000
+TIER1_WRITE_THRESHOLD = 65_000     # 65 % -> varování + prodloužení intervalů
+TIER1_READ_THRESHOLD = 3_250_000   # 65 % -> varování + prodloužení intervalů
+MAX_DAILY_WRITES = 85_000          # 85 % -> nouzový režim (blokuje vše kromě základu)
+MAX_DAILY_READS = 4_250_000        # 85 % -> nouzový režim (blokuje vše kromě základu)
+ESSENTIAL_RESERVE_WRITES = 98_000  # 98 % -> tvrdý strop i pro základní účty/mapu
+ESSENTIAL_RESERVE_READS = 4_900_000
 BUDGET_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "d1_budget.json")
+
+# Základní tabulky nutné pro účty, přihlášení a základní funkčnost mapy v nouzovém režimu (Tier 2)
+ESSENTIAL_D1_TABLES = frozenset({
+    "users",
+    "app_sessions",
+    "settings",
+    "software_versions",
+    "supporters",
+    "spz_registry",
+})
 
 _last_alerts = {
     "hourly_write_90": None,        # (date_utc, hour_utc)
@@ -40,11 +58,33 @@ _last_alerts = {
     "daily_read_90": None,          # date_utc
     "daily_read_exceeded": None,    # date_utc
     "circuit_breaker_read": None,   # (date_utc, hour_utc)
-    "circuit_breaker_write": None   # (date_utc, hour_utc)
+    "circuit_breaker_write": None,  # (date_utc, hour_utc)
+    "tier1_warning": None,          # date_utc
+    "tier2_survival": None,         # date_utc
 }
 
-def _send_budget_alert(level: str, title: str, description: str, color=0xf59e0b):
-    """Zaznamená alert o budgetu do datacorebot systémového logu i na Discord."""
+
+def is_essential_d1_table(table_name: str) -> bool:
+    if not table_name:
+        return False
+    return str(table_name).strip().strip('"').strip("'").lower() in ESSENTIAL_D1_TABLES
+
+
+def is_essential_d1_sql(sql: str) -> bool:
+    if not sql:
+        return False
+    m = re.search(
+        r'\b(?:FROM|INTO|UPDATE|REPLACE\s+INTO)\s+["\']?([a-zA-Z0-9_]+)["\']?',
+        sql,
+        re.IGNORECASE,
+    )
+    if not m:
+        return False
+    return m.group(1).lower() in ESSENTIAL_D1_TABLES
+
+
+def _send_budget_alert(level: str, title: str, description: str, color=0xf59e0b, tier: int = 0, stats: dict = None):
+    """Zaznamená alert o budgetu do systémového logu i na Discord (asynchronně, v Tier 2 také status + DM + email)."""
     import sys
     try:
         im = sys.modules.get("interaktivnimapa")
@@ -55,19 +95,26 @@ def _send_budget_alert(level: str, title: str, description: str, color=0xf59e0b)
     except Exception:
         print(f"[D1 BUDGET {level.upper()}] {title} - {description}", flush=True)
 
-    try:
-        main_mod = sys.modules.get("main") or sys.modules.get("__main__")
-        if main_mod and hasattr(main_mod, "send_log"):
-            main_mod.send_log(f"📊 Databáze D1: {title}", description, color=color, channel_name="🖥️・datacore-logs")
-    except Exception as e_ds:
-        print(f"[D1 BUDGET DISCORD ERR] {e_ds}", flush=True)
+    def _dispatch():
+        try:
+            main_mod = sys.modules.get("main") or sys.modules.get("__main__")
+            if not main_mod:
+                return
+            if tier >= 1 and hasattr(main_mod, "send_d1_quota_alert"):
+                main_mod.send_d1_quota_alert(tier, title, description, stats=stats)
+            elif hasattr(main_mod, "send_log"):
+                main_mod.send_log(f"📊 Databáze D1: {title}", description, color=color, channel_name="🖥️・datacore-logs")
+        except Exception as e_ds:
+            print(f"[D1 BUDGET DISCORD ERR] {e_ds}", flush=True)
+
+    threading.Thread(target=_dispatch, daemon=True, name="D1AlertDispatch").start()
 
 
 class D1BudgetTracker:
-    """Sleduje a řídí denní spotřebu D1 operací s rozvržením do hodin (hourly pacing)."""
+    """Sleduje a řídí denní spotřebu D1 operací s rozvržením do hodin (hourly pacing) a dvoustupňovou pojistkou."""
 
     def __init__(self):
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self.data = {
             "date_utc": "",
             "rows_written": 0,
@@ -131,18 +178,94 @@ class D1BudgetTracker:
             if self.data.get("date_utc") != self._today_utc():
                 self._reset()
 
-    def can_read(self) -> bool:
+    def get_protection_tier(self) -> int:
+        """0 = normální provoz, 1 = varování/zpomalení (>=65 %), 2 = nouzový režim (>=85 % nebo blokace)."""
         self.check_reset()
         now = time.time()
         with self._lock:
-            if now < self.data.get("read_blocked_until", 0.0):
-                return False
+            written = self.data.get("rows_written", 0)
+            reads = self.data.get("rows_read", 0)
+            if (
+                written >= MAX_DAILY_WRITES
+                or reads >= MAX_DAILY_READS
+                or now < self.data.get("write_blocked_until", 0.0)
+                or now < self.data.get("read_blocked_until", 0.0)
+            ):
+                return 2
+            if written >= TIER1_WRITE_THRESHOLD or reads >= TIER1_READ_THRESHOLD:
+                return 1
+            return 0
+
+    def _check_tier_alerts(self):
+        date_today = self._today_utc()
+        written = self.data.get("rows_written", 0)
+        reads = self.data.get("rows_read", 0)
+        now = time.time()
+        stats = {
+            "date_utc": date_today,
+            "rows_written": written,
+            "rows_read": reads,
+            "write_pct": round((written / D1_FREE_DAILY_WRITES) * 100, 1),
+            "read_pct": round((reads / D1_FREE_DAILY_READS) * 100, 1),
+        }
+        is_tier2 = (
+            written >= MAX_DAILY_WRITES
+            or reads >= MAX_DAILY_READS
+            or now < self.data.get("write_blocked_until", 0.0)
+            or now < self.data.get("read_blocked_until", 0.0)
+        )
+        if is_tier2:
+            if _last_alerts.get("tier2_survival") != date_today:
+                _last_alerts["tier2_survival"] = date_today
+                _send_budget_alert(
+                    "critical",
+                    "NOUZOVÝ REŽIM D1 (85 %+ kvóty) — omezený provoz",
+                    (
+                        f"Dnešní využití D1 dosáhlo kritické úrovně:\n"
+                        f"• Zápisy: **{written:,} / {D1_FREE_DAILY_WRITES:,}** ({stats['write_pct']} %)\n"
+                        f"• Čtení: **{reads:,} / {D1_FREE_DAILY_READS:,}** ({stats['read_pct']} %)\n\n"
+                        f"Veškeré statistiky, logy a nekritické operace jsou do resetu (00:00 UTC) pozastaveny. "
+                        f"Běží pouze základní účty a základní mapa."
+                    ),
+                    color=0xdc2626,
+                    tier=2,
+                    stats=stats,
+                )
+        elif written >= TIER1_WRITE_THRESHOLD or reads >= TIER1_READ_THRESHOLD:
+            if _last_alerts.get("tier1_warning") != date_today:
+                _last_alerts["tier1_warning"] = date_today
+                _send_budget_alert(
+                    "warning",
+                    "Blíží se denní limit D1 (65 %+ kvóty) — zpomalení intervalů",
+                    (
+                        f"Aktivováno automatické šetření databáze Cloudflare D1:\n"
+                        f"• Zápisy: **{written:,} / {D1_FREE_DAILY_WRITES:,}** ({stats['write_pct']} %)\n"
+                        f"• Čtení: **{reads:,} / {D1_FREE_DAILY_READS:,}** ({stats['read_pct']} %)\n\n"
+                        f"Prodlužuji intervaly zápisů (pingy, vozovny, parked state) a omezuju statistiky."
+                    ),
+                    color=0xf59e0b,
+                    tier=1,
+                    stats=stats,
+                )
+
+    def can_read(self, essential: bool = False) -> bool:
+        self.check_reset()
+        now = time.time()
+        with self._lock:
             reads = self.data.get("rows_read", 0)
             self._check_read_budget_alerts(reads)
+            self._check_tier_alerts()
+            if now < self.data.get("read_blocked_until", 0.0):
+                # Tvrdá blokace od Cloudflare API -> blokovat vše; při lokálním dosažení 85% nechat základ do 98%
+                if self.data.get("cf_read_hard_blocked", False):
+                    return False
+                return bool(essential and reads < ESSENTIAL_RESERVE_READS)
+            if essential:
+                return reads < ESSENTIAL_RESERVE_READS
             if reads >= MAX_DAILY_READS:
                 return False
 
-            # Hourly pacing: rozvržení povoleného budgetu čtení (max 4M denně)
+            # Hourly pacing: rozvržení povoleného budgetu čtení (max 4.25M denně)
             hour_utc = datetime.now(timezone.utc).hour
             hourly_budget = MAX_DAILY_READS / 24.0
             allowed_now = min(MAX_DAILY_READS, int((hour_utc + 1) * hourly_budget * 1.5) + 50_000)
@@ -252,14 +375,19 @@ class D1BudgetTracker:
                     color=0xdc2626
                 )
 
-    def can_write(self) -> bool:
+    def can_write(self, essential: bool = False) -> bool:
         self.check_reset()
         now = time.time()
         with self._lock:
-            if now < self.data.get("write_blocked_until", 0.0):
-                return False
             written = self.data.get("rows_written", 0)
             self._check_budget_alerts(written)
+            self._check_tier_alerts()
+            if now < self.data.get("write_blocked_until", 0.0):
+                if self.data.get("cf_write_hard_blocked", False):
+                    return False
+                return bool(essential and written < ESSENTIAL_RESERVE_WRITES)
+            if essential:
+                return written < ESSENTIAL_RESERVE_WRITES
             if written >= MAX_DAILY_WRITES:
                 return False
 
@@ -277,6 +405,7 @@ class D1BudgetTracker:
             self.data["rows_written"] = self.data.get("rows_written", 0) + max(1, count)
             self._save_unlocked()
             self._check_budget_alerts(self.data["rows_written"])
+            self._check_tier_alerts()
 
     def record_read(self, count: int = 1):
         self.check_reset()
@@ -284,11 +413,15 @@ class D1BudgetTracker:
             self.data["rows_read"] = self.data.get("rows_read", 0) + max(1, count)
             self._save_unlocked()
             self._check_read_budget_alerts(self.data["rows_read"])
+            self._check_tier_alerts()
 
-    def block_read_until(self, ts: float, reason: str = "vyčerpán limit čtení"):
+    def block_read_until(self, ts: float, reason: str = "vyčerpán limit čtení", hard: bool = False):
         with self._lock:
             self.data["read_blocked_until"] = ts
+            if hard:
+                self.data["cf_read_hard_blocked"] = True
             self._save_unlocked()
+            self._check_tier_alerts()
         hour_utc = datetime.now(timezone.utc).hour
         date_today = self._today_utc()
         if _last_alerts.get("circuit_breaker_read") != (date_today, hour_utc):
@@ -301,10 +434,13 @@ class D1BudgetTracker:
                 color=0xef4444
             )
 
-    def block_write_until(self, ts: float, reason: str = "vyčerpán limit zápisů"):
+    def block_write_until(self, ts: float, reason: str = "vyčerpán limit zápisů", hard: bool = False):
         with self._lock:
             self.data["write_blocked_until"] = ts
+            if hard:
+                self.data["cf_write_hard_blocked"] = True
             self._save_unlocked()
+            self._check_tier_alerts()
         hour_utc = datetime.now(timezone.utc).hour
         date_today = self._today_utc()
         if _last_alerts.get("circuit_breaker_write") != (date_today, hour_utc):
@@ -406,8 +542,8 @@ class D1Client:
                 sec_left = self._calc_utc_midnight_pause()
                 now_ts = time.time()
                 until_ts = now_ts + sec_left
-                self.budget.block_read_until(until_ts, reason="vyčerpáno 5M čtení na Cloudflare")
-                self.budget.block_write_until(until_ts, reason="Cloudflare D1 čtení blokováno do 00:05 UTC")
+                self.budget.block_read_until(until_ts, reason="vyčerpáno 5M čtení na Cloudflare", hard=True)
+                self.budget.block_write_until(until_ts, reason="Cloudflare D1 čtení blokováno do 00:05 UTC", hard=True)
                 if now_ts - self._last_cb_log > 600:
                     self._last_cb_log = now_ts
                     print(f"[D1] Aktivován circuit breaker (vyčerpán denní limit čtení). Blokuji D1 do 00:05 UTC ({sec_left//60} min). Čtení i zápisy běží z lokální SQLite DB.", flush=True)
@@ -415,7 +551,7 @@ class D1Client:
                 sec_left = self._calc_utc_midnight_pause()
                 now_ts = time.time()
                 until_ts = now_ts + sec_left
-                self.budget.block_write_until(until_ts, reason="Cloudflare API limit zápisů vyčerpán")
+                self.budget.block_write_until(until_ts, reason="Cloudflare API limit zápisů vyčerpán", hard=True)
                 if now_ts - self._last_cb_log > 600:
                     self._last_cb_log = now_ts
                     print(f"[D1] Aktivován write circuit breaker (vyčerpán limit zápisů). Ukládám zápisy do lokální d1_sync_queue.", flush=True)
@@ -445,8 +581,8 @@ class D1Client:
                 sec_left = self._calc_utc_midnight_pause()
                 now_ts = time.time()
                 until_ts = now_ts + sec_left
-                self.budget.block_read_until(until_ts, reason="vyčerpáno 5M čtení na Cloudflare")
-                self.budget.block_write_until(until_ts, reason="Cloudflare D1 blokováno do 00:05 UTC")
+                self.budget.block_read_until(until_ts, reason="vyčerpáno 5M čtení na Cloudflare", hard=True)
+                self.budget.block_write_until(until_ts, reason="Cloudflare D1 blokováno do 00:05 UTC", hard=True)
                 if now_ts - self._last_cb_log > 600:
                     self._last_cb_log = now_ts
                     print(f"[D1] API limit čtení - blokace D1 do 00:05 UTC.", flush=True)
@@ -475,10 +611,11 @@ class D1Client:
 
         return rows
 
-    def execute(self, sql: str, params=None) -> list:
+    def execute(self, sql: str, params=None, essential: bool | None = None) -> list:
         """Spustí jeden SQL dotaz s cache pro SELECT, budget limiterem a frontou pro zápis."""
         sql_clean = sql.strip()
         is_select = sql_clean.upper().startswith("SELECT")
+        is_ess = is_essential_d1_sql(sql_clean) if essential is None else bool(essential)
         p_list = list(params) if params else []
 
         if is_select:
@@ -491,7 +628,7 @@ class D1Client:
                     return list(entry[1])
 
             # 2. Kontrola circuit breaku pro čtení
-            if not self.budget.can_read():
+            if not self.budget.can_read(essential=is_ess):
                 if now - self._last_read_block_log > 600:
                     self._last_read_block_log = now
                     print(f"[D1] Čtení z D1 je pozastaveno (šetří se limit kvóty). Dotaz přeskakuji.", flush=True)
@@ -528,9 +665,10 @@ class D1Client:
         else:
             # Zápisový příkaz (INSERT, UPDATE, DELETE)
             self._invalidate_cache()
-            if not self.budget.can_write():
-                # Zápis přesměrujeme do vyrovnávací SQLite fronty
-                self._enqueue_write("", "execute", {"sql": sql_clean, "params": p_list})
+            if not self.budget.can_write(essential=is_ess):
+                # V nouzovém režimu (Tier 2) nefrontujeme nekritické tabulky (statistiky/logy/historii), ať nezahlcují zítřejší kvótu
+                if self.budget.get_protection_tier() < 2 or is_ess:
+                    self._enqueue_write("", "execute", {"sql": sql_clean, "params": p_list})
                 return []
 
             payload = {"sql": sql_clean, "params": p_list}
@@ -553,8 +691,10 @@ class D1Client:
     def insert(self, table: str, row_dict: dict, return_id: bool = False):
         """Vloží jeden řádek do D1 nebo zařadí do SQLite fronty."""
         self._invalidate_cache()
-        if not self.budget.can_write():
-            self._enqueue_write(table, "insert", {"data": row_dict})
+        is_ess = is_essential_d1_table(table)
+        if not self.budget.can_write(essential=is_ess):
+            if self.budget.get_protection_tier() < 2 or is_ess:
+                self._enqueue_write(table, "insert", {"data": row_dict})
             return None
 
         cols = list(row_dict.keys())
@@ -564,23 +704,26 @@ class D1Client:
         params = [row_dict[c] for c in cols]
 
         try:
-            rows = self.execute(sql, params)
+            rows = self.execute(sql, params, essential=is_ess)
             if rows and isinstance(rows, list) and len(rows) > 0 and isinstance(rows[0], dict):
                 return rows[0].get("id")
             # Pokud se nevrátilo id přímo a volající ho výslovně požaduje, zkusíme last_insert_rowid
-            if return_id and self.budget.can_read():
-                last = self.execute("SELECT last_insert_rowid() AS id")
+            if return_id and self.budget.can_read(essential=is_ess):
+                last = self.execute("SELECT last_insert_rowid() AS id", essential=is_ess)
                 if last and isinstance(last, list) and len(last) > 0 and isinstance(last[0], dict):
                     return last[0].get("id")
             return None
         except Exception:
-            self._enqueue_write(table, "insert", {"data": row_dict})
+            if self.budget.get_protection_tier() < 2 or is_ess:
+                self._enqueue_write(table, "insert", {"data": row_dict})
             return None
 
     def upsert(self, table: str, row_dict: dict, conflict_col: str = None):
         """INSERT OR REPLACE INTO table nebo zařadí do SQLite fronty."""
-        if not self.budget.can_write():
-            self._enqueue_write(table, "upsert", {"data": row_dict, "conflict_col": conflict_col})
+        is_ess = is_essential_d1_table(table)
+        if not self.budget.can_write(essential=is_ess):
+            if self.budget.get_protection_tier() < 2 or is_ess:
+                self._enqueue_write(table, "upsert", {"data": row_dict, "conflict_col": conflict_col})
             return None
 
         cols = list(row_dict.keys())
@@ -590,22 +733,25 @@ class D1Client:
         params = [row_dict[c] for c in cols]
 
         try:
-            rows = self.execute(sql, params)
+            rows = self.execute(sql, params, essential=is_ess)
             if rows and isinstance(rows, list) and len(rows) > 0 and isinstance(rows[0], dict):
                 return rows[0].get("id")
             return None
         except Exception:
-            self._enqueue_write(table, "upsert", {"data": row_dict, "conflict_col": conflict_col})
+            if self.budget.get_protection_tier() < 2 or is_ess:
+                self._enqueue_write(table, "upsert", {"data": row_dict, "conflict_col": conflict_col})
             return None
 
     def update(self, table: str, set_dict: dict, where_col: str, where_val):
         """UPDATE table SET ... WHERE where_col = where_val nebo zařadí do SQLite fronty."""
-        if not self.budget.can_write():
-            self._enqueue_write(table, "update", {
-                "data": set_dict,
-                "where_col": where_col,
-                "where_val": where_val
-            })
+        is_ess = is_essential_d1_table(table)
+        if not self.budget.can_write(essential=is_ess):
+            if self.budget.get_protection_tier() < 2 or is_ess:
+                self._enqueue_write(table, "update", {
+                    "data": set_dict,
+                    "where_col": where_col,
+                    "where_val": where_val
+                })
             return []
 
         set_parts = ", ".join([f"{k} = ?" for k in set_dict.keys()])
@@ -613,13 +759,14 @@ class D1Client:
         params = list(set_dict.values()) + [where_val]
 
         try:
-            return self.execute(sql, params)
+            return self.execute(sql, params, essential=is_ess)
         except Exception:
-            self._enqueue_write(table, "update", {
-                "data": set_dict,
-                "where_col": where_col,
-                "where_val": where_val
-            })
+            if self.budget.get_protection_tier() < 2 or is_ess:
+                self._enqueue_write(table, "update", {
+                    "data": set_dict,
+                    "where_col": where_col,
+                    "where_val": where_val
+                })
             return []
 
     def select(
@@ -757,3 +904,27 @@ def is_d1_available() -> bool:
         return not client.is_blocked()
     except Exception as e:
         return False
+
+
+def get_d1_protection_tier() -> int:
+    """Vrátí 0 (normál), 1 (varování >=65 % kvóty), 2 (nouzový režim >=85 %)."""
+    try:
+        return get_d1_client().budget.get_protection_tier()
+    except Exception:
+        return 0
+
+
+def get_d1_budget_summary() -> dict:
+    """Vrátí přehled čerpání denní kvóty D1."""
+    try:
+        stats = get_d1_client().budget.get_stats()
+        written = stats.get("rows_written", 0)
+        reads = stats.get("rows_read", 0)
+        return {
+            **stats,
+            "tier": get_d1_protection_tier(),
+            "write_pct": round((written / D1_FREE_DAILY_WRITES) * 100, 1),
+            "read_pct": round((reads / D1_FREE_DAILY_READS) * 100, 1),
+        }
+    except Exception:
+        return {"tier": 0, "rows_written": 0, "rows_read": 0, "write_pct": 0.0, "read_pct": 0.0}

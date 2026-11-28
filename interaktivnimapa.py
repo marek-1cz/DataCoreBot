@@ -7594,7 +7594,17 @@ class BusFusionEngine:
         except Exception:
             pass
 
-        if force_db or (now_ts - getattr(self, "last_db_save", 0)) >= 30.0:
+        try:
+            from cloudflare_d1 import get_d1_protection_tier
+            _map_d1_tier = get_d1_protection_tier()
+        except Exception:
+            _map_d1_tier = 0
+
+        if _map_d1_tier >= 2 and not force_db:
+            return
+
+        _save_interval = 900.0 if _map_d1_tier >= 1 else 300.0
+        if force_db or (now_ts - getattr(self, "last_db_save", 0)) >= _save_interval:
             db_c = db_client or get_db_client()
             if db_c:
                 def _do_db_save(p_load, cur_ts):

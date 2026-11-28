@@ -253,13 +253,51 @@ _TABLE_TTLS = {
     "spz_cache": 30            # 30 sekund
 }
 
+_D1_ROUTED_TABLES = frozenset({
+    "users", "app_sessions", "settings", "software_versions", "supporters",
+    "feedback", "bus_notifications", "app_messages", "read_messages",
+    "team", "pending_roles", "bot_settings",
+    "gtfs_feed_versions", "gtfs_line_updates",
+    "depot_zones", "stop_overrides", "route_stop_overrides", "custom_routes",
+    "depot_history",
+    "stats_lines", "stats_stops", "user_stats_lines", "user_stats_stops",
+    "download_logs", "page_visits",
+})
+_D1_ANALYTICS_TABLES = frozenset({
+    "stats_lines", "stats_stops", "user_stats_lines", "user_stats_stops",
+    "download_logs", "page_visits", "read_messages",
+})
+
+
+def _get_d1_protection_info():
+    """Vrátí (tier, d1_client) bez vyhození výjimky."""
+    try:
+        from cloudflare_d1 import get_d1_client, get_d1_protection_tier
+        return get_d1_protection_tier(), get_d1_client()
+    except Exception:
+        return 0, None
+
+
+def _py_to_d1_param(v):
+    if v is None:
+        return None
+    if isinstance(v, bool):
+        return 1 if v else 0
+    if isinstance(v, (int, float)):
+        return v
+    if isinstance(v, (list, dict)):
+        return json.dumps(v, ensure_ascii=False)
+    return str(v)
+
+
 def get_query_cache(cache_key):
     now = time.time()
+    d1_tier, _ = _get_d1_protection_info()
     with _CACHE_LOCK:
         entry = _QUERY_CACHE.get(cache_key)
         if entry:
             ts, data, ttl, tbl = entry
-            mult = 3.0 if is_turso_saving_mode() else 1.0
+            mult = 3.0 if (is_turso_saving_mode() or d1_tier >= 1) else 1.0
             if now - ts <= (ttl * mult):
                 return data
             else:
@@ -536,12 +574,14 @@ def _local_update_users(where_clauses, args, payload_data):
             u.update(payload_data)
             updated.append(u.copy())
 
-    if not updated and _GLOBAL_TURSO_CLIENT:
+    if not updated:
         try:
             where_sql = f" WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
-            res = _GLOBAL_TURSO_CLIENT._execute_single(f"SELECT * FROM \"users\"{where_sql};", args, bypass_block_check=True)
-            if res.data:
-                for row in res.data:
+            raw_args = [_turso_val_to_py(a) for a in (args or [])]
+            _, d1_c = _get_d1_protection_info()
+            rows = d1_c.execute(f"SELECT * FROM \"users\"{where_sql};", raw_args, essential=True) if d1_c else []
+            if rows:
+                for row in rows:
                     row.update(payload_data)
                     data.append(row)
                     updated.append(row.copy())
@@ -591,12 +631,14 @@ def _local_delete_users(where_clauses, args):
         else:
             remaining.append(u)
 
-    if not deleted and _GLOBAL_TURSO_CLIENT:
+    if not deleted:
         try:
             where_sql = f" WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
-            res = _GLOBAL_TURSO_CLIENT._execute_single(f"SELECT * FROM \"users\"{where_sql};", args, bypass_block_check=True)
-            if res.data:
-                for row in res.data:
+            raw_args = [_turso_val_to_py(a) for a in (args or [])]
+            _, d1_c = _get_d1_protection_info()
+            rows = d1_c.execute(f"SELECT * FROM \"users\"{where_sql};", raw_args, essential=True) if d1_c else []
+            if rows:
+                for row in rows:
                     deleted.append(row)
                     _add_deleted_tombstone(row)
         except Exception:
@@ -1635,11 +1677,150 @@ class TursoQueryBuilder:
         self.offset_val = start
         return self
 
+    def _execute_d1(self, where_sql, order_sql, limit_sql, offset_sql):
+        from cloudflare_d1 import get_d1_client, is_essential_d1_table
+        d1 = get_d1_client()
+        tier = d1.budget.get_protection_tier()
+        is_ess = is_essential_d1_table(self.table_name)
+        raw_args = [_turso_val_to_py(a) for a in (self.args or [])]
+
+        if self.action == "SELECT":
+            cols = self.columns
+            if cols != "*":
+                clean_cols = ", ".join([f'"{c.strip()}"' for c in cols.split(",") if c.strip()])
+                sql = f'SELECT {clean_cols} FROM "{self.table_name}"{where_sql}{order_sql}{limit_sql}{offset_sql};'
+            else:
+                sql = f'SELECT * FROM "{self.table_name}"{where_sql}{order_sql}{limit_sql}{offset_sql};'
+
+            arg_tup = tuple((a.get("type"), str(a.get("value"))) for a in self.args)
+            cache_key = (self.table_name, sql, arg_tup)
+            cached_res = get_query_cache(cache_key)
+            if cached_res is not None:
+                return TursoResponse(data=cached_res, count=len(cached_res))
+
+            # Tier 2 nouzový režim: nekritické čtení nepouštíme na D1
+            if (tier >= 2 and not is_ess) or not d1.budget.can_read(essential=is_ess):
+                fallback_data = _resolve_local_fallback(
+                    self.table_name, cols, self.where_clauses, self.args, self.order_by, self.limit_val
+                )
+                set_query_cache(cache_key, fallback_data, self.table_name)
+                return TursoResponse(data=fallback_data, count=len(fallback_data))
+
+            rows = d1.execute(sql, raw_args, essential=is_ess)
+            if self.table_name == "users":
+                rows = _merge_users_with_backup(
+                    rows, self.where_clauses, self.args, self.order_by, self.limit_val, cols
+                )
+            elif self.table_name == "settings":
+                rows = _merge_settings_with_local(
+                    rows, self.where_clauses, self.args
+                )
+            elif self.table_name == "software_versions":
+                rows = _merge_versions_with_backup(
+                    rows, self.where_clauses, self.args, self.order_by, self.limit_val
+                )
+            elif self.table_name == "app_sessions":
+                rows = _merge_app_sessions_with_backup(
+                    rows, self.where_clauses, self.args, self.order_by, self.limit_val
+                )
+            set_query_cache(cache_key, rows, self.table_name)
+            return TursoResponse(data=rows, count=len(rows))
+
+        invalidate_query_cache(self.table_name)
+
+        if self.action in ("INSERT", "UPSERT"):
+            if self.table_name == "users":
+                _local_insert_user(self.payload_data)
+            elif self.table_name == "settings":
+                _local_insert_settings(self.payload_data)
+            elif self.table_name == "software_versions":
+                _local_upsert_software_version("add" if self.action == "INSERT" else "upsert", self.payload_data)
+            elif self.table_name == "app_sessions":
+                _local_upsert_app_session(self.payload_data)
+
+            ret_data = self.payload_data if isinstance(self.payload_data, list) else [self.payload_data]
+            if not ret_data or (self.payload_data == [] and isinstance(self.payload_data, list)):
+                return TursoResponse(data=[])
+
+            if (tier >= 1 and self.table_name in _D1_ANALYTICS_TABLES) or (tier >= 2 and not is_ess):
+                return TursoResponse(data=ret_data, count=len(ret_data))
+
+            verb = "INSERT INTO" if self.action == "INSERT" else "INSERT OR REPLACE INTO"
+            if isinstance(self.payload_data, list):
+                cols = list(self.payload_data[0].keys())
+                col_str = ", ".join([f'"{c}"' for c in cols])
+                row_ph = "(" + ", ".join(["?" for _ in cols]) + ")"
+                batch_size = max(1, 80 // max(1, len(cols)))
+                for i in range(0, len(self.payload_data), batch_size):
+                    batch = self.payload_data[i:i + batch_size]
+                    vals_sql = ", ".join([row_ph for _ in batch])
+                    sql = f'{verb} "{self.table_name}" ({col_str}) VALUES {vals_sql};'
+                    b_args = [_py_to_d1_param(item.get(c)) for item in batch for c in cols]
+                    d1.execute(sql, b_args, essential=is_ess)
+                return TursoResponse(data=self.payload_data, count=len(self.payload_data))
+            else:
+                cols = list(self.payload_data.keys())
+                col_str = ", ".join([f'"{c}"' for c in cols])
+                placeholders = ", ".join(["?" for _ in cols])
+                sql = f'{verb} "{self.table_name}" ({col_str}) VALUES ({placeholders}) RETURNING *;'
+                args_d1 = [_py_to_d1_param(self.payload_data.get(c)) for c in cols]
+                rows = d1.execute(sql, args_d1, essential=is_ess)
+                out = rows if rows else [self.payload_data]
+                return TursoResponse(data=out, count=len(out))
+
+        elif self.action == "UPDATE":
+            local_updated = []
+            if self.table_name == "users":
+                local_updated = _local_update_users(self.where_clauses, self.args, self.payload_data)
+            elif self.table_name == "settings":
+                local_updated = _local_update_settings(self.where_clauses, self.args, self.payload_data)
+            elif self.table_name == "software_versions":
+                local_updated = _local_upsert_software_version("edit", self.payload_data, self.where_clauses, self.args)
+            elif self.table_name == "app_sessions":
+                local_updated = _local_update_app_session(self.where_clauses, self.args, self.payload_data)
+
+            ret_data = local_updated if local_updated else [self.payload_data]
+            if (tier >= 1 and self.table_name in _D1_ANALYTICS_TABLES) or (tier >= 2 and not is_ess):
+                return TursoResponse(data=ret_data, count=len(ret_data))
+
+            set_clauses = [f'"{k}" = ?' for k in self.payload_data.keys()]
+            set_args = [_py_to_d1_param(v) for v in self.payload_data.values()]
+            sql = f'UPDATE "{self.table_name}" SET {", ".join(set_clauses)}{where_sql};'
+            d1.execute(sql, set_args + raw_args, essential=is_ess)
+            return TursoResponse(data=ret_data, count=len(ret_data))
+
+        elif self.action == "DELETE":
+            local_deleted = []
+            if self.table_name == "users":
+                local_deleted = _local_delete_users(self.where_clauses, self.args)
+
+            if (tier >= 1 and self.table_name in _D1_ANALYTICS_TABLES) or (tier >= 2 and not is_ess):
+                return TursoResponse(data=local_deleted, count=len(local_deleted))
+
+            sql = f'DELETE FROM "{self.table_name}"{where_sql};'
+            d1.execute(sql, raw_args, essential=is_ess)
+            return TursoResponse(data=local_deleted, count=len(local_deleted))
+
+        return TursoResponse()
+
     def execute(self):
         where_sql = f" WHERE {' AND '.join(self.where_clauses)}" if self.where_clauses else ""
         order_sql = f" ORDER BY {', '.join(self.order_by)}" if self.order_by else ""
         limit_sql = f" LIMIT {int(self.limit_val)}" if self.limit_val is not None else ""
         offset_sql = f" OFFSET {int(self.offset_val)}" if self.offset_val is not None else ""
+
+        if self.table_name in _D1_ROUTED_TABLES:
+            try:
+                return self._execute_d1(where_sql, order_sql, limit_sql, offset_sql)
+            except Exception as e_d1_route:
+                print(f"[D1 ROUTE ERR] table={self.table_name} action={self.action}: {e_d1_route}", flush=True)
+                # Při chybě D1 spadneme u SELECT na lokální fallback
+                if self.action == "SELECT":
+                    fb = _resolve_local_fallback(
+                        self.table_name, self.columns, self.where_clauses, self.args, self.order_by, self.limit_val
+                    )
+                    return TursoResponse(data=fb, count=len(fb))
+                return TursoResponse(error=str(e_d1_route))
 
         if self.action == "SELECT":
             cols = self.columns
@@ -1865,6 +2046,14 @@ class TursoClient:
 
     def execute_raw(self, sql, args=None):
         """Umožňuje přímé spuštění libovolného SQL dotazu"""
+        sql_str = str(sql or "").strip()
+        if "bot_settings" in sql_str.lower():
+            try:
+                from cloudflare_d1 import get_d1_client
+                rows = get_d1_client().execute(sql_str, list(args or []), essential=False)
+                return TursoResponse(data=rows, count=len(rows))
+            except Exception:
+                return TursoResponse()
         return self._execute_single(sql, [_py_to_turso_arg(a) for a in (args or [])])
 
     def _execute_single_raw(self, sql, args=None):
