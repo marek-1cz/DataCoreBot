@@ -9962,7 +9962,7 @@ def _require_admin_web_or_api(min_level: str = 'admin'):
 _COMMUNITY_ROUTE_COLS_READY = False
 
 def _ensure_community_route_columns(d1):
-    """Zajistí existenci dodatečných sloupců (downloads_enabled) v tabulce community_routes."""
+    """Zajistí existenci dodatečných sloupců (downloads_enabled, trips_json) v tabulce community_routes."""
     global _COMMUNITY_ROUTE_COLS_READY
     if _COMMUNITY_ROUTE_COLS_READY or not d1:
         return
@@ -9971,6 +9971,8 @@ def _ensure_community_route_columns(d1):
         col_names = {str(c.get('name') or '').strip().lower() for c in cols}
         if 'downloads_enabled' not in col_names:
             d1.execute("ALTER TABLE community_routes ADD COLUMN downloads_enabled INTEGER DEFAULT 1")
+        if 'trips_json' not in col_names:
+            d1.execute("ALTER TABLE community_routes ADD COLUMN trips_json TEXT DEFAULT '[]'")
         _COMMUNITY_ROUTE_COLS_READY = True
     except Exception:
         pass
@@ -10010,6 +10012,12 @@ def _enrich_community_route_row(r: dict) -> dict:
                     s['audio_url'] = s['snd'].get('url') or ''
         normalized_stops.append(s)
     item['stops'] = normalized_stops
+    try:
+        trips_raw = item.get('trips_json') or '[]'
+        parsed_trips = json.loads(trips_raw) if isinstance(trips_raw, str) else (trips_raw or [])
+        item['trips'] = parsed_trips if isinstance(parsed_trips, list) else []
+    except Exception:
+        item['trips'] = []
     item['route_name'] = compute_auto_route_name(normalized_stops, item.get('route_name'), item.get('route_number'))
     sound_count = sum(
         1 for s in normalized_stops
@@ -10149,7 +10157,7 @@ def _approve_community_route_with_mode(d1, pending_row: dict, version_mode: str 
         d1.execute(
             """UPDATE community_routes SET
                 route_name = ?, route_type = ?, description = ?,
-                stops_json = ?, audio_package_url = ?, audio_files_json = ?,
+                stops_json = ?, trips_json = ?, audio_package_url = ?, audio_files_json = ?,
                 system_tag = ?, voice_type = ?,
                 status = 'approved', is_deleted_by_author = 0, downloads_enabled = 1,
                 reject_reason = '', updated_at = datetime('now')
@@ -10159,6 +10167,7 @@ def _approve_community_route_with_mode(d1, pending_row: dict, version_mode: str 
                 pending_row.get('route_type') or target.get('route_type'),
                 pending_row.get('description') if pending_row.get('description') is not None else target.get('description'),
                 pending_row.get('stops_json') or target.get('stops_json'),
+                pending_row.get('trips_json') or target.get('trips_json') or '[]',
                 pending_row.get('audio_package_url') or target.get('audio_package_url'),
                 pending_row.get('audio_files_json') or target.get('audio_files_json'),
                 pending_row.get('system_tag') or target.get('system_tag'),
@@ -10549,7 +10558,7 @@ def api_admin_community_routes_all():
         d1 = get_d1_client()
         _ensure_community_route_columns(d1)
         raw_all = d1.execute(
-            "SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, audio_package_url, system_tag, status, reject_reason, is_deleted_by_author, created_at, updated_at, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes ORDER BY id DESC"
+            "SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, COALESCE(trips_json, '[]') as trips_json, audio_package_url, system_tag, status, reject_reason, is_deleted_by_author, created_at, updated_at, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes ORDER BY id DESC"
         ) or []
         routes = [_enrich_community_route_row(r) for r in raw_all]
         _attach_existing_approved_info(d1, routes)
@@ -10677,7 +10686,7 @@ def api_community_routes_list():
         tag = request.args.get('tag', '').strip()
         search = request.args.get('search', '').strip()
 
-        sql = "SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, audio_package_url, created_at, system_tag, status, is_deleted_by_author, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes WHERE (status = 'approved' OR is_deleted_by_author = 1)"
+        sql = "SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, COALESCE(trips_json, '[]') as trips_json, audio_package_url, created_at, system_tag, status, is_deleted_by_author, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes WHERE (status = 'approved' OR is_deleted_by_author = 1)"
         params = []
 
         if tag and tag.upper() not in ('ALL', 'VŠECHNY', 'VSECHNY', ''):
@@ -10705,6 +10714,11 @@ def api_community_routes_list():
                 r['stops'] = json.loads(r.get('stops_json', '[]'))
             except:
                 r['stops'] = []
+            try:
+                parsed_t = json.loads(r.get('trips_json') or '[]')
+                r['trips'] = parsed_t if isinstance(parsed_t, list) else []
+            except:
+                r['trips'] = []
             r['downloads_enabled'] = _parse_downloads_enabled(r.get('downloads_enabled', 1))
             if not r.get('system_tag'):
                 r['system_tag'] = 'IDPK'
@@ -10757,7 +10771,7 @@ def api_community_routes_my():
         _ensure_community_route_columns(d1)
         where_clause = " OR ".join(conds)
         routes = d1.execute(
-            f"SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, audio_package_url, status, reject_reason, is_deleted_by_author, created_at, updated_at, system_tag, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes WHERE ({where_clause}) ORDER BY id DESC",
+            f"SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, COALESCE(trips_json, '[]') as trips_json, audio_package_url, status, reject_reason, is_deleted_by_author, created_at, updated_at, system_tag, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes WHERE ({where_clause}) ORDER BY id DESC",
             params
         ) or []
         for r in routes:
@@ -10765,6 +10779,11 @@ def api_community_routes_my():
                 r['system_tag'] = 'IDPK'
             if not r.get('version'):
                 r['version'] = 'V1'
+            try:
+                parsed_t = json.loads(r.get('trips_json') or '[]')
+                r['trips'] = parsed_t if isinstance(parsed_t, list) else []
+            except Exception:
+                r['trips'] = []
             r['downloads_enabled'] = _parse_downloads_enabled(r.get('downloads_enabled', 1))
             if r.get('is_deleted_by_author') or str(r.get('status') or '').lower() == 'deleted_by_user':
                 r['reject_reason'] = ''
@@ -10941,7 +10960,8 @@ def api_community_routes_pending():
     try:
         from cloudflare_d1 import get_d1_client
         d1 = get_d1_client()
-        raw_pending = d1.execute("SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, audio_package_url, system_tag, created_at, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type FROM community_routes WHERE status = 'pending' AND is_deleted_by_author = 0 ORDER BY CASE WHEN system_tag LIKE '%bez zvuku%' THEN 1 ELSE 0 END ASC, id DESC") or []
+        _ensure_community_route_columns(d1)
+        raw_pending = d1.execute("SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, COALESCE(trips_json, '[]') as trips_json, audio_package_url, system_tag, created_at, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type FROM community_routes WHERE status = 'pending' AND is_deleted_by_author = 0 ORDER BY CASE WHEN system_tag LIKE '%bez zvuku%' THEN 1 ELSE 0 END ASC, id DESC") or []
         enriched = [_enrich_community_route_row(r) for r in raw_pending]
         _attach_existing_approved_info(d1, enriched)
         return _cors_jsonify({"success": True, "queue": enriched})
@@ -11055,11 +11075,18 @@ def api_community_routes_submit():
     auth_nick = str(auth_u.get('nick') or '').strip()
     author_name = (auth_nick if auth_nick not in ('', 'None', 'čeká na odpověd') else '') or request.form.get('author_name', '').strip() or 'Hráč'
     stops_json_str = request.form.get('stops_json', '[]').strip()
+    trips_json_str = request.form.get('trips_json', '[]').strip()
 
     try:
         stops_list = json.loads(stops_json_str)
     except Exception as e:
         return _cors_jsonify({"success": False, "error": f"Neplatný formát zastávek (JSON): {e}"}), 400
+    try:
+        trips_list = json.loads(trips_json_str) if trips_json_str else []
+        if not isinstance(trips_list, list):
+            trips_list = []
+    except Exception:
+        trips_list = []
 
     if not stops_list or len(stops_list) < 2:
         return _cors_jsonify({"success": False, "error": "Linka musí obsahovat alespoň 2 zastávky."}), 400
@@ -11198,11 +11225,11 @@ def api_community_routes_submit():
         d1.execute(
             """INSERT INTO community_routes (
                 route_number, route_name, route_type, description, author_id, author_name,
-                stops_json, audio_package_url, audio_files_json, status, created_at, updated_at, system_tag, version, voice_type
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?)""",
+                stops_json, trips_json, audio_package_url, audio_files_json, status, created_at, updated_at, system_tag, version, voice_type
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?)""",
             [
                 route_number, route_name, route_type, description, str(author_id), str(author_name),
-                json.dumps(stops_list, ensure_ascii=False), package_url, json.dumps(uploaded_keys),
+                json.dumps(stops_list, ensure_ascii=False), json.dumps(trips_list, ensure_ascii=False), package_url, json.dumps(uploaded_keys),
                 route_status, system_tag, route_version, voice_type
             ]
         )
