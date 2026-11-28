@@ -11041,14 +11041,15 @@ def api_community_routes_decision():
             )
             invalidate_pending_community_cache()
             discord_channel_id = os.getenv('DISCORD_NOTIFY_CHANNEL_ID')
-            if discord_announcement and discord_channel_id and bot.loop and bot.loop.is_running() and bot.is_ready():
+            b_loop = get_bot_loop()
+            if discord_announcement and discord_channel_id and b_loop and b_loop.is_running() and bot.is_ready():
                 try:
                     ch = bot.get_channel(int(discord_channel_id))
                     if ch:
                         verb = f"aktualizována ({final_ver})" if replaced else f"vydána ({final_ver})"
                         asyncio.run_coroutine_threadsafe(
                             ch.send(f"🎉 **Komunitní linka v OIS IDPK {verb}!**\nLinka **{route_num} ({route_name})** od uživatele <@{author_id}> je nyní ke stažení v Launcheru!"),
-                            bot.loop
+                            b_loop
                         )
                 except Exception as e:
                     print(f"[COMMUNITY_ANNOUNCE] {e}")
