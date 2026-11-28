@@ -1464,13 +1464,13 @@ HTML_SUPPORTERS = """
     </div>
     
     <div class="tiers-grid">
-      <!-- Tier 1: Podporovatel (3 $ / ~65 Kč) -->
+      <!-- Tier 1: Podporovatel (3 $ / ~70 Kč) -->
       <div class="tier-card tier-card-1">
         <div>
           <div class="tier-top">
             <div class="tier-badge-pill pill-1"><i class="fas fa-star"></i> PODPOROVATEL</div>
             <div class="tier-price">3 $</div>
-            <div class="tier-approx">~65 Kč • Jednorázová podpora</div>
+            <div class="tier-approx">~70 Kč • Jednorázová podpora</div>
           </div>
           
           <div class="tier-perks-box">
@@ -1483,18 +1483,18 @@ HTML_SUPPORTERS = """
         </div>
         
         <a href="https://buymeacoffee.com/marekk_czz" target="_blank" class="tier-btn tier-btn-1">
-          <i class="fas fa-coffee"></i> Podpořit 3 $ (~65 Kč)
+          <i class="fas fa-coffee"></i> Podpořit 3 $ (~70 Kč)
         </a>
       </div>
 
-      <!-- Tier 2: Velký podporovatel (9 $ / ~195 Kč) - DOPORUČENO -->
+      <!-- Tier 2: Velký podporovatel (9 $ / ~210 Kč) - DOPORUČENO -->
       <div class="tier-card tier-card-2">
         <div class="tier-ribbon">🔥 NEJLEPŠÍ POMĚR PODPORY A VÝHOD</div>
         <div>
           <div class="tier-top">
             <div class="tier-badge-pill pill-2"><i class="fas fa-rocket"></i> VELKÝ PODPOROVATEL</div>
             <div class="tier-price">9 $</div>
-            <div class="tier-approx">~195 Kč • Jednorázová podpora</div>
+            <div class="tier-approx">~210 Kč • Jednorázová podpora</div>
           </div>
           
           <div class="tier-perks-box">
@@ -1510,18 +1510,18 @@ HTML_SUPPORTERS = """
         </div>
         
         <a href="https://buymeacoffee.com/marekk_czz" target="_blank" class="tier-btn tier-btn-2">
-          <i class="fas fa-rocket"></i> Podpořit 9 $ (~195 Kč)
+          <i class="fas fa-rocket"></i> Podpořit 9 $ (~210 Kč)
         </a>
       </div>
 
-      <!-- Tier 3: Mega podporovatel (15 $ / ~325 Kč) -->
+      <!-- Tier 3: Mega podporovatel (15 $ / ~350 / 700 Kč) -->
       <div class="tier-card tier-card-3">
         <div class="tier-ribbon ribbon-mega">👑 PRESTIŽNÍ PODPORA</div>
         <div>
           <div class="tier-top">
             <div class="tier-badge-pill pill-3"><i class="fas fa-crown"></i> MEGA PODPOROVATEL</div>
             <div class="tier-price">15 $</div>
-            <div class="tier-approx">~325 Kč • Jednorázová podpora</div>
+            <div class="tier-approx">~350 / 700 Kč • Jednorázová podpora</div>
           </div>
           
           <div class="tier-perks-box">
@@ -1540,7 +1540,7 @@ HTML_SUPPORTERS = """
         </div>
         
         <a href="https://buymeacoffee.com/marekk_czz" target="_blank" class="tier-btn tier-btn-3">
-          <i class="fas fa-crown"></i> Podpořit 15 $ (~325 Kč)
+          <i class="fas fa-crown"></i> Podpořit 15 $ (~350 / 700 Kč)
         </a>
       </div>
     </div>

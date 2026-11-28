@@ -2238,10 +2238,10 @@ def _compute_supporter_norm_tier(amount_str):
         try: val = float(match.group(1).replace(',', '.'))
         except: pass
     norm_val = val
-    if 'usd' in amt_str.lower() or '$' in amt_str.lower(): norm_val *= 23
+    if 'usd' in amt_str.lower() or '$' in amt_str.lower(): norm_val *= 23.5
     elif 'eur' in amt_str.lower() or '€' in amt_str.lower(): norm_val *= 25
-    if norm_val >= 325: tier = 3
-    elif norm_val >= 195: tier = 2
+    if norm_val >= 350: tier = 3
+    elif norm_val >= 210: tier = 2
     else: tier = 1
     return norm_val, tier
 
@@ -2254,15 +2254,9 @@ def process_supporters(data_list):
     return data_list
 
 def calculate_roles_for_supporter(amount_str):
-    match = re.search(r'([\d\.,]+)', str(amount_str))
-    val = 0.0
-    if match:
-        try: val = float(match.group(1).replace(',', '.'))
-        except: pass
-    if 'usd' in str(amount_str).lower() or '$' in str(amount_str).lower(): val *= 23
-    elif 'eur' in str(amount_str).lower() or '€' in str(amount_str).lower(): val *= 25
-    if val >= 325: tier_role = "⭐| MEGA PODPOROVATEL"
-    elif val >= 195: tier_role = "⭐| VELKÝ PODPOROVATEL"
+    _, tier = _compute_supporter_norm_tier(amount_str)
+    if tier == 3: tier_role = "⭐| MEGA PODPOROVATEL"
+    elif tier == 2: tier_role = "⭐| VELKÝ PODPOROVATEL"
     else: tier_role = "⭐| PODPOROVATEL"
     return ["🎖️| Beta tester", tier_role], f"BT,{tier_role}"
 
