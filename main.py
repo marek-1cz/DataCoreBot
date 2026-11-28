@@ -2196,21 +2196,60 @@ def trigger_setup_messages_update():
     if bot.loop and bot.loop.is_running() and bot.is_ready():
         asyncio.run_coroutine_threadsafe(update_setup_messages_async(), bot.loop)
 
+_D1_SUPPORTERS_READY = False
+
+def ensure_d1_supporters_table(d1=None):
+    global _D1_SUPPORTERS_READY
+    if _D1_SUPPORTERS_READY:
+        return True
+    try:
+        if d1 is None:
+            from cloudflare_d1 import get_d1_client
+            d1 = get_d1_client()
+        d1.execute("""
+            CREATE TABLE IF NOT EXISTS supporters (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                discord_nick TEXT DEFAULT '',
+                amount TEXT NOT NULL,
+                norm_val REAL DEFAULT 0,
+                message TEXT DEFAULT '',
+                tier INTEGER DEFAULT 1,
+                status TEXT DEFAULT 'pending',
+                sys_note TEXT DEFAULT '',
+                created_at TEXT DEFAULT ''
+            );
+        """)
+        _D1_SUPPORTERS_READY = True
+        return True
+    except Exception as e:
+        print(f"[D1 supporters init err] {e}", flush=True)
+        return False
+
+def _invalidate_supporters_cache():
+    _SUPPORTERS_CACHE["ts"] = 0
+    _SUPPORTERS_CACHE["data"] = []
+
+def _compute_supporter_norm_tier(amount_str):
+    amt_str = str(amount_str or '0')
+    match = re.search(r'([\d\.,]+)', amt_str)
+    val = 0.0
+    if match:
+        try: val = float(match.group(1).replace(',', '.'))
+        except: pass
+    norm_val = val
+    if 'usd' in amt_str.lower() or '$' in amt_str.lower(): norm_val *= 23
+    elif 'eur' in amt_str.lower() or '€' in amt_str.lower(): norm_val *= 25
+    if norm_val >= 325: tier = 3
+    elif norm_val >= 195: tier = 2
+    else: tier = 1
+    return norm_val, tier
+
 def process_supporters(data_list):
     for s in data_list:
-        amt_str = str(s.get('amount', '0'))
-        match = re.search(r'([\d\.,]+)', amt_str)
-        val = 0.0
-        if match:
-            try: val = float(match.group(1).replace(',', '.'))
-            except: pass
-        norm_val = val
-        if 'usd' in amt_str.lower() or '$' in amt_str.lower(): norm_val *= 23
-        elif 'eur' in amt_str.lower() or '€' in amt_str.lower(): norm_val *= 25
+        norm_val, tier = _compute_supporter_norm_tier(s.get('amount', '0'))
         s['norm_val'] = norm_val
-        if norm_val >= 325: s['tier'] = 3
-        elif norm_val >= 195: s['tier'] = 2
-        else: s['tier'] = 1
+        s['tier'] = tier
     data_list.sort(key=lambda x: (float(x.get('norm_val', 0)), str(x.get('id', ''))), reverse=True)
     return data_list
 
@@ -2350,18 +2389,34 @@ async def send_user_dm(discord_identifier, title, description, color=0x38bdf8, f
 
 async def assign_supporter_role(identifier, role_names_list):
     success = False
-    if not bot.is_ready(): return False
+    if not bot.is_ready() or not identifier:
+        print(f"[SUPPORTER ROLE] Bot not ready or missing identifier: {identifier}", flush=True)
+        return False
+    id_str = str(identifier).strip()
+    norm_role = lambda s: re.sub(r'\s+', '', str(s or '')).lower()
     try:
         for guild in bot.guilds:
-            member = guild.get_member(int(identifier)) if identifier.isdigit() else None
-            if not member: member = discord.utils.find(lambda m: m.name.lower() == identifier.lower() or (m.global_name and m.global_name.lower() == identifier.lower()), guild.members)
+            member = guild.get_member(int(id_str)) if id_str.isdigit() else None
+            if not member:
+                member = discord.utils.find(
+                    lambda m: m.name.lower() == id_str.lower()
+                    or (m.global_name and m.global_name.lower() == id_str.lower())
+                    or (getattr(m, 'nick', None) and m.nick and m.nick.lower() == id_str.lower()),
+                    guild.members
+                )
             if member:
                 assigned_any = False
                 for r_name in role_names_list:
                     role = discord.utils.get(guild.roles, name=r_name)
+                    if not role:
+                        target_norm = norm_role(r_name)
+                        role = discord.utils.find(lambda r: norm_role(r.name) == target_norm, guild.roles)
                     if role:
-                        await member.add_roles(role)
+                        if role not in member.roles:
+                            await member.add_roles(role, reason="Podporovatel OIS IDPK (BMAC)")
                         assigned_any = True
+                    else:
+                        print(f"[SUPPORTER ROLE WARN] Role '{r_name}' nebyla na serveru {guild.name} nalezena!", flush=True)
                 if assigned_any:
                     success = True
                     try:
@@ -2370,22 +2425,26 @@ async def assign_supporter_role(identifier, role_names_list):
                     except:
                         pass
                 break
-    except:
-        pass
+        if not success:
+            print(f"[SUPPORTER ROLE WARN] Nepodařilo se přidělit role uživateli '{id_str}'.", flush=True)
+    except Exception as e_sr:
+        print(f"[SUPPORTER ROLE ERR] {id_str}: {e_sr}", flush=True)
     return success
 
 async def announce_new_supporter(discord_nick, amount_str, message, role_names_list):
     if not bot.is_ready(): return
     for guild in bot.guilds:
-        channel = discord.utils.get(guild.channels, name="⭐・podporovatelé")
+        channel = discord.utils.get(guild.text_channels, name="⭐・podporovatelé")
+        if not channel:
+            channel = discord.utils.find(lambda c: "podporovatel" in c.name.lower(), guild.text_channels)
         if channel:
             roles_str = ", ".join([f"**{r}**" for r in role_names_list])
             embed = discord.Embed(title="🎉 MÁME NOVÉHO PODPOROVATELE!", description=f"Uživatel **{discord_nick}** právě podpořil náš projekt a získal exkluzivní role {roles_str}!", color=0xf59e0b)
             embed.add_field(name="💰 Výše podpory", value=f"**{amount_str}**", inline=False)
-            if message and message.strip(): embed.add_field(name="📝 Vzkaz", value=f"*{message}*", inline=False)
+            if message and str(message).strip(): embed.add_field(name="📝 Vzkaz", value=f"*{message}*", inline=False)
             embed.set_footer(text="Obrovsky děkujeme za Vaši podporu! ❤️ Projekt OIS IDPK")
             try: await channel.send(embed=embed)
-            except: pass
+            except Exception as e_ann: print(f"[SUPPORTER ANNOUNCE ERR] {e_ann}", flush=True)
             break
 
 async def async_send_log(title, description, color=0x38bdf8, channel_name="🖥️・datacore-logs", pings=None, image_url=None):
@@ -3973,11 +4032,13 @@ def old_supporters():
     if g: return g
     support_data = []
     try:
-        db = get_db()
-        if db:
-            data = db.table("supporters").select("*").eq("status", "completed").execute().data or []
-            support_data = process_supporters(data)
-    except: pass
+        from cloudflare_d1 import get_d1_client
+        d1 = get_d1_client()
+        ensure_d1_supporters_table(d1)
+        data = d1.execute("SELECT id, name, discord_nick, amount, message, created_at, norm_val, tier FROM supporters WHERE status IN ('completed', 'active') ORDER BY id DESC") or []
+        support_data = process_supporters(data)
+    except Exception:
+        support_data = _get_fallback_supporters()
     return render_public(HTML_SUPPORTERS, supporters=support_data)
 
 @app.route('/old/provoz-idpk')
@@ -4154,7 +4215,13 @@ def public_stats():
     month_hours = month_mins // 60; month_rem_mins = month_mins % 60
     month_time_str = f"{month_hours}h {month_rem_mins}m" if month_hours > 0 else f"{month_rem_mins}m"
 
-    supporters_data = db.table("supporters").select("id").eq("status", "completed").execute().data or []
+    try:
+        from cloudflare_d1 import get_d1_client
+        d1 = get_d1_client()
+        ensure_d1_supporters_table(d1)
+        supporters_data = d1.execute("SELECT id FROM supporters WHERE status IN ('completed', 'active')") or []
+    except Exception:
+        supporters_data = []
     total_supporters = len(supporters_data)
     valid_time_users = [u for u in all_users if int(u.get('total_time') or 0) > 0]
     top_time_users = sorted(valid_time_users, key=lambda x: int(x.get('total_time') or 0), reverse=True)[:5]
@@ -4226,13 +4293,22 @@ def api_supporters():
     if _SUPPORTERS_CACHE["data"] and (now - _SUPPORTERS_CACHE["ts"] < 300):
         return _cors_jsonify({"supporters": _SUPPORTERS_CACHE["data"]})
     try:
-        db = get_db()
         data = []
-        if db and not EGRESS_SAVE_MODE:
+        if not EGRESS_SAVE_MODE:
             try:
-                data = db.table("supporters").select("name, amount, message, created_at").eq("status", "completed").execute().data or []
-            except Exception:
-                pass
+                from cloudflare_d1 import get_d1_client
+                d1 = get_d1_client()
+                ensure_d1_supporters_table(d1)
+                data = d1.execute("SELECT name, amount, message, created_at FROM supporters WHERE status IN ('completed', 'active') ORDER BY id DESC") or []
+            except Exception as e_d1s:
+                print(f"[api_supporters D1 err] {e_d1s}", flush=True)
+        if not data:
+            db = get_db()
+            if db and not EGRESS_SAVE_MODE:
+                try:
+                    data = db.table("supporters").select("name, amount, message, created_at").in_("status", ["completed", "active"]).execute().data or []
+                except Exception:
+                    pass
         if data:
             support_data = process_supporters(data)
             _SUPPORTERS_CACHE["ts"] = now
@@ -4257,21 +4333,24 @@ def claim_role():
     if request.method == 'POST':
         bmac_name = request.form.get('bmac_name', '').strip()
         discord_nick = request.form.get('discord_nick', '').strip()
-        db = get_db()
-        if not db:
+        try:
+            from cloudflare_d1 import get_d1_client
+            d1 = get_d1_client()
+            ensure_d1_supporters_table(d1)
+        except Exception:
             flash('Chyba připojení k databázi.', 'error')
             return redirect(url_for('claim_role'))
-        all_records = db.table("supporters").select("*").eq("name", bmac_name).execute().data
-        if any(r['status'] == 'completed' for r in all_records):
+        all_records = d1.execute("SELECT * FROM supporters WHERE LOWER(name) = LOWER(?)", [bmac_name]) or []
+        if any(r.get('status') in ('completed', 'active') for r in all_records):
             flash('Chyba: Platba pod tímto jménem již byla spárována!', 'error')
             return redirect(url_for('claim_role'))
         valid_records = []
         now = get_prague_time().replace(tzinfo=None)
         for r in all_records:
-            if r['status'] == 'pending': valid_records.append(r)
-            elif r['status'] == 'manual_review':
+            if r.get('status') == 'pending': valid_records.append(r)
+            elif r.get('status') == 'manual_review':
                 try:
-                    c_time = datetime.strptime(r['created_at'], "%d.%m.%Y %H:%M")
+                    c_time = datetime.strptime(r.get('created_at', ''), "%d.%m.%Y %H:%M")
                     if (now - c_time).total_seconds() <= 86400: valid_records.append(r)
                 except: valid_records.append(r)
         if valid_records:
@@ -4281,13 +4360,17 @@ def claim_role():
                 if bot.loop and bot.loop.is_running() and bot.is_ready():
                     asyncio.run_coroutine_threadsafe(assign_supporter_role(discord_nick, discord_roles), bot.loop)
                     asyncio.run_coroutine_threadsafe(announce_new_supporter(discord_nick, record.get('amount', '0'), record.get('message', ''), discord_roles), bot.loop)
-                db.table("supporters").update({"status": "completed", "discord_nick": discord_nick, "sys_note": "Spárováno včas"}).eq("id", record['id']).execute()
+                d1.execute("UPDATE supporters SET status = 'completed', discord_nick = ?, sys_note = 'Spárováno včas' WHERE id = ?", [discord_nick, record['id']])
+                _invalidate_supporters_cache()
                 flash('Úspěch! Role přidělena.', 'success')
             else:
-                db.table("supporters").update({"status": "manual_review", "discord_nick": discord_nick, "sys_note": "Účet nenalezen."}).eq("id", record['id']).execute()
+                d1.execute("UPDATE supporters SET status = 'manual_review', discord_nick = ?, sys_note = 'Účet nenalezen.' WHERE id = ?", [discord_nick, record['id']])
                 flash('Discord účet nenalezen! Odesláno administrátorovi.', 'warning')
         else:
-            db.table("supporters").insert({"name": bmac_name, "discord_nick": discord_nick, "amount": "Neznámá", "message": "", "sys_note": "Nezaznamenáno z BMAC.", "status": "manual_review", "created_at": get_prague_time().strftime("%d.%m.%Y %H:%M")}).execute()
+            d1.execute(
+                "INSERT INTO supporters (name, discord_nick, amount, norm_val, message, tier, sys_note, status, created_at) VALUES (?, ?, 'Neznámá', 0, '', 1, 'Nezaznamenáno z BMAC.', 'manual_review', ?)",
+                [bmac_name, discord_nick, get_prague_time().strftime("%d.%m.%Y %H:%M")]
+            )
             flash('Platba nenalezena. Odesláno administrátorovi.', 'warning')
         return redirect(url_for('claim_role'))
     return render_public(HTML_CLAIM)
@@ -4297,13 +4380,14 @@ def bmac_webhook():
     if request.method == 'OPTIONS': return _cors_jsonify({})
     _bmac_verified = False
     if BMAC_WEBHOOK_SECRET:
-        sig_header = request.headers.get('X-Signature-Sha256', '')
-        expected = 'sha256=' + _hmac.new(BMAC_WEBHOOK_SECRET.encode(), request.data, _hashlib.sha256).hexdigest()
-        if not _hmac.compare_digest(expected, sig_header):
+        sig_header = (request.headers.get('X-Signature-Sha256') or '').strip()
+        hex_digest = _hmac.new(BMAC_WEBHOOK_SECRET.encode(), request.data, _hashlib.sha256).hexdigest()
+        if not (_hmac.compare_digest(hex_digest, sig_header) or _hmac.compare_digest('sha256=' + hex_digest, sig_header)):
+            print(f"[BMAC WEBHOOK] Neplatný podpis X-Signature-Sha256 (len={len(sig_header)})", flush=True)
             return jsonify({'status': 'error', 'message': 'Invalid signature'}), 401
         _bmac_verified = True
     else:
-        print("[SECURITY] VAROVÁNÍ: BMAC_WEBHOOK_SECRET není nastaven – podpora bude uložena jen jako čekající bez auto-udělení rolí.", flush=True)
+        print("[SECURITY] VAROVÁNÍ: BMAC_WEBHOOK_SECRET není nastaven – podpora bude uložena ke schválení v dashboardu.", flush=True)
     try:
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
@@ -4311,34 +4395,56 @@ def bmac_webhook():
         data = payload.get('data', payload)
         if not isinstance(data, dict):
             data = {}
-        name = data.get('supporter_name') or data.get('payer_name') or data.get('name') or 'Anonymní dárce'
-        message = data.get('support_note') or data.get('message') or ''
-        amount_val = data.get('amount') or data.get('support_coffees') or 1
-        currency = data.get('currency') or 'CZK'
+        name = str(data.get('supporter_name') or data.get('payer_name') or data.get('name') or 'Anonymní dárce').strip()
+        message = str(data.get('support_note') or data.get('note') or data.get('message') or '').strip()
+        amount_val = data.get('amount') if data.get('amount') is not None else (data.get('support_coffees') or 1)
+        currency = str(data.get('currency') or 'CZK').strip().upper()
         amount_str = f"{amount_val} {currency}"
+        norm_val, tier = _compute_supporter_norm_tier(amount_str)
         discord_roles, db_role_string = calculate_roles_for_supporter(amount_str)
+
         discord_identifier = None
         id_match = re.search(r'\b\d{17,19}\b', message)
-        if id_match: discord_identifier = id_match.group(0)
+        if id_match:
+            discord_identifier = id_match.group(0)
         else:
             nick_match = re.search(r'(?i)(?:discord|dc|nick)[\s:]+([a-zA-Z0-9_.-]+)', message)
-            if nick_match: discord_identifier = nick_match.group(1).strip()
-        db = get_db()
-        if db:
-            status = 'pending'; sys_note = "Čeká na spárování."
-            if not _bmac_verified:
-                sys_note = "Vyžaduje ruční ověření (BMAC secret nenastaven)."
-            elif discord_identifier and user_exists_sync(discord_identifier):
-                status = 'completed'; sys_note = "Automaticky spárováno."
-            db.table("supporters").insert({"name": str(name), "message": str(message), "amount": str(amount_str), "created_at": get_prague_time().strftime("%d.%m.%Y %H:%M"), "status": status, "sys_note": sys_note, "discord_nick": discord_identifier or ""}).execute()
-            send_log("🍕 Nová platba zaznamenána!", f"Uživatel **{name}** poslal **{amount_str}**.\nStatus: `{status}`", 0xF4CC17)
-            if status == 'completed' and bot.loop and bot.loop.is_running() and bot.is_ready():
-                asyncio.run_coroutine_threadsafe(assign_supporter_role(discord_identifier, discord_roles), bot.loop)
-                asyncio.run_coroutine_threadsafe(announce_new_supporter(discord_identifier, amount_str, message, discord_roles), bot.loop)
-        if request.method == 'GET': return f"<h1>ÚSPĚCH! 🎉</h1>"
+            if nick_match:
+                discord_identifier = nick_match.group(1).strip()
+            else:
+                at_match = re.search(r'@([a-zA-Z0-9_.-]{2,32})', message)
+                if at_match and user_exists_sync(at_match.group(1).strip()):
+                    discord_identifier = at_match.group(1).strip()
+        if not discord_identifier and name and name != 'Anonymní dárce' and user_exists_sync(name):
+            discord_identifier = name
+
+        from cloudflare_d1 import get_d1_client
+        d1 = get_d1_client()
+        ensure_d1_supporters_table(d1)
+        status = 'manual_review'
+        sys_note = "Čeká na ruční schválení v dashboardu."
+        if discord_identifier and user_exists_sync(discord_identifier):
+            if _bmac_verified:
+                status = 'completed'
+                sys_note = "Automaticky spárováno."
+            else:
+                status = 'manual_review'
+                sys_note = "Účet nalezen na Discordu (BMAC secret nenastaven – klikněte na ✓)."
+        elif discord_identifier:
+            sys_note = f"Uživatel '{discord_identifier}' zatím nenalezen na Discordu."
+
+        d1.execute(
+            "INSERT INTO supporters (name, discord_nick, amount, norm_val, message, tier, status, sys_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [name, discord_identifier or name, amount_str, norm_val, message, tier, status, sys_note, get_prague_time().strftime("%d.%m.%Y %H:%M")]
+        )
+        _invalidate_supporters_cache()
+        send_log("🍕 Nová platba zaznamenána!", f"Uživatel **{name}** poslal **{amount_str}**.\nDiscord: `{discord_identifier or 'nezadáno'}`\nStatus: `{status}`\nZpráva: {message or '—'}", 0xF4CC17)
+        if status == 'completed' and bot.loop and bot.loop.is_running() and bot.is_ready():
+            asyncio.run_coroutine_threadsafe(assign_supporter_role(discord_identifier, discord_roles), bot.loop)
+            asyncio.run_coroutine_threadsafe(announce_new_supporter(discord_identifier, amount_str, message, discord_roles), bot.loop)
         return jsonify({"status": "success"}), 200
     except Exception as e:
-        if request.method == 'GET': return f"<h1>❌ CHYBA DATABÁZE</h1><p>{str(e)}</p>"
+        print(f"[BMAC WEBHOOK ERR] {e}", flush=True)
         return jsonify({"status": "error", "message": str(e)}), 400
 
 @app.route('/download/<token>')
@@ -9036,45 +9142,81 @@ def dashboard_supporters():
     if not session.get('logged_in'): return redirect(url_for('dashboard_main'))
     pending_claims = []; supporters_history = []
     try:
-        db = get_db()
-        if db:
-            pending_claims = db.table("supporters").select("*").eq("status", "manual_review").execute().data or []
-            supporters_history = process_supporters(db.table("supporters").select("*").in_("status", ["completed", "rejected"]).execute().data or [])
-    except Exception as e: flash(f"Chyba DB: {e}", "error")
+        from cloudflare_d1 import get_d1_client
+        d1 = get_d1_client()
+        ensure_d1_supporters_table(d1)
+        pending_claims = d1.execute("SELECT * FROM supporters WHERE status IN ('pending', 'manual_review') ORDER BY id DESC") or []
+        supporters_history = process_supporters(d1.execute("SELECT * FROM supporters WHERE status IN ('completed', 'active', 'rejected') ORDER BY id DESC") or [])
+    except Exception as e:
+        flash(f"Chyba DB: {e}", "error")
     return render_dashboard(HTML_SUPPORTERS_MGMT, pending_claims=pending_claims, supporters_history=supporters_history, deploy_time=DEPLOY_TIME)
 
 @app.route('/dashboard/add_supporter', methods=['POST'])
 @require_dash_level('admin')
 def add_supporter():
-    db = get_db()
-    if db:
-        try:
-            db.table("supporters").insert({"name": request.form.get("name"), "discord_nick": request.form.get("discord_nick", ""), "amount": request.form.get("amount"), "message": request.form.get("message", ""), "status": "completed", "sys_note": "Přidáno ručně", "created_at": get_prague_time().strftime("%d.%m.%Y %H:%M")}).execute()
-            flash('Podporovatel přidán.', 'success')
-        except Exception as e: flash(f"Chyba: {e}", "error")
+    try:
+        from cloudflare_d1 import get_d1_client
+        d1 = get_d1_client()
+        ensure_d1_supporters_table(d1)
+        name = request.form.get("name", "").strip()
+        discord_nick = request.form.get("discord_nick", "").strip() or name
+        amount = request.form.get("amount", "").strip()
+        message = request.form.get("message", "").strip()
+        norm_val, tier = _compute_supporter_norm_tier(amount)
+        d1.execute(
+            "INSERT INTO supporters (name, discord_nick, amount, norm_val, message, tier, status, sys_note, created_at) VALUES (?, ?, ?, ?, ?, ?, 'completed', 'Přidáno ručně', ?)",
+            [name, discord_nick, amount, norm_val, message, tier, get_prague_time().strftime("%d.%m.%Y %H:%M")]
+        )
+        _invalidate_supporters_cache()
+        discord_roles, _ = calculate_roles_for_supporter(amount)
+        if discord_nick and bot.loop and bot.loop.is_running() and bot.is_ready() and user_exists_sync(discord_nick):
+            asyncio.run_coroutine_threadsafe(assign_supporter_role(discord_nick, discord_roles), bot.loop)
+            asyncio.run_coroutine_threadsafe(announce_new_supporter(discord_nick, amount, message, discord_roles), bot.loop)
+            flash('Podporovatel přidán, role na Discordu přiděleny a oznámení odesláno.', 'success')
+        else:
+            flash('Podporovatel přidán na stránku (Discord uživatel nebyl nalezen automaticky).', 'success')
+    except Exception as e:
+        flash(f"Chyba: {e}", "error")
     return redirect(url_for('dashboard_supporters'))
 
 @app.route('/dashboard/approve_claim', methods=['POST'])
 @require_dash_level('admin')
 def approve_claim():
-    db = get_db(); claim_id = request.form.get("claim_id"); discord_nick = request.form.get("discord_nick", ""); amount = request.form.get("amount", "0")
-    if db and claim_id:
+    claim_id = request.form.get("claim_id")
+    discord_nick = request.form.get("discord_nick", "").strip()
+    amount = request.form.get("amount", "0").strip()
+    if claim_id:
         try:
-            discord_roles, db_role_string = calculate_roles_for_supporter(amount)
-            db.table("supporters").update({"status": "completed", "sys_note": "Ručně schváleno"}).eq("id", claim_id).execute()
-            if bot.loop and bot.loop.is_running() and bot.is_ready():
-                asyncio.run_coroutine_threadsafe(assign_supporter_role(discord_nick, discord_roles), bot.loop)
-            flash('Schváleno a role přidělena.', 'success')
-        except Exception as e: flash(f"Chyba: {e}", "error")
+            from cloudflare_d1 import get_d1_client
+            d1 = get_d1_client()
+            ensure_d1_supporters_table(d1)
+            rows = d1.execute("SELECT * FROM supporters WHERE id = ?", [int(claim_id)]) or []
+            rec = rows[0] if rows else {}
+            final_nick = discord_nick or rec.get("discord_nick") or rec.get("name") or ""
+            final_amt = amount or rec.get("amount") or "0"
+            msg = rec.get("message", "")
+            discord_roles, _ = calculate_roles_for_supporter(final_amt)
+            d1.execute("UPDATE supporters SET status = 'completed', discord_nick = ?, sys_note = 'Ručně schváleno' WHERE id = ?", [final_nick, int(claim_id)])
+            _invalidate_supporters_cache()
+            if final_nick and bot.loop and bot.loop.is_running() and bot.is_ready():
+                asyncio.run_coroutine_threadsafe(assign_supporter_role(final_nick, discord_roles), bot.loop)
+                asyncio.run_coroutine_threadsafe(announce_new_supporter(final_nick, final_amt, msg, discord_roles), bot.loop)
+            flash('Schváleno, role přiděleny a oznámení odesláno na Discord!', 'success')
+        except Exception as e:
+            flash(f"Chyba: {e}", "error")
     return redirect(url_for('dashboard_supporters'))
 
 @app.route('/dashboard/reject_claim', methods=['POST'])
 @require_dash_level('admin')
 def reject_claim():
-    db = get_db(); claim_id = request.form.get("claim_id")
-    if db and claim_id:
+    claim_id = request.form.get("claim_id")
+    if claim_id:
         try:
-            db.table("supporters").update({"status": "rejected", "sys_note": request.form.get("sys_note", "Zamítnuto")}).eq("id", claim_id).execute()
+            from cloudflare_d1 import get_d1_client
+            d1 = get_d1_client()
+            ensure_d1_supporters_table(d1)
+            d1.execute("UPDATE supporters SET status = 'rejected', sys_note = ? WHERE id = ?", [request.form.get("sys_note", "Zamítnuto"), int(claim_id)])
+            _invalidate_supporters_cache()
             flash('Zamítnuto.', 'success')
         except: pass
     return redirect(url_for('dashboard_supporters'))
@@ -9082,9 +9224,14 @@ def reject_claim():
 @app.route('/dashboard/delete_supporter', methods=['POST'])
 def delete_supporter():
     if not session.get('logged_in'): return redirect(url_for('dashboard_main'))
-    db = get_db(); s_id = request.form.get("supporter_id")
-    if db and s_id:
-        try: db.table("supporters").delete().eq("id", s_id).execute()
+    s_id = request.form.get("supporter_id")
+    if s_id:
+        try:
+            from cloudflare_d1 import get_d1_client
+            d1 = get_d1_client()
+            ensure_d1_supporters_table(d1)
+            d1.execute("DELETE FROM supporters WHERE id = ?", [int(s_id)])
+            _invalidate_supporters_cache()
         except: pass
     return redirect(url_for('dashboard_supporters'))
 
