@@ -3289,13 +3289,40 @@ def api_report_error():
                 except Exception:
                     pass
 
-    if not nick or not discord_id:
+    _generic_nicks = {"", "neznámý", "neznamy", "neznámý uživatel", "neznamy uzivatel", "návštěvník", "navstevnik", "řidič", "ridic", "driver", "unknown"}
+    if nick.lower() in _generic_nicks or (discord_id and nick == discord_id) or not discord_id:
         try:
             tok = request.cookies.get("web_session_token") or request.cookies.get("admin_session_token")
             u = get_cached_session_user(tok) if tok else None
             if u:
-                nick = u.get("nick") or nick or "Přihlášený uživatel"
+                if u.get("nick") and (nick.lower() in _generic_nicks or nick == discord_id):
+                    nick = str(u.get("nick")).strip()
                 discord_id = u.get("discord_id") or discord_id or "-"
+        except Exception:
+            pass
+    if (nick.lower() in _generic_nicks or (discord_id and nick == discord_id)) and discord_id and discord_id not in ("-", "Neznámý", "OFFLINE-DRIVER"):
+        try:
+            db = get_db()
+            if db:
+                if discord_id.startswith("email-"):
+                    uid_part = discord_id.split("-", 1)[1]
+                    u_res = db.table("users").select("nick, email").eq("id", uid_part).execute()
+                else:
+                    u_res = db.table("users").select("nick, email").eq("discord_id", discord_id).execute()
+                if u_res and getattr(u_res, "data", None):
+                    row0 = u_res.data[0]
+                    found_nick = str(row0.get("nick") or row0.get("email") or "").strip()
+                    if found_nick and found_nick.lower() not in _generic_nicks:
+                        nick = found_nick
+        except Exception:
+            pass
+    if (nick.lower() in _generic_nicks or (discord_id and nick == discord_id)) and discord_id.isdigit():
+        try:
+            u_obj = bot.get_user(int(discord_id)) if 'bot' in globals() and bot else None
+            if u_obj:
+                d_name = str(getattr(u_obj, "display_name", "") or getattr(u_obj, "name", "") or "").strip()
+                if d_name:
+                    nick = d_name
         except Exception:
             pass
 
@@ -5097,9 +5124,9 @@ def api_app_ping():
         now_str = get_prague_time().strftime("%d.%m.%Y %H:%M:%S")
         if discord_id.startswith("email-"):
             user_id = discord_id.split("-")[1]
-            user_resp = db.table("users").select("launch_count, total_time, discord_id, role").eq("id", user_id).execute()
+            user_resp = db.table("users").select("launch_count, total_time, discord_id, role, nick").eq("id", user_id).execute()
         else:
-            user_resp = db.table("users").select("launch_count, total_time, discord_id, role").eq("discord_id", discord_id).execute()
+            user_resp = db.table("users").select("launch_count, total_time, discord_id, role, nick").eq("discord_id", discord_id).execute()
 
         if not user_resp.data: return _cors_jsonify({"status": "error", "reason": "not_found"})
         buf_key = f"{discord_id}:{session_id}" if session_id else discord_id
@@ -5124,7 +5151,7 @@ def api_app_ping():
                 db.table("users").update(updates).eq("id", user_id).execute()
             else:
                 db.table("users").update(updates).eq("discord_id", discord_id).execute()
-            return _cors_jsonify({"status": "ok", "session_id": new_session_id, "roles": [user_resp.data[0].get("role", "User")]})
+            return _cors_jsonify({"status": "ok", "session_id": new_session_id, "roles": [user_resp.data[0].get("role", "User")], "nick": user_resp.data[0].get("nick") or ""})
 
         elif action == "ping":
             need_new_session = not bool(session_id)
