@@ -10958,7 +10958,8 @@ def api_community_routes_delete():
             for r in rows:
                 row_owners = {str(r.get('author_id') or '').strip().lower(), str(r.get('author_name') or '').strip().lower()}
                 if is_admin or (row_owners & auth_idents):
-                    if version and r.get('version') and str(r.get('version')).strip().upper() != str(version).strip().upper():
+                    row_ver = str(r.get('version') or 'V1').strip().upper()
+                    if version and row_ver != str(version).strip().upper():
                         continue
                     matched_rows.append(r)
             for r in matched_rows:
@@ -10969,6 +10970,7 @@ def api_community_routes_delete():
                         d1.execute("UPDATE community_routes SET is_deleted_by_author = 1, status = 'deleted_by_user', reject_reason = '', updated_at = datetime('now') WHERE id = ?", [r['id']])
                     deleted_count += 1
 
+        invalidate_pending_community_cache()
         if is_permanent_request:
             send_log("🗑️ Linka trvale odstraněna", f"Správce `{author_label}` trvale odstranil linku {route_number or route_id} ({deleted_count} záznamů) z databáze.", color=0xef4444)
             return _cors_jsonify({"success": True, "message": "Linka byla trvale odstraněna z databáze.", "deleted_count": deleted_count})
