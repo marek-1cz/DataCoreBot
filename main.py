@@ -1079,6 +1079,9 @@ def sync_version_to_backup(action, row, vid=None):
         row_vdb = str(row.get("db_version") or "").strip().lower()
         row_vn = str(row.get("version_name") or "").strip().lower()
 
+        if action in ("add", "edit") and not row_vdb and not row_vn:
+            return
+
         if action == "edit" and vid is not None:
             updated = False
             for v in versions:
@@ -1116,22 +1119,23 @@ def sync_version_to_backup(action, row, vid=None):
             d1 = get_d1_client()
             if action in ("add", "edit"):
                 target_vid = row.get("id") or vid
-                d1.execute("""
-                    INSERT INTO software_versions (id, version_name, db_version, file_url, release_url, notes, target_role, is_active, eol_date, show_in_launcher, can_download, can_launch)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        version_name = excluded.version_name, db_version = excluded.db_version,
-                        file_url = excluded.file_url, release_url = excluded.release_url, notes = excluded.notes,
-                        target_role = excluded.target_role, is_active = excluded.is_active,
-                        eol_date = excluded.eol_date, show_in_launcher = excluded.show_in_launcher,
-                        can_download = excluded.can_download, can_launch = excluded.can_launch;
-                """, [
-                    int(target_vid) if str(target_vid).isdigit() else target_vid,
-                    row.get("version_name"), row.get("db_version"), row.get("file_url"),
-                    row.get("release_url"), row.get("notes"), row.get("target_role", "User"),
-                    row.get("is_active", 1), row.get("eol_date", ""), row.get("show_in_launcher", 1),
-                    row.get("can_download", 1), row.get("can_launch", 1)
-                ])
+                if target_vid is not None and (row_vdb or row_vn):
+                    d1.execute("""
+                        INSERT INTO software_versions (id, version_name, db_version, file_url, release_url, notes, target_role, is_active, eol_date, show_in_launcher, can_download, can_launch)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(id) DO UPDATE SET
+                            version_name = excluded.version_name, db_version = excluded.db_version,
+                            file_url = excluded.file_url, release_url = excluded.release_url, notes = excluded.notes,
+                            target_role = excluded.target_role, is_active = excluded.is_active,
+                            eol_date = excluded.eol_date, show_in_launcher = excluded.show_in_launcher,
+                            can_download = excluded.can_download, can_launch = excluded.can_launch;
+                    """, [
+                        int(target_vid) if str(target_vid).isdigit() else target_vid,
+                        row.get("version_name"), row.get("db_version"), row.get("file_url"),
+                        row.get("release_url"), row.get("notes"), row.get("target_role", "User"),
+                        row.get("is_active", 1), row.get("eol_date", ""), row.get("show_in_launcher", 1),
+                        row.get("can_download", 1), row.get("can_launch", 1)
+                    ])
             elif action == "delete" and vid is not None:
                 d1.execute("DELETE FROM software_versions WHERE id = ?;", [int(vid) if str(vid).isdigit() else vid])
         except Exception as e_d1_sb:
@@ -8617,9 +8621,14 @@ def add_version():
             "patch_url": patch_val,
             "changelog": changelog_val
         }
+        row_vname = request.form.get("version_name", "").strip()
+        row_dbver = request.form.get("db_version", "").strip()
+        if not row_vname or not row_dbver:
+            flash("Chyba: Název verze i Verze DB jsou povinné.", "error")
+            return redirect(url_for('dashboard_downloads'))
         row = {
-            "version_name": request.form.get("version_name", "").strip(),
-            "db_version": request.form.get("db_version", "").strip(),
+            "version_name": row_vname,
+            "db_version": row_dbver,
             "file_url": request.form.get("file_url", "").strip(),
             "release_url": patch_val,
             "notes": json.dumps(notes_dict, ensure_ascii=False),
@@ -8677,9 +8686,14 @@ def edit_version():
         if patch_val: notes_dict["patch_url"] = patch_val
         if request.form.get("changelog"): notes_dict["changelog"] = request.form.get("changelog").strip()
 
+        row_vname = request.form.get("version_name", "").strip()
+        row_dbver = request.form.get("db_version", "").strip()
+        if not row_vname or not row_dbver:
+            flash("Chyba: Název verze i Verze DB jsou povinné.", "error")
+            return redirect(url_for('dashboard_downloads'))
         row = {
-            "version_name": request.form.get("version_name", "").strip(),
-            "db_version": request.form.get("db_version", "").strip(),
+            "version_name": row_vname,
+            "db_version": row_dbver,
             "file_url": request.form.get("file_url", "").strip(),
             "release_url": patch_val or notes_dict.get("patch_url", ""),
             "notes": json.dumps(notes_dict, ensure_ascii=False),
@@ -8747,20 +8761,16 @@ def dashboard_publish_patch():
                         existing_version = fv
                         break
 
-        if not existing_version and form_vname:
-            existing_version = {
-                "id": int(vid) if str(vid).isdigit() else vid,
-                "version_name": form_vname,
-                "db_version": form_dbver,
-                "target_role": form_role or "User"
-            }
-
         if not existing_version:
             flash("Chyba: Verze nebyla nalezena.", "error")
             return redirect(url_for('dashboard_downloads'))
 
         target_vid = existing_version.get("id") or vid
-        v_name = form_vname or existing_version.get("version_name", "")
+        v_name = form_vname or existing_version.get("version_name") or ""
+        v_dbver = form_dbver or existing_version.get("db_version") or ""
+        if not target_vid or (not str(v_name).strip() and not str(v_dbver).strip()):
+            flash("Chyba: Nelze vydat build pro neplatný nebo prázdný záznam verze.", "error")
+            return redirect(url_for('dashboard_downloads'))
         t_role = form_role or existing_version.get("target_role", "User")
 
         notes_dict = {
@@ -9065,12 +9075,16 @@ def api_launcher_versions():
         if not all_versions:
             all_versions = [v for v in _get_fallback_versions() if v.get('is_active')]
         
-        # Deduplikace verzí pro launcher
+        # Deduplikace verzí pro launcher a odfiltrování poškozených (null) záznamů
         dedup_launcher_versions = []
         seen_lv = set()
         for v in all_versions:
-            k = (str(v.get("db_version") or "").strip().lower(), str(v.get("version_name") or "").strip().lower())
-            if k != ("", "") and k in seen_lv:
+            raw_dbv = str(v.get("db_version") or "").strip()
+            raw_vn = str(v.get("version_name") or "").strip()
+            if (not raw_dbv or raw_dbv.lower() in ("null", "none", "undefined")) and (not raw_vn or raw_vn.lower() in ("null", "none", "undefined")):
+                continue
+            k = (raw_dbv.lower() or raw_vn.lower(), raw_vn.lower() or raw_dbv.lower())
+            if k in seen_lv:
                 continue
             seen_lv.add(k)
             dedup_launcher_versions.append(v)
@@ -9089,11 +9103,13 @@ def api_launcher_versions():
             can_dl = bool(v.get('can_download', 1)) and str(v.get('can_download', 1)).lower() not in ('0', 'false') and has_access
             can_ln = bool(v.get('can_launch', 1)) and str(v.get('can_launch', 1)).lower() not in ('0', 'false') and has_access
             v_norm_item = normalize_version_item(v)
+            safe_vname = str(v.get('version_name') or v.get('db_version') or '').strip()
+            safe_dbver = str(v.get('db_version') or v.get('version_name') or '').strip()
             result.append({
                 'id': v.get('id'),
-                'version_name': v.get('version_name'),
-                'db_version': v.get('db_version'),
-                'current_build': v_norm_item.get('current_build', v.get('db_version', '')),
+                'version_name': safe_vname,
+                'db_version': safe_dbver,
+                'current_build': v_norm_item.get('current_build') or safe_dbver,
                 'patch_url': resolve_github_release_url(v_norm_item.get('patch_url')) if has_access and v_norm_item.get('patch_url') else None,
                 'file_url': resolve_github_release_url(v.get('file_url')) if has_access and v.get('file_url') else None,
                 'target_role': v_role,

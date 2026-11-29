@@ -907,9 +907,11 @@ def _local_upsert_software_version(action, payload_data, where_clauses=None, arg
         for item in items:
             if not isinstance(item, dict): continue
             item_copy = dict(item)
-            existing_idx = None
             item_vdb = str(item_copy.get("db_version") or "").strip().lower()
             item_vnm = str(item_copy.get("version_name") or "").strip().lower()
+            if not item_vdb and not item_vnm:
+                continue
+            existing_idx = None
             for idx, v in enumerate(versions):
                 if item_copy.get("id") and str(v.get("id")) == str(item_copy.get("id")):
                     existing_idx = idx
@@ -940,54 +942,32 @@ def _local_upsert_software_version(action, payload_data, where_clauses=None, arg
                     target_vname = str(val).strip() if val is not None else None
 
         updated_any = False
+        patch_dict = items[0] if (items and isinstance(items[0], dict)) else {}
         for v in versions:
             match = False
             if target_id and str(v.get("id")) == str(target_id):
                 match = True
-            elif target_vname and str(v.get("db_version")).strip().lower() == str(target_vname).strip().lower():
+            elif target_vname and str(v.get("db_version") or "").strip().lower() == str(target_vname).strip().lower():
                 match = True
             if match:
-                v.update(items[0] if items else {})
+                v.update(patch_dict)
                 updated_any = True
                 break
 
         if not updated_any and (target_id or target_vname):
-            new_item = dict(items[0] if items else {})
-            if target_id:
-                new_item["id"] = int(target_id) if target_id.isdigit() else target_id
-            if target_vname:
-                new_item["db_version"] = target_vname
-            versions.append(new_item)
+            if patch_dict.get("version_name") or patch_dict.get("db_version") or target_vname:
+                new_item = dict(patch_dict)
+                if target_id:
+                    new_item["id"] = int(target_id) if target_id.isdigit() else target_id
+                if target_vname and not new_item.get("db_version"):
+                    new_item["db_version"] = target_vname
+                versions.append(new_item)
 
     try:
         with open(v_file, "w", encoding="utf-8") as f:
             json.dump(versions, f, indent=2, ensure_ascii=False)
     except Exception as e:
         print(f"[TURSO LOCAL DB] Error saving versions_backup.json: {e}", flush=True)
-
-    # Cloudflare D1 perzistence verzí
-    try:
-        from cloudflare_d1 import get_d1_client
-        d1 = get_d1_client()
-        for it in items:
-            if isinstance(it, dict):
-                d1.execute("""
-                    INSERT INTO software_versions (id, version_name, db_version, file_url, release_url, notes, target_role, is_active, eol_date, show_in_launcher, can_download, can_launch)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        version_name = excluded.version_name, db_version = excluded.db_version,
-                        file_url = excluded.file_url, release_url = excluded.release_url, notes = excluded.notes,
-                        target_role = excluded.target_role, is_active = excluded.is_active,
-                        eol_date = excluded.eol_date, show_in_launcher = excluded.show_in_launcher,
-                        can_download = excluded.can_download, can_launch = excluded.can_launch;
-                """, [
-                    it.get("id"), it.get("version_name"), it.get("db_version"), it.get("file_url"),
-                    it.get("release_url"), it.get("notes"), it.get("target_role", "User"),
-                    it.get("is_active", 1), it.get("eol_date", ""), it.get("show_in_launcher", 1),
-                    it.get("can_download", 1), it.get("can_launch", 1)
-                ])
-    except Exception as e_d1_v:
-        print(f"[TURSO D1 DB] Error updating software_version in D1: {e_d1_v}", flush=True)
 
     invalidate_query_cache("software_versions")
     return items
@@ -1037,35 +1017,48 @@ def _merge_versions_with_backup(res_rows, where_clauses=None, args=None, order_b
 
     merged = []
     seen_dbvers = set()
+    seen_ids = set()
 
     for r in (res_rows or []):
         item = dict(r)
+        r_id = item.get("id")
         vdb = _norm_k(item.get("db_version"))
         vname = _norm_k(item.get("version_name"))
 
+        if r_id is not None and str(r_id) in seen_ids:
+            continue
         # Pokud už jsme verzi se stejným db_version viděli, přeskočíme duplikát
         if (vdb and vdb in seen_dbvers):
             continue
 
         backup_item = backup_by_dbver.get(vdb) or backup_by_vname.get(vname)
-        if backup_item:
+        if backup_item and not (res_rows):
             db_id = item.get("id")
             item.update(backup_item)
             if db_id is not None:
                 item["id"] = db_id
 
+        if r_id is not None:
+            seen_ids.add(str(r_id))
         if vdb:
             seen_dbvers.add(vdb)
         merged.append(item)
 
     for bv in backup_versions:
+        b_id = bv.get("id")
         b_db = _norm_k(bv.get("db_version"))
         b_vn = _norm_k(bv.get("version_name"))
 
+        if not b_db and not b_vn:
+            continue
+        if b_id is not None and str(b_id) in seen_ids:
+            continue
         if b_db and b_db in seen_dbvers:
             continue
 
         merged.append(dict(bv))
+        if b_id is not None:
+            seen_ids.add(str(b_id))
         if b_db:
             seen_dbvers.add(b_db)
 

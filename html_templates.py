@@ -3102,10 +3102,10 @@ HTML_DOWNLOADS_MGMT = """
           data-dl="{{ '1' if v.get('can_download') else '0' }}"
           data-launch="{{ '1' if v.get('can_launch') else '0' }}">
         <td style="padding:14px 16px;">
-          <div style="font-weight:600;color:var(--text-main);">{{ v.get('version_name','—') }}</div>
+          <div style="font-weight:600;color:{{ '#f87171' if not v.get('version_name') else 'var(--text-main)' }};">{{ v.get('version_name') or ('⚠️ Poškozený záznam #' ~ v.get('id','')) }}</div>
         </td>
         <td style="padding:14px 16px;">
-          <span style="font-size:13px;color:var(--text-muted);font-family:monospace;">{{ v.get('db_version','—') }}</span>
+          <span style="font-size:13px;color:var(--text-muted);font-family:monospace;">{{ v.get('db_version') or '—' }}</span>
         </td>
         <td style="padding:14px 16px;">
           <span style="font-size:12px;color:#38bdf8;font-family:monospace;font-weight:600;background:rgba(56,189,248,0.1);padding:3px 8px;border-radius:4px;border:1px solid rgba(56,189,248,0.2);">{{ v.get('current_build') or v.get('db_version','—') }}</span>
@@ -3419,6 +3419,10 @@ document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('.btn-patch-version').forEach(function(btn) {
     btn.addEventListener('click', function() {
       var tr = this.closest('tr');
+      if (!tr.dataset.vid || (!tr.dataset.vname && !tr.dataset.dbver)) {
+        alert('Tento záznam nemá vyplněný název ani DB verzi. Nejprve jej upravte tlačítkem Upravit nebo jej smažte.');
+        return;
+      }
       document.getElementById('patch-version-id').value = tr.dataset.vid || '';
       document.getElementById('patch-vname-hidden').value = tr.dataset.vname || '';
       document.getElementById('patch-dbver-hidden').value = tr.dataset.dbver || '';
