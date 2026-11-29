@@ -2679,11 +2679,6 @@ async def async_send_discord_update_announcement(version_name, current_build, ch
     embed.add_field(name="🏷️ Typ vydání", value="🆕 Nová verze" if is_new_version else "🔧 Build / Patch (oprava)", inline=True)
     embed.add_field(name=how_to_title, value=how_to_text, inline=False)
 
-    if is_new_version and file_url and file_url.strip():
-        embed.add_field(name="📦 Instalační balíček", value=f"[Přímý odkaz ke stažení ZIPu]({file_url.strip()})", inline=False)
-    elif patch_url and patch_url.strip():
-        embed.add_field(name="📦 Patch balíček", value=f"[Přímý odkaz ke stažení ZIPu]({patch_url.strip()})", inline=False)
-
     embed.set_footer(text="IDPK Palubní Počítač • Automatický aktualizační systém")
 
     try:
