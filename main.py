@@ -3237,10 +3237,19 @@ def api_report_error():
     line = data.get("line")
 
     # Ignorovat chybějící zvuky u komunitních / neoficiálních linek (patří pouze do lokálního logu)
+    # Ponechat však chyby systémových zvuků (zvuky/hlaseni/, Click.wav, GONG.wav apod.) a originálních linek aplikace
     msg_low = msg.lower()
     type_low = error_type.lower()
     sound_error_keywords = ("chybí zápis zvuku", "chybí fyzický zvukový soubor", "nelze přehrát zvuk", "nemá zvuk", "chybný formát/kodek")
-    if any(k in msg_low for k in sound_error_keywords):
+    is_system_sound = bool(data.get("is_system_sound")) or any(
+        s in msg_low for s in ("zvuky/hlaseni/", "gong.wav", "pz.wav", "zz.wav", "kz.wav", "zastavime.wav", "click.wav")
+    )
+    if any(k in msg_low for k in sound_error_keywords) and not is_system_sound:
+        if data.get("is_comm") or data.get("is_custom") or data.get("is_builtin_official") is False:
+            return _cors_jsonify({"status": "skipped", "reason": "community_route_sound_ignored"})
+        loaded_file_low = str(data.get("loaded_file") or "").lower()
+        if any(tag in loaded_file_low for tag in ("_custom", "comm_", "user_", "komunit")):
+            return _cors_jsonify({"status": "skipped", "reason": "community_route_sound_ignored"})
         OFFICIAL_BUILTIN_LINES = {
             '336', '424', '464', '621', '651', '711', '722', '723', '731', '734', '735',
             '736', '737', '738', '739', '749', '750', '752', '753', '754',
@@ -3249,8 +3258,36 @@ def api_report_error():
         import re
         m = re.search(r'linka\s*([a-z0-9_-]+)', type_low + " " + msg_low)
         line_num = m.group(1).replace('_custom', '').replace('comm_', '').replace('_auto', '').strip() if m else ""
-        if "comm" in type_low or "custom" in type_low or "komunit" in type_low or (line_num and line_num not in OFFICIAL_BUILTIN_LINES):
+        if any(tag in type_low or tag in msg_low for tag in ("comm", "custom", "komunit", "user_", "fiktiv")) or (line_num and line_num not in OFFICIAL_BUILTIN_LINES):
             return _cors_jsonify({"status": "skipped", "reason": "community_route_sound_ignored"})
+        file_part = msg.rsplit(":", 1)[-1].strip() if ":" in msg else ""
+        if file_part and (".mp3" in file_part.lower() or ".." in file_part or " " in file_part or not re.match(r'^[a-zA-Z0-9_./,-]+$', file_part)):
+            return _cors_jsonify({"status": "skipped", "reason": "custom_filename_sound_ignored"})
+        m_stop = re.search(r'\[([^\]]+)\]', msg)
+        if m_stop and line_num:
+            stop_name_clean = m_stop.group(1).strip()
+            idpk_db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gtfs_stops_idpk.db")
+            if stop_name_clean and os.path.exists(idpk_db_path):
+                try:
+                    import sqlite3
+                    _c = sqlite3.connect(idpk_db_path)
+                    _has_line = _c.execute(
+                        "SELECT 1 FROM routes WHERE route_short_name = ? OR route_short_name LIKE ? LIMIT 1",
+                        [line_num, f"%{line_num}"]
+                    ).fetchone()
+                    if _has_line:
+                        town_prefix = stop_name_clean.split(",")[0].strip()
+                        _has_stop = _c.execute(
+                            "SELECT 1 FROM stop_times st JOIN stops s ON st.stop_id = s.stop_id JOIN trips t ON st.trip_id = t.trip_id JOIN routes r ON t.route_id = r.route_id WHERE (r.route_short_name = ? OR r.route_short_name LIKE ?) AND (s.name = ? OR s.name LIKE ?) LIMIT 1",
+                            [line_num, f"%{line_num}", stop_name_clean, f"{town_prefix}%"]
+                        ).fetchone()
+                        _c.close()
+                        if not _has_stop:
+                            return _cors_jsonify({"status": "skipped", "reason": "non_idpk_stop_sound_ignored"})
+                    else:
+                        _c.close()
+                except Exception:
+                    pass
 
     if not nick or not discord_id:
         try:
