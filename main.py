@@ -3733,6 +3733,190 @@ def api_download_launcher(token):
 
     return stream_proxy_file(launcher_url, filename, discord_id, nick)
 
+_WEB_DL_OUTAGE_LOG_STATE = {}
+
+def _web_dl_error_response(message, status_code, redirect_code='error'):
+    accept = (request.headers.get('Accept') or '').lower()
+    if 'text/html' in accept and 'application/json' not in accept and request.args.get('format') != 'json':
+        return redirect(f"/download?dl_err={redirect_code}")
+    return jsonify({"ok": False, "error": message}), status_code
+
+def _is_valid_launcher_url(raw_url):
+    urls = [u.strip() for u in str(raw_url or '').split(',') if u.strip()]
+    for u in urls:
+        lu = u.lower()
+        if (lu.startswith('https://') or lu.startswith('http://')) and 'discord.gg' not in lu:
+            return True
+    return False
+
+def _log_web_download_outage_throttled(reason_key, description):
+    now = time.time()
+    last = _WEB_DL_OUTAGE_LOG_STATE.get(reason_key, 0)
+    if now - last >= 900:
+        _WEB_DL_OUTAGE_LOG_STATE[reason_key] = now
+        try:
+            send_log("⚠️ Výpadek webového stahování", description, 0xef4444)
+        except Exception:
+            pass
+
+def _get_web_download_state(db=None):
+    if db is None:
+        db = get_db()
+    state = {
+        "global_downloads_enabled": True,
+        "web_downloads_enabled": True,
+        "web_maintenance": False,
+        "launcher_url": "",
+        "launcher_version": "1.0.0",
+        "has_launcher_url": False,
+        "system_ok": True,
+        "available": False,
+        "disabled_type": None,
+        "disabled_reason": ""
+    }
+    if not db:
+        state["system_ok"] = False
+        state["disabled_type"] = "outage"
+        state["disabled_reason"] = "Dočasný výpadek databáze — raději preventivně pozastavujeme stahování."
+        _log_web_download_outage_throttled("db_missing", "Databáze není dostupná (`get_db()` vrátil None). Webové stahování bylo automaticky pozastaveno.")
+        return state
+
+    try:
+        rows = db.table("settings").select("setting_key,setting_value").in_(
+            "setting_key",
+            ["downloads_enabled", "web_downloads_enabled", "web_maintenance", "launcher_download_url", "launcher_version"]
+        ).execute().data or []
+        settings_map = {str(r.get("setting_key") or ""): r.get("setting_value") for r in rows}
+    except Exception as e:
+        state["system_ok"] = False
+        state["disabled_type"] = "outage"
+        state["disabled_reason"] = "Dočasný výpadek systému — raději preventivně pozastavujeme stahování."
+        _log_web_download_outage_throttled("db_query_error", f"Chyba při čtení nastavení stahování z databáze:\n`{e}`\nWebové stahování bylo preventivně pozastaveno.")
+        return state
+
+    if "downloads_enabled" in settings_map:
+        state["global_downloads_enabled"] = str(settings_map["downloads_enabled"]).strip().lower() != "false"
+    if "web_downloads_enabled" in settings_map:
+        state["web_downloads_enabled"] = str(settings_map["web_downloads_enabled"]).strip().lower() != "false"
+    if "web_maintenance" in settings_map:
+        state["web_maintenance"] = str(settings_map["web_maintenance"]).strip().lower() == "true"
+
+    l_url = str(settings_map.get("launcher_download_url") or "").strip()
+    if not l_url:
+        l_url = str(get_cached_setting("launcher_download_url", "") or "").strip()
+    l_ver = str(settings_map.get("launcher_version") or "").strip()
+    if not l_ver:
+        l_ver = str(get_cached_setting("launcher_version", "1.0.0") or "1.0.0").strip() or "1.0.0"
+
+    state["launcher_url"] = l_url
+    state["launcher_version"] = l_ver
+    state["has_launcher_url"] = _is_valid_launcher_url(l_url)
+
+    if state["web_maintenance"]:
+        state["disabled_type"] = "maintenance"
+        state["disabled_reason"] = "Probíhá plánovaná údržba systému. Stahování je dočasně pozastaveno."
+    elif not state["global_downloads_enabled"]:
+        state["disabled_type"] = "global_disabled"
+        state["disabled_reason"] = "Stahování softwaru je momentálně globálně vypnuto administrátorem."
+    elif not state["web_downloads_enabled"]:
+        state["disabled_type"] = "web_disabled"
+        state["disabled_reason"] = "Stahování přes webové stránky bylo dočasně pozastaveno administrátorem."
+    elif not state["has_launcher_url"]:
+        state["system_ok"] = False
+        state["disabled_type"] = "outage"
+        state["disabled_reason"] = "Odkaz na nejnovější verzi Launcheru není dostupný nebo prochází kontrolou. Stahování je preventivně pozastaveno."
+        _log_web_download_outage_throttled("missing_launcher_url", "V nastavení Dashboardu chybí platný `launcher_download_url`. Webové stahování bylo pozastaveno.")
+    else:
+        state["available"] = True
+
+    return state
+
+@app.route('/api/web/download-status', methods=['GET'])
+def api_web_download_status():
+    db = get_db()
+    u = get_current_authenticated_user(db)
+    is_banned = bool(u and (u.get("is_banned") or u.get("is_deleted")))
+    state = _get_web_download_state(db)
+    can_download = bool(u and not is_banned and state["available"])
+    user_name = (u.get("nick") or u.get("email") or "Uživatel") if u else None
+    return jsonify({
+        "ok": True,
+        "logged_in": bool(u),
+        "user_name": user_name,
+        "banned": is_banned,
+        "global_downloads_enabled": state["global_downloads_enabled"],
+        "web_downloads_enabled": state["web_downloads_enabled"],
+        "web_maintenance": state["web_maintenance"],
+        "system_ok": state["system_ok"],
+        "available": state["available"],
+        "disabled_type": state["disabled_type"],
+        "disabled_reason": state["disabled_reason"],
+        "launcher_version": state["launcher_version"],
+        "has_launcher_url": state["has_launcher_url"],
+        "can_download": can_download,
+        "download_endpoint": "/api/web/download-launcher"
+    })
+
+@app.route('/api/web/download-launcher', methods=['GET'])
+def api_web_download_launcher():
+    client_ip = _get_client_ip()
+    if not _rate_limit_check(f'web_dl_launcher:{client_ip}', 15, 300):
+        return _web_dl_error_response("Příliš mnoho požadavků na stažení. Zkuste to za chvíli.", 429, "rate_limit")
+
+    db = get_db()
+    u = get_current_authenticated_user(db)
+    if not u:
+        try:
+            send_log("🚫 Blokované stažení z webu (Nepřihlášen)", f"**IP:** `{client_ip}`\nNepřihlášený uživatel se pokusil stáhnout Launcher přes web.", 0xf59e0b)
+        except Exception:
+            pass
+        return _web_dl_error_response("Pro stažení Launcheru se nejprve přihlaste.", 401, "auth")
+
+    nick = str(u.get("nick") or u.get("email") or u.get("discord_id") or "Webový uživatel")
+    actor_id = str(u.get("discord_id") or u.get("email") or u.get("app_id") or u.get("id") or "web")
+
+    if u.get("is_banned") or u.get("is_deleted"):
+        try:
+            send_log("🚫 Blokované stažení z webu (Zablokovaný účet)", f"**Uživatel:** `{nick}` (`{actor_id}`)\n**IP:** `{client_ip}`\nPokus o stažení Launcheru ze zablokovaného nebo smazaného účtu.", 0xef4444)
+        except Exception:
+            pass
+        return _web_dl_error_response("Tento účet je zablokován nebo smazán.", 403, "banned")
+
+    state = _get_web_download_state(db)
+    if not state["available"]:
+        try:
+            send_log(
+                "⛔ Blokované stažení z webu",
+                f"**Uživatel:** `{nick}` (`{actor_id}`)\n**Stav:** `{state['disabled_type']}`\n**Důvod:** {state['disabled_reason']}\n**IP:** `{client_ip}`",
+                0xf59e0b
+            )
+        except Exception:
+            pass
+        return _web_dl_error_response(state["disabled_reason"] or "Stahování je momentálně nedostupné.", 503, state["disabled_type"] or "disabled")
+
+    launcher_url = state["launcher_url"]
+    launcher_ver = state["launcher_version"] or "1.0.0"
+    clean_url_path = launcher_url.split(",")[0].strip().split("?")[0].lower()
+    if clean_url_path.endswith(".exe"):
+        version_name = f"Launcher_Setup_{launcher_ver}.exe"
+    else:
+        version_name = f"Launcher_{launcher_ver}"
+
+    if db:
+        try:
+            db.table("download_logs").insert({
+                "discord_id": actor_id,
+                "version_name": f"Web Launcher ({launcher_ver})",
+                "downloaded_at": get_prague_time().strftime("%d.%m.%Y %H:%M:%S")
+            }).execute()
+        except Exception:
+            pass
+
+    res = stream_proxy_file(launcher_url, version_name, actor_id, nick)
+    if isinstance(res, str):
+        return _web_dl_error_response(res, 502, "storage")
+    return res
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # HLAVNÍ WEB (NOVÝ WEB NA / PRO ADMIN BYPASS, JINAK PŘESMĚROVÁNÍ NA /old)
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -6756,7 +6940,12 @@ def api_auth_email_start():
     res, code = process_web_auth_email(email, intent, client_ip, nick=nick, source=source)
     if res.get('status') == 'success':
         return jsonify({"ok": True})
-    return jsonify({"ok": False, "error": res.get('message', 'Chyba')}), code
+    return jsonify({
+        "ok": False,
+        "error": res.get('message', 'Chyba'),
+        "need_nick": res.get('status') == 'not_found',
+        "error_type": res.get('error_type', 'account_not_found' if res.get('status') == 'not_found' else '')
+    }), code
 
 @app.route('/api/auth/email/verify', methods=['POST'])
 def api_auth_email_verify():
@@ -8318,17 +8507,18 @@ def edit_user():
 @app.route('/dashboard/app_management', methods=['GET'], strict_slashes=False)
 def dashboard_app_management():
     if not session.get('logged_in'): return redirect(url_for('dashboard_main'))
-    db = get_db(); soft_enabled = True; launcher_enabled = True; dl_enabled = True; web_login_enabled = True; map_enabled = True; web_maintenance = False
+    db = get_db(); soft_enabled = True; launcher_enabled = True; dl_enabled = True; web_dl_enabled = True; web_login_enabled = True; map_enabled = True; web_maintenance = False
     a_url = ''; a_text = ''; a_active = 'false'
     try:
         if db:
-            s_resp = db.table("settings").select("*").in_("setting_key", ["software_enabled", "launcher_enabled", "downloads_enabled", "web_login_enabled", "map_enabled", "web_maintenance", "announcement_url", "announcement_text", "announcement_active"]).execute().data or []
+            s_resp = db.table("settings").select("*").in_("setting_key", ["software_enabled", "launcher_enabled", "downloads_enabled", "web_downloads_enabled", "web_login_enabled", "map_enabled", "web_maintenance", "announcement_url", "announcement_text", "announcement_active"]).execute().data or []
             for s in s_resp:
                 k = s['setting_key']; v = str(s['setting_value'])
                 vl = v.lower()
                 if k == 'software_enabled': soft_enabled = vl != 'false'
                 elif k == 'launcher_enabled': launcher_enabled = vl != 'false'
                 elif k == 'downloads_enabled': dl_enabled = vl != 'false'
+                elif k == 'web_downloads_enabled': web_dl_enabled = vl != 'false'
                 elif k == 'web_login_enabled': web_login_enabled = vl != 'false'
                 elif k == 'map_enabled': map_enabled = vl != 'false'
                 elif k == 'web_maintenance': web_maintenance = vl == 'true'
@@ -8336,13 +8526,13 @@ def dashboard_app_management():
                 elif k == 'announcement_text': a_text = v
                 elif k == 'announcement_active': a_active = vl
     except: pass
-    return render_dashboard(HTML_APP_MANAGEMENT, soft_enabled=soft_enabled, launcher_enabled=launcher_enabled, dl_enabled=dl_enabled, web_login_enabled=web_login_enabled, map_enabled=map_enabled, web_maintenance=web_maintenance, deploy_time=DEPLOY_TIME, a_url=a_url, a_text=a_text, a_active=a_active)
+    return render_dashboard(HTML_APP_MANAGEMENT, soft_enabled=soft_enabled, launcher_enabled=launcher_enabled, dl_enabled=dl_enabled, web_dl_enabled=web_dl_enabled, web_login_enabled=web_login_enabled, map_enabled=map_enabled, web_maintenance=web_maintenance, deploy_time=DEPLOY_TIME, a_url=a_url, a_text=a_text, a_active=a_active)
 
 async def _trigger_status_update():
     try:
         db = get_db()
         if not db: return
-        s_resp = db.table("settings").select("*").in_("setting_key", ["software_enabled", "launcher_enabled", "downloads_enabled", "web_login_enabled", "map_enabled", "web_maintenance"]).execute().data or []
+        s_resp = db.table("settings").select("*").in_("setting_key", ["software_enabled", "launcher_enabled", "downloads_enabled", "web_downloads_enabled", "web_login_enabled", "map_enabled", "web_maintenance"]).execute().data or []
         settings = {}
         for s in s_resp:
             settings[s['setting_key']] = str(s['setting_value']).lower()
@@ -8350,6 +8540,7 @@ async def _trigger_status_update():
         soft_enabled = settings.get('software_enabled', 'true') != 'false'
         launcher_enabled = settings.get('launcher_enabled', 'true') != 'false'
         dl_enabled = settings.get('downloads_enabled', 'true') != 'false'
+        web_dl_enabled = settings.get('web_downloads_enabled', 'true') != 'false'
         web_login_enabled = settings.get('web_login_enabled', 'true') != 'false'
         map_enabled = settings.get('map_enabled', 'true') != 'false'
         web_maintenance = settings.get('web_maintenance', 'false') == 'true'
@@ -8359,7 +8550,8 @@ async def _trigger_status_update():
         embed.add_field(name="🌍 Web (Údržba)", value="🔴 OFFLINE (Údržba)" if web_maintenance else "🟢 ONLINE", inline=False)
         embed.add_field(name="💻 Herní Software", value="🟢 ONLINE" if soft_enabled else "🔴 OFFLINE", inline=False)
         embed.add_field(name="🚀 Zámek Launcheru", value="🟦 ODEMČEN" if launcher_enabled else "🟦 ZAMëN", inline=False)
-        embed.add_field(name="📥 Stahování softwaru", value="🟢 POVOLENO" if dl_enabled else "🔴 ZAKÁZÁNO", inline=False)
+        embed.add_field(name="📥 Stahování softwaru (Globální)", value="🟢 POVOLENO" if dl_enabled else "🔴 ZAKÁZÁNO", inline=False)
+        embed.add_field(name="🌐 Stahování Launcheru na Webu", value="🟢 POVOLENO" if (dl_enabled and web_dl_enabled) else "🔴 ZAKÁZÁNO", inline=False)
         embed.add_field(name="🔐 Přihlašování na web", value="🟢 POVOLENO" if web_login_enabled else "🔴 ZAKÁZÁNO", inline=False)
         embed.add_field(name="🗺️ Interaktivní Mapa", value="🟢 ONLINE" if map_enabled else "🔴 OFFLINE", inline=False)
         
@@ -8437,6 +8629,23 @@ def toggle_downloads():
         send_log("⬇️ Stahování hry v Launcheru", f"**Uživatel:** {adm}\n**Nový stav:** {'POVOLENO' if new_status.lower() == 'true' else 'ZAKÁZÁNO'}", 0x3b82f6)
         trigger_setup_messages_update()
         trigger_status_channel_update()
+    ret = request.form.get('return_to', 'app_management')
+    return redirect(url_for('dashboard_downloads' if ret == 'downloads' else 'dashboard_app_management'))
+
+@app.route('/dashboard/toggle_web_downloads', methods=['POST'])
+@require_dash_level('superadmin')
+def toggle_web_downloads():
+    new_status = request.form.get('new_status', 'True')
+    db = get_db()
+    if db:
+        if set_setting_db(db, "web_downloads_enabled", new_status):
+            is_on = new_status.lower() == 'true'
+            flash(f'Stahování na webu: {"POVOLENO" if is_on else "ZAKÁZÁNO"}', 'success')
+            adm = get_current_admin_name()
+            send_log("🌐 Stahování Launcheru na webu", f"**Uživatel:** {adm}\n**Nový stav:** {'POVOLENO' if is_on else 'ZAKÁZÁNO (pouze stránka /download)'}", 0x3b82f6 if is_on else 0xef4444)
+            trigger_status_channel_update()
+        else:
+            flash('Chyba: Databáze je nedostupná (limit vyčerpán), nastavení nelze změnit.', 'error')
     ret = request.form.get('return_to', 'app_management')
     return redirect(url_for('dashboard_downloads' if ret == 'downloads' else 'dashboard_app_management'))
 
@@ -8598,12 +8807,15 @@ def delete_app_message():
 @app.route('/dashboard/downloads', methods=['GET'], strict_slashes=False)
 def dashboard_downloads():
     if not session.get('logged_in'): return redirect(url_for('dashboard_main'))
-    versions = []; enabled = True; launcher_url = ""; launcher_version = "1.0.0"
+    versions = []; enabled = True; web_dl_enabled = True; launcher_url = ""; launcher_version = "1.0.0"
     try:
         db = get_db()
         if db:
             set_resp = db.table("settings").select("*").eq("setting_key", "downloads_enabled").execute().data or []
             if set_resp and str(set_resp[0].get('setting_value')).lower() == 'false': enabled = False
+
+            web_dl_resp = db.table("settings").select("*").eq("setting_key", "web_downloads_enabled").execute().data or []
+            if web_dl_resp and str(web_dl_resp[0].get('setting_value')).lower() == 'false': web_dl_enabled = False
             
             url_resp = db.table("settings").select("setting_value").eq("setting_key", "launcher_download_url").execute().data or []
             if url_resp: launcher_url = url_resp[0].get("setting_value", "")
@@ -8629,7 +8841,7 @@ def dashboard_downloads():
     except Exception as e:
         flash(f"Chyba DB: {e}", "error")
         versions = [normalize_version_item(v) for v in _get_fallback_versions()]
-    return render_dashboard(HTML_DOWNLOADS_MGMT, versions=versions, enabled=enabled, deploy_time=DEPLOY_TIME, launcher_url=launcher_url, launcher_version=launcher_version)
+    return render_dashboard(HTML_DOWNLOADS_MGMT, versions=versions, enabled=enabled, web_dl_enabled=web_dl_enabled, deploy_time=DEPLOY_TIME, launcher_url=launcher_url, launcher_version=launcher_version)
 
 @app.route('/dashboard/update_launcher_url', methods=['POST'])
 @require_dash_level('superadmin')

@@ -2435,11 +2435,21 @@ HTML_APP_MANAGEMENT = """
   <div class="toggle-card">
     <div class="toggle-circle {% if dl_enabled %}toggle-on{% else %}toggle-off{% endif %}" style="{% if dl_enabled %}background:#3b82f6; box-shadow: 0 0 30px rgba(59,130,246,0.6);{% endif %}"><i class="fas {% if dl_enabled %}fa-download{% else %}fa-times{% endif %}" style="color: white; font-size: 32px;"></i></div>
     <h3>Stahování Softwaru</h3>
-    <p>Povoluje/zakazuje stahování přes Discord bot a web.</p>
+    <p>Globálně povoluje/zakazuje stahování (Discord, Launcher i web).</p>
     <form action="/dashboard/toggle_downloads" method="POST" style="width:100%;">
       <input type="hidden" name="return_to" value="app_management">
       <input type="hidden" name="new_status" value="{% if dl_enabled %}False{% else %}True{% endif %}">
       <button type="submit" class="{% if dl_enabled %}toggle-btn-on{% else %}toggle-btn-off{% endif %}"><i class="fas {% if dl_enabled %}fa-times-circle{% else %}fa-check-circle{% endif %}"></i> {% if dl_enabled %}Zakázat{% else %}Povolit{% endif %}</button>
+    </form>
+  </div>
+  <div class="toggle-card" style="border-color: {% if web_dl_enabled %}#334155{% else %}rgba(239,68,68,0.5){% endif %};">
+    <div class="toggle-circle {% if web_dl_enabled %}toggle-on{% else %}toggle-off{% endif %}" style="{% if web_dl_enabled %}background:#0ea5e9; box-shadow: 0 0 30px rgba(14,165,233,0.55);{% endif %}"><i class="fas {% if web_dl_enabled %}fa-globe{% else %}fa-ban{% endif %}" style="color: white; font-size: 32px;"></i></div>
+    <h3>Stahování na Webu</h3>
+    <p>Povoluje/zakazuje stahování Launcheru přímo na stránce /download.</p>
+    <form action="/dashboard/toggle_web_downloads" method="POST" style="width:100%;">
+      <input type="hidden" name="return_to" value="app_management">
+      <input type="hidden" name="new_status" value="{% if web_dl_enabled %}False{% else %}True{% endif %}">
+      <button type="submit" class="{% if web_dl_enabled %}toggle-btn-on{% else %}toggle-btn-off{% endif %}"><i class="fas {% if web_dl_enabled %}fa-times-circle{% else %}fa-check-circle{% endif %}"></i> {% if web_dl_enabled %}Vypnout na webu{% else %}Zapnout na webu{% endif %}</button>
     </form>
   </div>
 </div>
@@ -3053,8 +3063,20 @@ HTML_DOWNLOADS_MGMT = """
 {% endwith %}
 <!-- Global Launcher URL & Version -->
 <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:20px;margin-bottom:20px;">
-  <h3 style="margin-top:0;color:var(--text-main);font-size:16px;"><i class="fas fa-link" style="color:#10b981;margin-right:8px;"></i>Globální odkaz a verze Launcheru (.exe)</h3>
-  <p style="color:var(--text-muted);font-size:13px;margin-bottom:15px;">Tento odkaz a verze se použijí pro stahování nového instalačního souboru a pro automatické aktualizace Launcheru.</p>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+    <h3 style="margin:0;color:var(--text-main);font-size:16px;"><i class="fas fa-link" style="color:#10b981;margin-right:8px;"></i>Globální odkaz a verze Launcheru (.exe)</h3>
+    <form action="/dashboard/toggle_web_downloads" method="POST" style="margin:0;display:flex;align-items:center;gap:10px;">
+      <input type="hidden" name="return_to" value="downloads">
+      <input type="hidden" name="new_status" value="{% if web_dl_enabled %}False{% else %}True{% endif %}">
+      <span style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:{% if web_dl_enabled %}rgba(16,185,129,0.14);color:#10b981;border:1px solid rgba(16,185,129,0.4){% else %}rgba(239,68,68,0.14);color:#ef4444;border:1px solid rgba(239,68,68,0.4){% endif %};">
+        {% if web_dl_enabled %}🟢 Stahování na webu ZAPNUTO{% else %}🔴 Stahování na webu VYPNUTO{% endif %}
+      </span>
+      <button type="submit" style="background:{% if web_dl_enabled %}rgba(239,68,68,0.18);color:#fca5a5;border:1px solid rgba(239,68,68,0.45){% else %}rgba(16,185,129,0.18);color:#6ee7b7;border:1px solid rgba(16,185,129,0.45){% endif %};padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;">
+        {% if web_dl_enabled %}Vypnout jen na webu{% else %}Zapnout na webu{% endif %}
+      </button>
+    </form>
+  </div>
+  <p style="color:var(--text-muted);font-size:13px;margin-bottom:15px;">Tento odkaz a verze se použijí pro stahování nového instalačního souboru na webu i pro automatické aktualizace Launcheru.</p>
   <form action="/dashboard/update_launcher_url" method="POST" style="display:flex;gap:15px;flex-wrap:wrap;align-items:flex-end;">
     <div style="flex:3;min-width:280px;">
       <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:6px;">Přímý odkaz na Setup instalátor (.exe) — <span style="color:#fbbf24;">vždy vložte „IDPK Launcher Setup X.Y.Z.exe“, ne Portable!</span></label>
