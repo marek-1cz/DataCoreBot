@@ -538,9 +538,113 @@ def _mint_session_for_user(db, u: dict, prefer_signed: bool = False) -> str:
         _SESSION_CACHE[perm_token] = (time.time(), u)
     return perm_token
 
+def _clear_auth_session_cookies(resp):
+    """Vymaže webové i admin cookies a Flask session se shodnými atributy."""
+    try:
+        session.clear()
+    except Exception:
+        pass
+    _is_secure = bool(request.is_secure or request.headers.get('X-Forwarded-Proto', '') == 'https')
+    for cname in ('web_session_token', 'admin_session_token'):
+        resp.set_cookie(cname, '', expires=0, max_age=0, path='/', secure=_is_secure, httponly=True, samesite='Lax')
+        resp.delete_cookie(cname, path='/')
+    return resp
+
+def _get_user_app_keys(u: dict) -> list:
+    """Vrátí všechny identifikátory uživatele používané v app_sessions a statistikách."""
+    if not u:
+        return []
+    keys = []
+    raw_did = str(u.get("discord_id") or "").strip()
+    if raw_did and raw_did not in ("None", "čeká na odpověd"):
+        keys.append(raw_did)
+    uid = u.get("id")
+    if uid is not None and str(uid).strip() and str(uid).strip() != "999999":
+        keys.append(f"email-{uid}")
+    em = str(u.get("email") or "").strip().lower()
+    if em:
+        keys.append(f"email-{em}")
+    seen = set()
+    out = []
+    for k in keys:
+        if k and k not in seen:
+            seen.add(k)
+            out.append(k)
+    return out
+
+def _merge_user_accounts(db, primary_u: dict, secondary_u: dict, extra_updates: dict = None) -> dict:
+    """Sloučí dva uživatelské účty (Discord + E-mail) bez ztráty času, spuštění a herních statistik."""
+    if not primary_u:
+        return secondary_u
+    if not secondary_u or str(secondary_u.get("id")) == str(primary_u.get("id")):
+        return primary_u
+
+    merged = dict(primary_u)
+    sec_did = str(secondary_u.get("discord_id") or "").strip()
+    pri_did = str(primary_u.get("discord_id") or "").strip()
+    if (not pri_did or pri_did in ("None", "čeká na odpověd")) and sec_did and sec_did not in ("None", "čeká na odpověd"):
+        merged["discord_id"] = sec_did
+    if not merged.get("email") and secondary_u.get("email"):
+        merged["email"] = secondary_u.get("email")
+    if not merged.get("nick") and secondary_u.get("nick"):
+        merged["nick"] = secondary_u.get("nick")
+    if not merged.get("avatar_url") and secondary_u.get("avatar_url"):
+        merged["avatar_url"] = secondary_u.get("avatar_url")
+    if (not merged.get("hwid") or merged.get("hwid") == "None") and secondary_u.get("hwid"):
+        merged["hwid"] = secondary_u.get("hwid")
+    if not merged.get("ip_address") and secondary_u.get("ip_address"):
+        merged["ip_address"] = secondary_u.get("ip_address")
+
+    total_time = int(primary_u.get("total_time") or 0) + int(secondary_u.get("total_time") or 0)
+    launch_count = int(primary_u.get("launch_count") or 0) + int(secondary_u.get("launch_count") or 0)
+    is_supp = bool(primary_u.get("is_supporter") or secondary_u.get("is_supporter"))
+    tier = max(int(primary_u.get("supporter_tier") or 0), int(secondary_u.get("supporter_tier") or 0))
+
+    updates = {
+        "discord_id": merged.get("discord_id"),
+        "email": merged.get("email"),
+        "avatar_url": merged.get("avatar_url") or "",
+        "hwid": merged.get("hwid") or "",
+        "ip_address": merged.get("ip_address") or "",
+        "total_time": total_time,
+        "launch_count": launch_count,
+        "is_supporter": is_supp,
+        "supporter_tier": tier,
+    }
+    if extra_updates:
+        updates.update(extra_updates)
+    merged.update(updates)
+
+    target_keys = _get_user_app_keys(merged)
+    target_key = target_keys[0] if target_keys else ""
+    sec_keys = [k for k in _get_user_app_keys(secondary_u) if k != target_key]
+
+    if db and target_key and sec_keys:
+        for tbl in ("app_sessions", "user_stats_lines", "user_stats_stops"):
+            for sk in sec_keys:
+                try:
+                    db.table(tbl).update({"discord_id": target_key}).eq("discord_id", sk).execute()
+                except Exception:
+                    pass
+
+    if db and secondary_u.get("id") is not None:
+        try:
+            db.table("users").delete().eq("id", secondary_u.get("id")).execute()
+        except Exception:
+            pass
+    if db and primary_u.get("id") is not None:
+        try:
+            db.table("users").update(updates).eq("id", primary_u.get("id")).execute()
+        except Exception:
+            pass
+    _save_user_to_backup(merged)
+    _invalidate_session_cache(user_id=primary_u.get("id"))
+    _invalidate_session_cache(user_id=secondary_u.get("id"))
+    return merged
+
 def _apply_web_and_admin_cookies(resp, u: dict, perm_token: str, max_age: int = 30 * 86400):
     _is_secure = bool(request.is_secure or request.headers.get('X-Forwarded-Proto', '') == 'https')
-    resp.set_cookie('web_session_token', perm_token, max_age=max_age, secure=_is_secure, httponly=True, samesite='Lax')
+    resp.set_cookie('web_session_token', perm_token, max_age=max_age, path='/', secure=_is_secure, httponly=True, samesite='Lax')
     if _user_has_dash_access(u):
         resp.set_cookie('admin_session_token', perm_token, max_age=max_age, secure=_is_secure, httponly=True, samesite='Lax')
         session.permanent = True
@@ -5306,11 +5410,20 @@ def api_app_ping():
 
         now_ts = time.time()
         now_str = get_prague_time().strftime("%d.%m.%Y %H:%M:%S")
+        user_id = None
         if discord_id.startswith("email-"):
-            user_id = discord_id.split("-")[1]
-            user_resp = db.table("users").select("launch_count, total_time, discord_id, role, nick").eq("id", user_id).execute()
+            em_part = discord_id.split("-", 1)[1].strip()
+            if em_part.isdigit():
+                user_id = em_part
+                user_resp = db.table("users").select("id, launch_count, total_time, discord_id, role, nick").eq("id", user_id).execute()
+            else:
+                user_resp = db.table("users").select("id, launch_count, total_time, discord_id, role, nick").eq("email", em_part.lower()).execute()
+                if user_resp.data:
+                    user_id = user_resp.data[0].get("id")
         else:
-            user_resp = db.table("users").select("launch_count, total_time, discord_id, role, nick").eq("discord_id", discord_id).execute()
+            user_resp = db.table("users").select("id, launch_count, total_time, discord_id, role, nick").eq("discord_id", discord_id).execute()
+            if user_resp.data:
+                user_id = user_resp.data[0].get("id")
 
         if not user_resp.data: return _cors_jsonify({"status": "error", "reason": "not_found"})
         buf_key = f"{discord_id}:{session_id}" if session_id else discord_id
@@ -6283,38 +6396,31 @@ def _complete_discord_web_auth(db, discord_id: str, u: dict, cookie_token: str |
             db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", u.get("id")).execute()
         except Exception:
             pass
-    if cookie_token and db:
-        try:
-            from session_manager import find_user_by_session_token, add_user_session
-            c_u = get_cached_session_user(cookie_token) or find_user_by_session_token(db, cookie_token)
-            if c_u and not c_u.get("is_banned") and not c_u.get("is_deleted"):
-                if c_u.get("id") != u.get("id"):
-                    app_id_c = int(c_u.get("app_id") or 999999)
+    if db:
+        curr_u = get_current_authenticated_user(db)
+        if curr_u and not curr_u.get("is_banned") and not curr_u.get("is_deleted"):
+            try:
+                from session_manager import add_user_session
+                if str(curr_u.get("id")) != str(u.get("id")):
+                    app_id_c = int(curr_u.get("app_id") or 999999)
                     app_id_u = int(u.get("app_id") or 999999)
-                    id_to_keep = c_u.get("id") if app_id_c <= app_id_u else u.get("id")
-                    id_to_del = u.get("id") if app_id_c <= app_id_u else c_u.get("id")
-                    new_email = c_u.get("email") or u.get("email")
-                    new_discord = c_u.get("discord_id")
-                    if not new_discord or new_discord == "čeká na odpověd":
-                        new_discord = u.get("discord_id") or str(discord_id)
-                    db.table("users").delete().eq("id", id_to_del).execute()
-                    db.table("users").update({"discord_id": new_discord, "email": new_email, "login_token": ""}).eq("id", id_to_keep).execute()
-                    kept = db.table("users").select("*").eq("id", id_to_keep).execute().data
-                    if kept:
-                        add_user_session(db, kept[0], cookie_token, request)
-                        _SESSION_CACHE[cookie_token] = (time.time(), kept[0])
-                        _save_user_to_backup(kept[0])
-                    _invalidate_session_cache(user_id=id_to_keep)
+                    primary_u = curr_u if app_id_c <= app_id_u else u
+                    secondary_u = u if app_id_c <= app_id_u else curr_u
+                    kept_u = _merge_user_accounts(db, primary_u, secondary_u, extra_updates={"discord_id": str(discord_id), "login_token": ""})
+                    if cookie_token:
+                        add_user_session(db, kept_u, cookie_token, request)
+                        _SESSION_CACHE[cookie_token] = (time.time(), kept_u)
                     return jsonify({"status": "approved", "linked": True})
                 else:
-                    # Same user row (or discord user updating current web account)
-                    cur_did = str(c_u.get("discord_id") or "").strip()
+                    cur_did = str(curr_u.get("discord_id") or "").strip()
                     if not cur_did or cur_did in ("None", "čeká na odpověd"):
-                        db.table("users").update({"discord_id": str(discord_id), "login_token": ""}).eq("id", c_u.get("id")).execute()
-                        _invalidate_session_cache(user_id=c_u.get("id"))
+                        db.table("users").update({"discord_id": str(discord_id), "login_token": ""}).eq("id", curr_u.get("id")).execute()
+                        curr_u["discord_id"] = str(discord_id)
+                        _save_user_to_backup(curr_u)
+                        _invalidate_session_cache(user_id=curr_u.get("id"))
                     return jsonify({"status": "approved", "linked": True})
-        except Exception:
-            pass
+            except Exception:
+                pass
     perm_token = _mint_session_for_user(db, u)
     resp = jsonify({"status": "approved", "token": perm_token})
     return _apply_web_and_admin_cookies(resp, u, perm_token)
@@ -6394,15 +6500,10 @@ def web_auth_finalize():
             if u.get("is_banned") or u.get("is_deleted"):
                 return "Tento účet je zablokován nebo smazán.", 403
             email = u.get("email")
-            if cookie_token and intent == 'link':
-                from session_manager import find_user_by_session_token
-                curr_u = get_cached_session_user(cookie_token) or find_user_by_session_token(db, cookie_token)
+            if intent == 'link':
+                curr_u = get_current_authenticated_user(db)
                 if curr_u and curr_u.get('id') != u.get('id'):
-                    c_did = str(u.get('discord_id') or '').strip()
-                    if not c_did or c_did in ('None', 'čeká na odpověd'):
-                        db.table("users").delete().eq("id", u.get("id")).execute()
-                    db.table("users").update({"email": email}).eq("id", curr_u.get("id")).execute()
-                    _invalidate_session_cache(user_id=curr_u.get("id"))
+                    _merge_user_accounts(db, curr_u, u, extra_updates={"email": email})
                     return redirect('/ucet')
             perm_token = _mint_session_for_user(db, u)
 
@@ -6463,15 +6564,25 @@ def web_auth_finalize():
 
 @app.route('/api/auth/logout', methods=['POST'])
 def web_auth_logout():
-    cookie_token = request.cookies.get('web_session_token')
+    tokens = [
+        request.cookies.get('web_session_token'),
+        request.cookies.get('admin_session_token'),
+        request.headers.get('X-Session-Token'),
+    ]
+    auth_hdr = (request.headers.get('Authorization') or '').strip()
+    if auth_hdr.lower().startswith('bearer '):
+        tokens.append(auth_hdr[7:].strip())
     db = get_db()
-    if cookie_token and db:
-        from session_manager import remove_user_session_by_token
-        remove_user_session_by_token(db, cookie_token)
-        _invalidate_session_cache(cookie_token)
+    for tok in {str(t).strip() for t in tokens if t and str(t).strip()}:
+        if db:
+            try:
+                from session_manager import remove_user_session_by_token
+                remove_user_session_by_token(db, tok)
+            except Exception:
+                pass
+        _invalidate_session_cache(token=tok)
     resp = jsonify({"status": "success"})
-    resp.set_cookie('web_session_token', '', expires=0, secure=True, httponly=True, samesite='Strict')
-    return resp
+    return _clear_auth_session_cookies(resp)
 
 def _extract_request_session_token(allow_body: bool = True) -> str:
     auth_hdr = (request.headers.get('Authorization') or '').strip()
@@ -7035,15 +7146,7 @@ def api_auth_email_verify():
     if intent == 'link' and db:
         curr_u = get_current_authenticated_user(db)
         if curr_u and curr_u.get("id") != u.get("id"):
-            u_did = str(u.get("discord_id") or "").strip()
-            if not u_did or u_did in ("None", "čeká na odpověd"):
-                db.table("users").delete().eq("id", u.get("id")).execute()
-            db.table("users").update({"email": email}).eq("id", curr_u.get("id")).execute()
-            refreshed = db.table("users").select("*").eq("id", curr_u.get("id")).execute().data
-            if refreshed:
-                u = refreshed[0]
-                _save_user_to_backup(u)
-            _invalidate_session_cache(user_id=curr_u.get("id"))
+            u = _merge_user_accounts(db, curr_u, u, extra_updates={"email": email})
 
     new_token = _mint_session_for_user(db, u)
     _RECENTLY_VERIFIED_TOKENS[f"{email}:{code}"] = {
@@ -7114,22 +7217,39 @@ def api_stats_user():
         return jsonify({})
     data = request.get_json(silent=True) or {}
     name = str(data.get('name') or '').strip()
+    want_mine = bool(data.get('mine'))
+    db = get_db()
+    auth_u = get_current_authenticated_user(db)
+    if not name and want_mine and auth_u:
+        name = str(auth_u.get('nick') or auth_u.get('email') or auth_u.get('discord_id') or '').strip()
     if not name:
         return jsonify({"found": False})
-    db = get_db()
     u_res = []
     all_users = []
+
+    if auth_u:
+        auth_nick = str(auth_u.get('nick') or '').strip().lower()
+        auth_email = str(auth_u.get('email') or '').strip().lower()
+        auth_did = str(auth_u.get('discord_id') or '').strip()
+        auth_app_id = str(auth_u.get('app_id') or '').strip()
+        nl = name.lower()
+        if want_mine or (nl and nl in (auth_nick, auth_email, auth_did.lower(), auth_app_id.lower())):
+            u_res = [auth_u]
 
     # 1. Zkus Supabase (pokud není aktivní šetřící režim a Supabase neodpovídá 402)
     if db and not EGRESS_SAVE_MODE:
         try:
-            u_res = db.table("users").select("discord_id, nick, avatar_url, total_time, launch_count").ilike("nick", f"%{name}%").limit(1).execute().data
-            if not u_res and name.isdigit():
-                u_res = db.table("users").select("discord_id, nick, avatar_url, total_time, launch_count").eq("discord_id", name).limit(1).execute().data
-            all_users = db.table("users").select("discord_id, nick, total_time, launch_count").execute().data or []
+            if not u_res:
+                u_res = db.table("users").select("id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid").ilike("nick", f"%{name}%").limit(1).execute().data
+                if not u_res and name.isdigit():
+                    u_res = db.table("users").select("id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid").eq("discord_id", name).limit(1).execute().data
+                    if not u_res:
+                        u_res = db.table("users").select("id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid").eq("app_id", name).limit(1).execute().data
+                if not u_res and '@' in name:
+                    u_res = db.table("users").select("id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid").eq("email", name.lower()).limit(1).execute().data
+            all_users = db.table("users").select("id, discord_id, email, nick, total_time, launch_count").execute().data or []
         except Exception as e_sb:
             print(f"[USER STATS] Supabase 402/Chyba, přechod na lokální zálohu: {e_sb}", flush=True)
-            u_res = []
             all_users = []
 
     # 2. Lokální offline záloha (100% spolehlivá i při výpadku/402 Supabase)
@@ -7138,7 +7258,12 @@ def api_stats_user():
     if not u_res and all_users:
         name_lower = name.lower()
         for ux in all_users:
-            if name_lower in str(ux.get('nick') or '').lower() or str(ux.get('discord_id')) == name:
+            if (
+                name_lower in str(ux.get('nick') or '').lower()
+                or str(ux.get('discord_id')) == name
+                or str(ux.get('app_id') or '') == name
+                or (name_lower and str(ux.get('email') or '').strip().lower() == name_lower)
+            ):
                 u_res = [ux]
                 break
 
@@ -7146,9 +7271,10 @@ def api_stats_user():
         return jsonify({"found": False})
 
     u = u_res[0]
-    d_id = str(u.get('discord_id') or '')
+    user_keys = _get_user_app_keys(u)
+    d_id = user_keys[0] if user_keys else ''
     total_time_mins = int(u.get('total_time') or 0)
-    hours = total_time_mins // 60
+    hours = round(total_time_mins / 60, 1) if total_time_mins < 60 and total_time_mins > 0 else (total_time_mins // 60)
     
     lines_count = 0
     stops_count = 0
@@ -7163,26 +7289,27 @@ def api_stats_user():
         ls = local_get_stats()
     except Exception: pass
 
-    if d_id:
+    if user_keys:
         if db and not EGRESS_SAVE_MODE:
             try:
-                l_res = db.table("user_stats_lines").select("line_name, play_count").eq("discord_id", d_id).order("play_count", desc=True).execute().data or []
+                l_res = db.table("user_stats_lines").select("line_name, play_count").in_("discord_id", user_keys).execute().data or []
                 for x in l_res:
                     ln = x.get('line_name')
                     if ln: merged_u_lines[ln] = max(merged_u_lines.get(ln, 0), int(x.get('play_count', 0)))
             except Exception: pass
             try:
-                s_res = db.table("user_stats_stops").select("stop_name, announce_count").eq("discord_id", d_id).order("announce_count", desc=True).execute().data or []
+                s_res = db.table("user_stats_stops").select("stop_name, announce_count").in_("discord_id", user_keys).execute().data or []
                 for x in s_res:
                     sn = x.get('stop_name')
                     if sn: merged_u_stops[sn] = max(merged_u_stops.get(sn, 0), int(x.get('announce_count', 0)))
             except Exception: pass
         
-        # Přidej lokální záznamy uživatele (pouze max, nikdy nesčítat se Supabase!)
-        for ln, cnt in ls.get('user_lines', {}).get(d_id, {}).items():
-            merged_u_lines[ln] = max(merged_u_lines.get(ln, 0), int(cnt or 0))
-        for sn, cnt in ls.get('user_stops', {}).get(d_id, {}).items():
-            merged_u_stops[sn] = max(merged_u_stops.get(sn, 0), int(cnt or 0))
+        # Přidej lokální záznamy uživatele napříč všemi klíči účtu (discord_id, email-id, email-mail)
+        for uk in user_keys:
+            for ln, cnt in ls.get('user_lines', {}).get(uk, {}).items():
+                merged_u_lines[ln] = max(merged_u_lines.get(ln, 0), int(cnt or 0))
+            for sn, cnt in ls.get('user_stops', {}).get(uk, {}).items():
+                merged_u_stops[sn] = max(merged_u_stops.get(sn, 0), int(cnt or 0))
         
         if merged_u_lines:
             lines_list = [[k, v] for k, v in sorted(merged_u_lines.items(), key=lambda x: x[1], reverse=True)]
@@ -7197,7 +7324,7 @@ def api_stats_user():
     valid_time_users = sorted([x for x in all_users if int(x.get('total_time') or 0) > 0], key=lambda x: int(x.get('total_time') or 0), reverse=True)
     time_rank = None
     for idx, ux in enumerate(valid_time_users):
-        if str(ux.get('discord_id')) == d_id or (u.get('nick') and ux.get('nick') == u.get('nick')):
+        if (u.get('id') and ux.get('id') == u.get('id')) or (d_id and str(ux.get('discord_id')) == d_id) or (u.get('nick') and ux.get('nick') == u.get('nick')):
             time_rank = idx + 1
             break
 
@@ -7220,7 +7347,7 @@ def api_stats_user():
         all_line_sums[d_id] = max(all_line_sums.get(d_id, 0), lines_count)
     sorted_users_lines = sorted([item for item in all_line_sums.items() if item[1] > 0], key=lambda x: x[1], reverse=True)
     for idx, (xdid, cnt) in enumerate(sorted_users_lines):
-        if xdid == d_id:
+        if xdid in user_keys:
             lines_rank = idx + 1
             break
 
@@ -7243,7 +7370,7 @@ def api_stats_user():
         all_stop_sums[d_id] = max(all_stop_sums.get(d_id, 0), stops_count)
     sorted_users_stops = sorted([item for item in all_stop_sums.items() if item[1] > 0], key=lambda x: x[1], reverse=True)
     for idx, (xdid, cnt) in enumerate(sorted_users_stops):
-        if xdid == d_id:
+        if xdid in user_keys:
             stops_rank = idx + 1
             break
 
@@ -7252,7 +7379,7 @@ def api_stats_user():
     launches_rank = None
     valid_launch_users = sorted([x for x in all_users if int(x.get('launch_count') or 0) > 0], key=lambda x: int(x.get('launch_count') or 0), reverse=True)
     for idx, ux in enumerate(valid_launch_users):
-        if str(ux.get('discord_id')) == d_id or (u.get('nick') and ux.get('nick') == u.get('nick')):
+        if (u.get('id') and ux.get('id') == u.get('id')) or (d_id and str(ux.get('discord_id')) == d_id) or (u.get('nick') and ux.get('nick') == u.get('nick')):
             launches_rank = idx + 1
             break
 
@@ -7740,44 +7867,46 @@ def api_ucet_sessions_get():
 def api_ucet_session_delete():
     cookie_token = request.cookies.get('web_session_token') or request.cookies.get('admin_session_token')
     db = get_db()
-    if not cookie_token or not db:
+    u = get_current_authenticated_user(db)
+    if not u or not db:
         return jsonify({"status": "error", "message": "Nepřihlášen"}), 401
-    from session_manager import find_user_by_session_token, remove_user_session_by_id
-    u = find_user_by_session_token(db, cookie_token)
-    if not u:
-        u = get_cached_session_user(cookie_token)
-    if not u:
-        return jsonify({"status": "error", "message": "Uživatel nenalezen"}), 401
+    from session_manager import remove_user_session_by_id
     data = request.get_json(silent=True) or {}
     session_id = str(data.get("session_id", "")).strip()
     if not session_id:
         return jsonify({"status": "error", "message": "Chybí ID relace"}), 400
     
+    if session_id == "current":
+        if cookie_token:
+            try:
+                from session_manager import remove_user_session_by_token
+                remove_user_session_by_token(db, cookie_token)
+            except Exception:
+                pass
+            _invalidate_session_cache(token=cookie_token, user_id=u.get("id"))
+        resp = jsonify({"status": "success"})
+        return _clear_auth_session_cookies(resp)
+
     ok, removed_token = remove_user_session_by_id(db, u["id"], session_id)
     if not ok:
         return jsonify({"status": "error", "message": "Relaci se nepodařilo smazat"}), 400
     
-    # Okamžitě vymazat cache pro daného uživatele i smazaný token
     _invalidate_session_cache(token=removed_token, user_id=u["id"])
     _invalidate_session_cache(token=cookie_token, user_id=u["id"])
     
     resp = jsonify({"status": "success"})
     if removed_token and removed_token == cookie_token:
-        resp.delete_cookie('web_session_token')
+        return _clear_auth_session_cookies(resp)
     return resp
 
 @app.route('/api/ucet/sessions/revoke_others', methods=['POST'])
 def api_ucet_sessions_revoke_others():
     cookie_token = request.cookies.get('web_session_token') or request.cookies.get('admin_session_token')
     db = get_db()
-    if not cookie_token or not db:
+    u = get_current_authenticated_user(db)
+    if not u or not db:
         return jsonify({"status": "error", "message": "Nepřihlášen"}), 401
-    from session_manager import find_user_by_session_token, revoke_all_other_sessions
-    u = find_user_by_session_token(db, cookie_token)
-    if not u:
-        u = get_cached_session_user(cookie_token)
-    if not u:
-        return jsonify({"status": "error", "message": "Uživatel nenalezen"}), 401
+    from session_manager import revoke_all_other_sessions
     
     ok = revoke_all_other_sessions(db, u["id"], cookie_token)
     if not ok:
@@ -7809,8 +7938,10 @@ def api_ucet_update():
             return jsonify({"status": "error", "message": err_nick})
 
     if avatar_url:
-        if len(avatar_url) > 512000 or not avatar_url.startswith('data:image/'):
-            return jsonify({"status": "error", "message": "Avatar musí být obrázek (do 500 KB)."})
+        is_data_img = avatar_url.startswith('data:image/') and len(avatar_url) <= 512000
+        is_http_img = avatar_url.startswith(('https://', 'http://')) and len(avatar_url) <= 512
+        if not (is_data_img or is_http_img):
+            return jsonify({"status": "error", "message": "Avatar musí být obrázek (do 500 KB) nebo platná URL adresa."})
 
     try:
         db.table("users").update({"nick": nick, "avatar_url": avatar_url}).eq("id", u["id"]).execute()
@@ -7819,7 +7950,9 @@ def api_ucet_update():
         _save_user_to_backup(u)
         cookie_token = request.cookies.get('web_session_token') or request.cookies.get('admin_session_token')
         _invalidate_session_cache(token=cookie_token, user_id=u.get("id"))
-        return jsonify({"status": "success"})
+        if cookie_token:
+            _SESSION_CACHE[cookie_token] = (time.time(), u)
+        return jsonify({"status": "success", "nick": nick, "avatar_url": avatar_url})
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)})
 
@@ -7830,52 +7963,117 @@ def api_ucet_playlog():
     if not u:
         return jsonify({"status": "error", "message": "Nepřihlášen"}), 401
 
-    raw_did = str(u.get("discord_id") or "").strip()
-    discord_id = raw_did if raw_did not in ("", "None", "čeká na odpověd") else f"email-{u.get('id')}" 
+    user_keys = _get_user_app_keys(u)
     sessions_out = []
+    seen_sids = set()
     total_minutes = 0
-    if db:
+    rows = []
+    if db and user_keys:
         try:
-            q = db.table("app_sessions").select("*")
-            if discord_id:
-                q = q.eq("discord_id", discord_id)
-            rows = q.order("id", desc=True).limit(50).execute().data or []
-            for r in rows:
-                st = r.get("start_time")
-                et = r.get("end_time")
-                mins = 0
-                if st and et:
-                    try:
-                        d1 = datetime.strptime(st, "%d.%m.%Y %H:%M:%S")
-                        d2 = datetime.strptime(et, "%d.%m.%Y %H:%M:%S")
-                        mins = max(1, int((d2 - d1).total_seconds() // 60))
-                    except Exception:
-                        mins = 5
-                elif st and not et:
-                    mins = 1
-                total_minutes += mins
-                sessions_out.append({
-                    "id": r.get("session_id") or str(r.get("id")),
-                    "started_at": st,
-                    "ended_at": et,
-                    "minutes": mins,
-                    "device": "PC (Windows)",
-                    "version": r.get("version") or "1.0.0"
-                })
+            rows = db.table("app_sessions").select("*").in_("discord_id", user_keys).order("id", desc=True).limit(80).execute().data or []
         except Exception as e:
             print(f"[PLAYLOG ERROR] {e}", flush=True)
+    if not rows and user_keys:
+        try:
+            bpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app_sessions_backup.json")
+            if os.path.exists(bpath):
+                with open(bpath, "r", encoding="utf-8") as bf:
+                    all_b = json.load(bf)
+                    if isinstance(all_b, list):
+                        rows = [r for r in all_b if str(r.get("discord_id") or "") in user_keys]
+                        rows.reverse()
+                        rows = rows[:80]
+        except Exception:
+            pass
+
+    for r in rows:
+        sid = str(r.get("session_id") or r.get("id") or "")
+        if sid and sid in seen_sids:
+            continue
+        if sid:
+            seen_sids.add(sid)
+        st = r.get("start_time")
+        et = r.get("end_time")
+        mins = 0
+        if st and et:
+            try:
+                d1 = datetime.strptime(st, "%d.%m.%Y %H:%M:%S")
+                d2 = datetime.strptime(et, "%d.%m.%Y %H:%M:%S")
+                mins = max(1, int((d2 - d1).total_seconds() // 60))
+            except Exception:
+                mins = 5
+        elif st and not et:
+            mins = None
+        if mins:
+            total_minutes += mins
+        sessions_out.append({
+            "id": sid or str(len(sessions_out)),
+            "started_at": st,
+            "ended_at": et,
+            "minutes": mins,
+            "device": "PC (Windows)",
+            "version": r.get("version") or "1.0.0"
+        })
+
+    db_total_mins = int(u.get("total_time") or 0)
+    db_launches = int(u.get("launch_count") or 0)
+    effective_mins = max(total_minutes, db_total_mins)
+    effective_launches = max(len(sessions_out), db_launches)
+    last_played = sessions_out[0]["started_at"] if sessions_out else (u.get("last_active") or None)
+
+    merged_u_lines = {}
+    merged_u_stops = {}
+    if db and user_keys and not EGRESS_SAVE_MODE:
+        try:
+            for x in (db.table("user_stats_lines").select("line_name, play_count").in_("discord_id", user_keys).execute().data or []):
+                ln = x.get("line_name")
+                if ln:
+                    merged_u_lines[ln] = max(merged_u_lines.get(ln, 0), int(x.get("play_count") or 0))
+        except Exception:
+            pass
+        try:
+            for x in (db.table("user_stats_stops").select("stop_name, announce_count").in_("discord_id", user_keys).execute().data or []):
+                sn = x.get("stop_name")
+                if sn:
+                    merged_u_stops[sn] = max(merged_u_stops.get(sn, 0), int(x.get("announce_count") or 0))
+        except Exception:
+            pass
+    try:
+        from local_db import local_get_stats
+        ls = local_get_stats()
+        for uk in user_keys:
+            for ln, cnt in ls.get("user_lines", {}).get(uk, {}).items():
+                merged_u_lines[ln] = max(merged_u_lines.get(ln, 0), int(cnt or 0))
+            for sn, cnt in ls.get("user_stops", {}).get(uk, {}).items():
+                merged_u_stops[sn] = max(merged_u_stops.get(sn, 0), int(cnt or 0))
+    except Exception:
+        pass
+
+    top_lines = sorted(merged_u_lines.items(), key=lambda x: x[1], reverse=True)
+    top_stops = sorted(merged_u_stops.items(), key=lambda x: x[1], reverse=True)
+    raw_hwid = str(u.get("hwid") or "").strip()
+    has_hwid = bool(raw_hwid and raw_hwid not in ("None", "null", ""))
 
     summary = {
-        "last_played": sessions_out[0]["started_at"] if sessions_out else None,
-        "total_hours": round(total_minutes / 60, 1),
-        "launches": len(sessions_out)
+        "last_played": last_played,
+        "total_hours": round(effective_mins / 60, 1),
+        "total_minutes": effective_mins,
+        "launches": effective_launches
     }
     return jsonify({
         "status": "success",
         "summary": summary,
-        "total_minutes": total_minutes,
-        "total_sessions": len(sessions_out),
-        "sessions": sessions_out
+        "total_minutes": effective_mins,
+        "total_sessions": effective_launches,
+        "sessions": sessions_out,
+        "app_stats": {
+            "paired": bool(has_hwid or effective_launches > 0 or sessions_out),
+            "hwid_masked": f"•••{raw_hwid[-6:]}" if has_hwid and len(raw_hwid) >= 6 else ("Spárováno" if has_hwid else ""),
+            "total_lines": sum(v for _, v in top_lines),
+            "total_stops": sum(v for _, v in top_stops),
+            "top_lines": [[k, v] for k, v in top_lines[:8]],
+            "top_stops": [[k, v] for k, v in top_stops[:8]],
+        }
     })
 
 @app.route('/api/ucet/rules', methods=['GET'])
@@ -9292,11 +9490,16 @@ def api_launcher_user_info():
             issued_token = _make_launcher_session_token(user_for_check)
             _SESSION_CACHE[issued_token] = (time.time(), user_for_check)
 
+        raw_did_u = str(user_record.get("discord_id") or "").strip()
+        resolved_did = raw_did_u if raw_did_u and raw_did_u not in ("None", "čeká na odpověd") else f"email-{user_record.get('id')}"
         resp_payload = {
             "status": "success",
             "role": role,
             "is_admin": bool(is_admin),
             "can_manage_community": bool(is_admin),
+            "app_id": user_record.get("app_id") or user_record.get("id"),
+            "discord_id": resolved_did,
+            "email": user_record.get("email") or "",
             "nick": user_record.get("nick") or "",
             "avatar_url": avatar_url,
             "is_banned": is_banned,

@@ -497,12 +497,15 @@ html.lite .lg-trip .bus svg{animation:none}
     <div class="lg-view" id="v-form">
       <h1 id="lgT">Přihlášení</h1>
       <p class="lg-lead">Přihlaste se do OIS IDPK bez hesla. Pokud účet ještě nemáte, vytvoří se automaticky.</p>
-      <div class="lg-tabs" role="tablist" aria-label="Způsob přihlášení">
-        <button type="button" role="tab" class="dc" id="t-discord" aria-selected="true" aria-controls="f-discord" data-t="discord"><svg class="lg-ic" aria-hidden="true"><use href="#i-discord"/></svg>Discord</button>
-        <button type="button" role="tab" id="t-email" aria-selected="false" aria-controls="f-email" data-t="email"><svg class="lg-ic" aria-hidden="true"><use href="#i-mail"/></svg>E-mail</button>
+      <div class="lg-tabs" role="tablist" aria-label="Způsob přihlášení" data-t="email">
+        <button type="button" role="tab" id="t-email" aria-selected="true" aria-controls="f-email" data-t="email"><svg class="lg-ic" aria-hidden="true"><use href="#i-mail"/></svg>E-mail</button>
+        <button type="button" role="tab" class="dc" id="t-discord" aria-selected="false" aria-controls="f-discord" data-t="discord"><svg class="lg-ic" aria-hidden="true"><use href="#i-discord"/></svg>Discord</button>
       </div>
 
-      <form id="f-discord" role="tabpanel" aria-labelledby="t-discord" novalidate>
+      <form id="f-discord" role="tabpanel" aria-labelledby="t-discord" novalidate hidden>
+        <div style="margin-bottom:12px;padding:9px 12px;border-radius:12px;background:rgba(88,101,242,.14);border:1px solid rgba(88,101,242,.35);font-size:.82rem;color:#dbe4ff;">
+          ⭐ <b>Doporučená volba:</b> Odemkne vám DM notifikace, role na serveru, odznaky a plné propojení s komunitou.
+        </div>
         <div class="lg-fld"><label for="in-dc">Discord ID</label>
           <input class="lg-inp" id="in-dc" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="např. 123456789012345678"></div>
         <div class="lg-err" id="e-dc" role="alert"></div>
@@ -512,14 +515,21 @@ html.lite .lg-trip .bus svg{animation:none}
         <p class="lg-fine">Pošleme vám zprávu od bota. Stačí v ní přihlášení potvrdit.</p>
       </form>
 
-      <form id="f-email" role="tabpanel" aria-labelledby="t-email" novalidate hidden>
-        <div class="lg-fld"><label for="in-nick">Vaše přezdívka</label>
-          <input class="lg-inp" id="in-nick" type="text" autocomplete="nickname" spellcheck="false" placeholder="Např. Honza123" maxlength="24" required></div>
+      <form id="f-email" role="tabpanel" aria-labelledby="t-email" novalidate>
         <div class="lg-fld"><label for="in-ml">E-mail</label>
           <input class="lg-inp" id="in-ml" type="email" inputmode="email" autocomplete="email" spellcheck="false" placeholder="vas@email.cz" required></div>
+        <div class="lg-fld" id="fld-nick" hidden style="padding:12px;border-radius:12px;background:rgba(56,214,255,.08);border:1px solid rgba(56,214,255,.28);">
+          <label for="in-nick">Přezdívka pro první přihlášení (3 až 24 znaků)</label>
+          <input class="lg-inp" id="in-nick" type="text" autocomplete="nickname" spellcheck="false" placeholder="Např. Honza123" maxlength="24">
+          <p class="lg-fine" style="margin:6px 0 0;text-align:left;">Tento e-mail u nás ještě není registrovaný. Zadejte přezdívku, aby vás aplikace dokázala identifikovat.</p>
+        </div>
         <div class="lg-err" id="e-ml" role="alert"></div>
-        <button class="btn-main lg-go" id="go-ml" type="submit">Poslat přihlašovací odkaz <svg class="lg-ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button class="btn-main lg-go" id="go-ml" type="submit">Poslat přihlašovací kód <svg class="lg-ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
         <p class="lg-fine">Pošleme vám odkaz a 6místný kód. Žádné heslo si nemusíte pamatovat.</p>
+        <div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(88,101,242,.12);border:1px solid rgba(88,101,242,.32);font-size:.82rem;color:#dbe4ff;">
+          <b>💡 Tip: Přihlášení přes Discord je ještě lepší!</b> Odemkne vám DM notifikace, role i výhody podporovatele.
+          <a href="#" id="tip-dc" style="color:var(--cyan);font-weight:700;margin-left:4px;">Přepnout na Discord →</a>
+        </div>
       </form>
     </div>
 
@@ -601,7 +611,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 async function call(url,body){
   const r=await fetch(url,{method:'POST',credentials:'include',headers:{'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(body||{})});
   let j=null;try{j=await r.json()}catch(e){}
-  if(!r.ok||(j&&(j.ok===false||j.status==='error'))){const e=new Error((j&&j.message)||('Chyba '+r.status));e.status=r.status;throw e}
+  if(!r.ok||(j&&(j.ok===false||j.status==='error'))){const e=new Error((j&&(j.error||j.message))||('Chyba '+r.status));e.status=r.status;e.data=j||{};throw e}
   return j||{};
 }
 
@@ -621,7 +631,7 @@ async function redirect(){
   else location.href=(CONFIG.site||'')+CONFIG.redirectUrl;
 }
 
-const S={tab:'discord',email:'',poll:null,cd:null,leave:null,busy:false};
+const S={tab:'email',email:'',nick:'',needNick:false,poll:null,cd:null,leave:null,busy:false};
 const VIEWS=['form','discord','email','ok'];
 function show(v){VIEWS.forEach(x=>{const e=$('#v-'+x);e.hidden=x!==v;if(x===v){e.style.animation='none';void e.offsetWidth;e.style.animation=''}});
   if(v==='ok')confetti($('.lg-card'));$$('#sc button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));$('#vz-link').hidden=!CONFIG.DEMO}
@@ -661,16 +671,26 @@ function pollDiscord(id){
 /* ---- E-mail ---- */
 async function emailSubmit(e){
   e.preventDefault();if(S.busy)return;
-  const n=($('#in-nick')?.value||'').trim();
   const m=$('#in-ml').value.trim();
-  if(!n)return err('#e-ml','#in-nick','Zadejte prosím svou přezdívku.');
-  if(n.length<3||n.length>24)return err('#e-ml','#in-nick','Přezdívka musí mít 3 až 24 znaků.');
+  const n=(S.needNick && $('#in-nick') ? $('#in-nick').value : '').trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m))return err('#e-ml','#in-ml','Zadejte platný e-mail.');
+  if(S.needNick && (n.length<3||n.length>24))return err('#e-ml','#in-nick','Přezdívka musí mít 3 až 24 znaků.');
   err('#e-ml','#in-ml','');busy($('#go-ml'),true,'Odesílám…');
   try{
-    if(CONFIG.DEMO)await sleep(800);else await call(CONFIG.api.emailStart,{email:m,nick:n,mode:'login'});
+    const payload={email:m,mode:'code',source:'web'};
+    if(S.needNick && n)payload.nick=n;
+    if(CONFIG.DEMO)await sleep(800);else await call(CONFIG.api.emailStart,payload);
     S.email=m;S.nick=n;busy($('#go-ml'),false);showEmail();
-  }catch(x){busy($('#go-ml'),false);err('#e-ml','#in-ml',x.status===429?'Příliš mnoho pokusů. Zkuste to za chvíli.':(x.message||'E-mail se nepodařilo odeslat.'))}
+  }catch(x){
+    busy($('#go-ml'),false);
+    if(x.status===404||(x.data&&x.data.need_nick)){
+      S.needNick=true;if($('#fld-nick'))$('#fld-nick').hidden=false;
+      err('#e-ml','#in-nick','Účet ještě neexistuje. Zadejte přezdívku výše a klikněte znovu.');
+      try{$('#in-nick').focus()}catch(_){}
+      return;
+    }
+    err('#e-ml','#in-ml',x.status===429?'Příliš mnoho pokusů. Zkuste to za chvíli.':(x.message||'E-mail se nepodařilo odeslat.'));
+  }
 }
 function showEmail(){
   $('#m-addr').textContent=S.email;$('#in-code').value='';err('#e-code','#in-code','');show('email');cooldown();
@@ -716,7 +736,8 @@ function bind(){
   $('#in-code').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');err('#e-code','#in-code','')});
   $('#in-dc').addEventListener('input',()=>err('#e-dc','#in-dc',''));
   $('#in-nick')?.addEventListener('input',()=>err('#e-ml','#in-nick',''));
-  $('#in-ml').addEventListener('input',()=>err('#e-ml','#in-ml',''));
+  $('#in-ml').addEventListener('input',()=>{S.needNick=false;if($('#fld-nick'))$('#fld-nick').hidden=true;if($('#in-nick'))$('#in-nick').value='';err('#e-ml','#in-ml','')});
+  $('#tip-dc')?.addEventListener('click',e=>{e.preventDefault();setTab('discord')});
   $('#dc-help').addEventListener('click',e=>{e.preventDefault();$('#dc-tip').hidden=!$('#dc-tip').hidden});
   $('#dc-cancel').addEventListener('click',()=>{clearInterval(S.poll);show('form')});
   $('#chg').addEventListener('click',()=>{clearInterval(S.cd);show('form');setTab('email')});
@@ -733,7 +754,7 @@ function bind(){
   });
 }
 $('#vz').hidden=!CONFIG.DEMO;
-bind();setTab('discord');show('form');
+bind();setTab('email');show('form');
 })();
 
 </script>
@@ -852,7 +873,7 @@ bind();setTab('discord');show('form');
     }
   } catch(_) {}
 
-  fetch('/api/auth/me', {credentials: 'include'}).then(r => {
+  fetch('/api/auth/me', {credentials: 'include', cache: 'no-store'}).then(r => {
     if(r.ok) return r.json();
     return null;
   }).then(res => {
@@ -860,6 +881,9 @@ bind();setTab('discord');show('form');
       const u = { name: res.name, avatar: res.avatar || null };
       try{ localStorage.setItem('ois-session', JSON.stringify({ name: u.name, avatar: u.avatar, ts: Date.now() })); }catch(_){}
       render(u);
+    } else {
+      try{ localStorage.removeItem('ois-session'); }catch(_){}
+      render(null);
     }
   }).catch(() => {});
 

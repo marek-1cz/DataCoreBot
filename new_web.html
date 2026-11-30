@@ -1523,9 +1523,10 @@ body.night .aurora{opacity:.4}
      STRÁNKA: DOMŮ
      ############################################################ -->
 <div class="acct-menu" id="acctMenu" hidden role="menu">
-  <div class="am-head"><span class="av big" id="acctAv2"></span><div><b id="acctName2">Nepřihlášen</b><small>Přihlášen přes DataCoreBot</small></div></div>
-  <a href="#/download" role="menuitem">Download</a>
-  <a href="#" id="acctLink" class="soon" role="menuitem">Můj účet</a>
+  <div class="am-head"><span class="av big" id="acctAv2"></span><div><b id="acctName2">Nepřihlášen</b><small id="acctSub">Přihlášen přes DataCoreBot</small></div></div>
+  <a href="/ucet" id="acctLink" role="menuitem">Můj účet a historie</a>
+  <a href="#/stats" id="acctStatsLink" role="menuitem">Moje statistiky</a>
+  <a href="#/download" role="menuitem">Stáhnout Launcher</a>
   <button type="button" id="acctOut" role="menuitem">Odhlásit se</button>
 </div>
 <div class="swipehint l" id="shL" aria-hidden="true"><span>‹</span><b></b></div><div class="swipehint r" id="shR" aria-hidden="true"><b></b><span>›</span></div>
@@ -1805,7 +1806,6 @@ body.night .aurora{opacity:.4}
         <div class="dl-actions" id="dlActions">
           <button class="btn main big" id="dlBtn" type="button">Přihlásit se a stáhnout</button>
           <span class="dl-note" id="dlNote">Načítám aktuální stav stahování…</span>
-          <button class="link" id="dlLogout" type="button" hidden>Odhlásit se</button>
         </div>
       </div>
 
@@ -2778,9 +2778,9 @@ if (document.readyState === 'loading') {
     if(Array.isArray(STATS.launches)) put(STATS.launches,'launches');
   };
   window.refreshStatUsers();
-  async function lookup(name){
+  async function lookup(name,isMine=false){
     const a=(typeof CONFIG!=='undefined'&&CONFIG.api&&CONFIG.api.userStats)||((typeof API_HOST!=='undefined'?API_HOST:'')+'/api/stats/user');
-    if(a){try{const r=await fetch(a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});const d=await r.json();
+    if(a){try{const r=await fetch(a,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mine:Boolean(isMine)})});const d=await r.json();
       if(d&&d.found){
         const baseU=Object.keys(STATS.users||{}).find(k=>norm(k)===norm(d.name||name));
         return {
@@ -2847,9 +2847,9 @@ if (document.readyState === 'loading') {
     sug.hidden=!m.length;
   }
   inp.addEventListener('input',suggest);
-  async function go(){
+  async function go(isMine=false){
     const q=inp.value.trim();if(!q){err.textContent='Zadejte své jméno.';err.hidden=false;return}
-    const u=await lookup(q);
+    const u=await lookup(q,isMine);
     if(u){show(u);return}
     const m=[...users.values()].filter(x=>norm(x.name).includes(norm(q)));
     if(m.length===1){inp.value=m[0].name;show(m[0]);return}
@@ -2859,7 +2859,11 @@ if (document.readyState === 'loading') {
   /* přihlášený uživatel: rychlé tlačítko na vlastní statistiky */
   document.addEventListener('ois:user',e=>{
     const n=e.detail&&e.detail.name;
-    if(n){mine.textContent='Zobrazit moje statistiky ('+n+')';mine.hidden=false;mine.onclick=()=>{inp.value=n;go()}}else mine.hidden=true;
+    if(n){mine.textContent='Zobrazit moje statistiky ('+n+')';mine.hidden=false;mine.onclick=()=>{inp.value=n;go(true)}}else mine.hidden=true;
+  });
+  document.addEventListener('ois:my-stats',()=>{
+    const u=window.OIS_AUTH&&window.OIS_AUTH.user;
+    if(u&&u.name){inp.value=u.name;setTimeout(()=>go(true),120)}
   });
 })();
 
@@ -3251,7 +3255,7 @@ document.querySelectorAll('.avatar img').forEach(img=>{
   const dlActions=document.getElementById('dlActions'),dlVerBadge=document.getElementById('dlVerBadge');
   const fNickWrap=document.getElementById('fNickWrap'),inNick=document.getElementById('inNick'),inEmail=document.getElementById('inEmail');
   const otp=[...document.querySelectorAll('#otp input')];
-  const st={user:null,tab:'email',mode:'code',discordId:'',email:'',needNick:false,dlStatus:null,poll:null,cool:null,confirmed:false,opener:null};
+  const st={user:null,avatar:null,appId:null,role:null,tab:'email',mode:'code',discordId:'',email:'',needNick:false,autoDownloadAfterAuth:false,loggingOut:false,dlStatus:null,poll:null,cool:null,confirmed:false,opener:null};
   const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3200)};
   if(CONFIG.DEMO)modal.classList.add('demo');
 
@@ -3474,7 +3478,7 @@ document.querySelectorAll('.avatar img').forEach(img=>{
         st.dlStatus=data;
         if(data.launcher_version) CONFIG.dlInfo.version=data.launcher_version;
         if(data.download_endpoint) CONFIG.downloadUrl=API_HOST + data.download_endpoint;
-        if(data.logged_in && data.user_name && st.user!==data.user_name){
+        if(!st.loggingOut && data.logged_in && data.user_name && st.user!==data.user_name){
           st.user=data.user_name;
           updateDone();
           updateState();
@@ -3492,14 +3496,20 @@ document.querySelectorAll('.avatar img').forEach(img=>{
     const i=dlState.querySelector('i'),t=dlState.querySelector('span');
     if(st.user){i.className='';t.textContent='Přihlášen jako '+st.user}
     else{i.className='y';t.textContent='Nepřihlášen'}
-    document.getElementById('dlLogout').hidden=!st.user;
-    document.dispatchEvent(new CustomEvent('ois:user',{detail:{name:st.user,avatar:st.avatar||null}}));
-    try{if(st.user)localStorage.setItem('ois-session',JSON.stringify({name:st.user,avatar:st.avatar||null,ts:Date.now()}));else localStorage.removeItem('ois-session')}catch(_){}
+    document.dispatchEvent(new CustomEvent('ois:user',{detail:{name:st.user,avatar:st.avatar||null,appId:st.appId||null,role:st.role||null}}));
+    try{if(st.user)localStorage.setItem('ois-session',JSON.stringify({name:st.user,avatar:st.avatar||null,appId:st.appId||null,role:st.role||null,ts:Date.now()}));else localStorage.removeItem('ois-session')}catch(_){}
     renderDownloadUI();
   }
   function success(name,avatar){
-    stopPoll();st.user=name;st.avatar=avatar||null;updateDone();updateState();setView('done');refreshDownloadStatus();
+    stopPoll();st.user=name;st.avatar=avatar||null;updateDone();updateState();refreshDownloadStatus();
     modal.querySelectorAll('[data-demo=confirm]').forEach(b=>{b.disabled=false;b.textContent=b.closest('[data-v=wait-link]')?'Simulovat otevření odkazu':'Simulovat potvrzení v DM'});
+    if(st.autoDownloadAfterAuth){
+      st.autoDownloadAfterAuth=false;
+      close();
+      startDownload();
+      return;
+    }
+    setView('done');
   }
   function realDownload(){
     if(CONFIG.downloadUrl){const a=document.createElement('a');a.href=CONFIG.downloadUrl;a.rel='noopener';a.download='';document.body.appendChild(a);a.click();a.remove()}
@@ -3537,41 +3547,54 @@ document.querySelectorAll('.avatar img').forEach(img=>{
     if(latest && latest.banned){toast('Tento účet je zablokován.');return}
     showDownloadScreen();
   }
-  document.getElementById('dlGo').addEventListener('click',()=>{close();startDownload()});
-  const doLogout=()=>{
-    if(!CONFIG.DEMO&&CONFIG.api.logout){fetch(CONFIG.api.logout,{method:'POST',credentials:'include'}).catch(()=>{})}
-    st.user=null;st.avatar=null;updateState();reset();refreshDownloadStatus();toast('Odhlášeno');
+  document.getElementById('dlGo').addEventListener('click',()=>{st.autoDownloadAfterAuth=false;close();startDownload()});
+  const doLogout=async()=>{
+    if(st.loggingOut)return;
+    st.loggingOut=true;
+    st.autoDownloadAfterAuth=false;
+    try{
+      if(!CONFIG.DEMO&&CONFIG.api.logout){
+        await fetch(CONFIG.api.logout,{method:'POST',credentials:'include'});
+      }
+    }catch(_){}
+    st.user=null;st.avatar=null;st.appId=null;st.role=null;
+    try{localStorage.removeItem('ois-session')}catch(_){}
+    updateState();
+    reset();
+    await refreshDownloadStatus();
+    toast('Odhlášeno');
+    st.loggingOut=false;
   };
   document.getElementById('logout').addEventListener('click',()=>{doLogout();close()});
-  document.getElementById('dlLogout').addEventListener('click',doLogout);
   dlBtn.addEventListener('click',async()=>{
     const latest=await refreshDownloadStatus();
     if(latest && !latest.available){toast(latest.disabled_reason||'Stahování je dočasně pozastaveno.');return}
     if(latest && latest.banned){toast('Tento účet je zablokován.');return}
-    if(!st.user){open();return}
+    if(!st.user){st.autoDownloadAfterAuth=true;open();return}
     startDownload();
   });
-  document.addEventListener('ois:auth-open',()=>open());
+  document.addEventListener('ois:auth-open',()=>{st.autoDownloadAfterAuth=false;open()});
   document.addEventListener('ois:auth-logout',doLogout);
   document.addEventListener('ois:page',e=>{if(e.detail==='download')refreshDownloadStatus()});
   /* ---- jeden společný účet: stránka Download, tlačítko účtu vpravo nahoře, statistiky ---- */
-  function setUser(name,avatar){
-    if(!name){if(st.user){st.user=null;st.avatar=null;updateState();reset()}return}
+  function setUser(name,avatar,meta){
+    if(!name){if(st.user){st.user=null;st.avatar=null;st.appId=null;st.role=null;updateState();reset()}return}
+    if(meta){if(meta.app_id)st.appId=meta.app_id;if(meta.role)st.role=meta.role;}
     if(st.user===name&&(st.avatar||null)===(avatar||null))return;
     st.user=name;st.avatar=avatar||null;updateDone();updateState();
   }
   window.OIS_AUTH={
-    get user(){return st.user?{name:st.user,avatar:st.avatar||null}:null},
+    get user(){return st.user?{name:st.user,avatar:st.avatar||null,appId:st.appId||null,role:st.role||null}:null},
     login:setUser,                                  /* OIS_AUTH.login('Jméno','https://…/avatar.png') – zavolejte po přihlášení vaším systémem */
     logout:()=>{doLogout()},
-    open:()=>open()
+    open:()=>{st.autoDownloadAfterAuth=false;open()}
   };
   /* obnovení po načtení: server (cookie) nebo uložená relace v prohlížeči */
   setTimeout(async()=>{
     let u=null;
-    if(!CONFIG.DEMO&&CONFIG.api.me){try{const r=await fetch(CONFIG.api.me,{credentials:'include'});if(r.ok){const d=await r.json();if(d&&d.name)u=d}}catch(_){}}
+    if(!CONFIG.DEMO&&CONFIG.api.me){try{const r=await fetch(CONFIG.api.me,{credentials:'include',cache:'no-store'});if(r.ok){const d=await r.json();if(d&&d.name)u=d}}catch(_){}}
     else{try{const s=JSON.parse(localStorage.getItem('ois-session')||'null');if(s&&s.name&&Date.now()-s.ts<30*864e5)u=s}catch(_){}}
-    if(u)setUser(u.name,u.avatar);
+    if(u)setUser(u.name,u.avatar,u);
     refreshDownloadStatus();
   },0);
   /* synchronizace mezi kartami prohlížeče */
@@ -3737,7 +3760,8 @@ document.querySelectorAll('.pgrid,.tiers,.steps,.bento,.hall,.minis').forEach(g=
 /* ===== v11: tlačítko účtu (avatar po přihlášení) ===== */
 (function(){
   const btn=document.getElementById('acctBtn'),av=document.getElementById('acctAv'),nm=document.getElementById('acctName'),
-        menu=document.getElementById('acctMenu'),av2=document.getElementById('acctAv2'),nm2=document.getElementById('acctName2');
+        menu=document.getElementById('acctMenu'),av2=document.getElementById('acctAv2'),nm2=document.getElementById('acctName2'),
+        subEl=document.getElementById('acctSub'),statsLink=document.getElementById('acctStatsLink');
   const ghost='<svg viewBox="0 0 48 48"><use href="#ic-user" width="48" height="48"/></svg>';
   let user=null;
   function paint(el,u){
@@ -3751,6 +3775,14 @@ document.querySelectorAll('.pgrid,.tiers,.steps,.bento,.hall,.minis').forEach(g=
     btn.classList.toggle('in',!!user);
     paint(av,user);paint(av2,user);
     nm.hidden=!user;nm.textContent=user?user.name:'';nm2.textContent=user?user.name:'Nepřihlášen';
+    if(subEl){
+      if(user){
+        const parts=[];
+        if(user.appId)parts.push('#'+user.appId);
+        if(user.role&&user.role!=='User')parts.push(user.role);
+        subEl.textContent=parts.length?('Účet '+parts.join(' · ')):'Přihlášen k účtu OIS IDPK';
+      }else subEl.textContent='Přihlášen přes DataCoreBot';
+    }
     btn.setAttribute('aria-label',user?'Účet: '+user.name:'Přihlásit se');
     if(!user)closeMenu();
   }
@@ -3763,7 +3795,8 @@ document.querySelectorAll('.pgrid,.tiers,.steps,.bento,.hall,.minis').forEach(g=
   });
   document.addEventListener('click',e=>{if(menu.classList.contains('on')&&!menu.contains(e.target))closeMenu()});
   menu.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});
-  document.getElementById('acctOut').addEventListener('click',()=>{closeMenu();document.dispatchEvent(new Event('ois:auth-logout'))});
+  if(statsLink)statsLink.addEventListener('click',()=>{document.dispatchEvent(new Event('ois:my-stats'))});
+  document.getElementById('acctOut').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();closeMenu();document.dispatchEvent(new Event('ois:auth-logout'))});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
   document.addEventListener('ois:user',e=>render(e.detail));
   render(null);
@@ -4154,20 +4187,7 @@ const OIS_SET=(function(){
 })();
 </script>
 
-<script>
-// Logout listener
-document.addEventListener('ois:auth-logout', function() {
-  fetch('/api/auth/logout', {method: 'POST'})
-    .then(() => location.reload())
-    .catch(() => location.reload());
-});
-const dlLog = document.getElementById('dlLogout');
-if (dlLog) {
-  dlLog.addEventListener('click', function() {
-    document.dispatchEvent(new Event('ois:auth-logout'));
-  });
-}
-</script>
+
 
 <script>
 // ===== KOMPONENTA OZNÁMENÍ: JS (Plná verze oznameni.html) =====

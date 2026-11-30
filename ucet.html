@@ -3004,8 +3004,10 @@
                 <button class="pillb" type="button" data-d="0" aria-pressed="false">Vše</button>
               </div>
             </div>
-            <p class="asub">Záznam toho, kdy jste naposledy hráli, jak dlouho a v jaké verzi aplikace.</p>
+            <p class="asub">Záznam toho, kdy jste naposledy hráli, jak dlouho, v jaké verzi aplikace a statistiky z jízdy.</p>
+            <div id="appSyncBar" style="margin:10px 0 14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:.86rem;"></div>
             <div class="sum" id="playSum"></div>
+            <div id="appTopStats" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 14px;"></div>
             <div class="inerr" id="playErr" role="alert"><span>Aktivitu se nepodařilo načíst.</span><button
                 class="btnx sm" id="playRetry" type="button">Zkusit znovu</button></div>
             <div class="logh" id="playHead" aria-hidden="true"><span>Začátek</span><span>Délka
@@ -3216,7 +3218,7 @@
       const S = {
         scn: 'email', user: null, nick: '', avatarNew: null,
         sessions: [], confirmSid: null,
-        plays: { summary: {}, items: [] }, playDays: 30, playShown: CONFIG.logPageSize,
+        plays: { summary: {}, items: [], app_stats: null }, playDays: 30, playShown: CONFIG.logPageSize,
         rules: [], history: [], nTab: 'rules', confirmRid: null,
         ok: { sessions: true, plays: true, notifs: true }
       };
@@ -3331,8 +3333,38 @@
         return S.plays.items.filter(p => { const t = parseT(p.started_at); return !lim || t == null || t >= lim }).sort((a, b) => (parseT(b.started_at) || 0) - (parseT(a.started_at) || 0));
       }
       function renderPlays() {
-        const sm = S.plays.summary || {}, box = $('#plays');
+        const sm = S.plays.summary || {}, ast = S.plays.app_stats || null, box = $('#plays');
         $('#playErr').classList.toggle('on', !S.ok.plays);
+        const syncEl = $('#appSyncBar'), topEl = $('#appTopStats');
+        if (syncEl) {
+          if (ast && ast.paired) {
+            syncEl.innerHTML = '<div><span class="pill ok"><i></i>Propojeno s aplikací</span>' +
+              (ast.hwid_masked ? ' <span class="sml" style="margin-left:8px;">Zařízení HWID: <b>' + esc(ast.hwid_masked) + '</b></span>' : '') +
+              ' <span class="sml" style="margin-left:8px;">Odjeté linky: <b>' + esc(ast.total_lines || 0) + '×</b> · Zastávky: <b>' + esc(ast.total_stops || 0) + '×</b></span></div>' +
+              '<a class="btnx sm" data-h="/#/stats" href="' + esc(CONFIG.site) + '/#/stats">Otevřít statistiky →</a>';
+          } else {
+            syncEl.innerHTML = '<div><span class="pill no"><i></i>Aplikace zatím nespárována</span> <span class="sml" style="margin-left:8px;">Přihlaste se stejným účtem (e-mailem nebo Discordem) v IDPK Launcheru.</span></div>' +
+              '<a class="btnx sm" data-h="/#/download" href="' + esc(CONFIG.site) + '/#/download">Stáhnout Launcher →</a>';
+          }
+        }
+        if (topEl) {
+          const tl = (ast && ast.top_lines) || [], ts = (ast && ast.top_stops) || [];
+          if (tl.length || ts.length) {
+            topEl.hidden = false;
+            topEl.innerHTML =
+              '<div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--glass-border);">' +
+              '<div style="font-weight:700;font-size:.82rem;color:var(--muted);margin-bottom:8px;">Nejčastější linky ve hře</div>' +
+              (tl.length ? tl.slice(0, 5).map(x => '<div style="display:flex;justify-content:space-between;font-size:.86rem;padding:3px 0;"><span>Linka <b>' + esc(x[0]) + '</b></span><span style="color:var(--cyan);font-weight:700;">' + esc(x[1]) + '×</span></div>').join('') : '<div class="sml">Zatím bez záznamů</div>') +
+              '</div>' +
+              '<div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--glass-border);">' +
+              '<div style="font-weight:700;font-size:.82rem;color:var(--muted);margin-bottom:8px;">Nejčastější vyhlášené zastávky</div>' +
+              (ts.length ? ts.slice(0, 5).map(x => '<div style="display:flex;justify-content:space-between;font-size:.86rem;padding:3px 0;"><span>' + esc(x[0]) + '</span><span style="color:var(--green);font-weight:700;">' + esc(x[1]) + '×</span></div>').join('') : '<div class="sml">Zatím bez záznamů</div>') +
+              '</div>';
+          } else {
+            topEl.hidden = true;
+            topEl.innerHTML = '';
+          }
+        }
         $('#playSum').innerHTML =
           '<div><b>' + (sm.last_played ? esc(agoV(sm.last_played)) : '–') + '</b><small>Naposledy hráno</small></div>' +
           '<div><b>' + esc(fmtH(sm.total_hours)) + '</b><small>Odehráno celkem</small></div>' +
@@ -3420,9 +3452,9 @@
       }
       async function loadPlays() {
         try {
-          if (DEMO()) { await sleep(300); const d = demoPlays(); S.plays = { summary: d.summary, items: d.sessions } }
-          else if (CONFIG.api.playlog) { const j = await call(CONFIG.api.playlog); S.plays = { summary: j.summary || {}, items: j.sessions || [] } }
-          else S.plays = { summary: {}, items: [] };
+          if (DEMO()) { await sleep(300); const d = demoPlays(); S.plays = { summary: d.summary, items: d.sessions, app_stats: null } }
+          else if (CONFIG.api.playlog) { const j = await call(CONFIG.api.playlog); S.plays = { summary: j.summary || {}, items: j.sessions || [], app_stats: j.app_stats || null } }
+          else S.plays = { summary: {}, items: [], app_stats: null };
           S.ok.plays = true;
         } catch (e) { if (e.status === 401) return unauth(); console.warn(e); S.ok.plays = false }
         renderPlays(); renderProfile();
@@ -3483,6 +3515,12 @@
         try {
           if (DEMO()) await sleep(500); else await post(CONFIG.api.update, { nick, avatar_url: av });
           S.user.nick = nick; S.user.avatar_url = av; S.nick = nick; S.avatarNew = null; $('#avName').textContent = 'Soubor nevybrán';
+          try {
+            if (!DEMO()) {
+              localStorage.setItem('ois-session', JSON.stringify({ name: nick, avatar: av || null, appId: S.user.app_id || null, role: S.user.role || null, ts: Date.now() }));
+              document.dispatchEvent(new CustomEvent('ois:user', { detail: { name: nick, avatar: av || null } }));
+            }
+          } catch (_) { }
           toast(DEMO() ? 'Vzor: změny se v ukázce jen zobrazí, neukládají se.' : 'Profil byl uložen.');
         } catch (e) { if (e.status === 401) return unauth(); toast(e.message || 'Profil se nepodařilo uložit.') }
         b.lastChild.textContent = 'Uložit profil'; renderProfile(); renderForm();
@@ -3591,6 +3629,9 @@
       function ndDone(t, p) {
         ndShow('ndDone'); ND.step = 'done'; $('#ndDoneT').textContent = t; $('#ndDoneP').textContent = p;
         renderMethods(); renderProfile();
+        if (!DEMO()) {
+          loadUser().then(() => { renderAll(); return Promise.all([loadSessions(), loadPlays(), loadNotifs()]); }).catch(() => { });
+        }
         clearTimeout(ND.dt); ND.dt = setTimeout(() => { closeNudge(); scheduleNudge(900) }, 2200);
       }
 
@@ -3617,6 +3658,7 @@
         $('#logout').addEventListener('click', async () => {
           if (DEMO()) { toast('Vzor: odhlášení se v ukázce neprovádí.'); return }
           try { await post(CONFIG.api.logout) } catch (e) { }
+          try { localStorage.removeItem('ois-session'); } catch (e) { }
           location.href = CONFIG.site + '/';
         });
 
@@ -3794,13 +3836,18 @@
 
       const outBtn = document.getElementById('acctOut');
       if (outBtn) {
-        outBtn.addEventListener('click', () => {
-          fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).then(() => {
-            try { localStorage.removeItem('ois-session'); } catch (_) { }
-            window.location.reload();
-          });
+        outBtn.addEventListener('click', async e => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+          try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch (_) { }
+          try { localStorage.removeItem('ois-session'); } catch (_) { }
+          window.location.href = '/';
         });
       }
+      document.addEventListener('ois:user', e => {
+        if (e.detail && e.detail.name) render(e.detail);
+      });
 
       try {
         const cached = localStorage.getItem('ois-session');
@@ -3810,7 +3857,7 @@
         }
       } catch (_) { }
 
-      fetch('/api/auth/me', { credentials: 'include' }).then(r => {
+      fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' }).then(r => {
         if (r.ok) return r.json();
         return null;
       }).then(res => {
@@ -3818,6 +3865,9 @@
           const u = { name: res.name, avatar: res.avatar || null };
           try { localStorage.setItem('ois-session', JSON.stringify({ name: u.name, avatar: u.avatar, ts: Date.now() })); } catch (_) { }
           render(u);
+        } else {
+          try { localStorage.removeItem('ois-session'); } catch (_) { }
+          render(null);
         }
       }).catch(() => { });
 
