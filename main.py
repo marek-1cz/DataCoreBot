@@ -2748,38 +2748,51 @@ def _send_status_limited_notice(stats: dict = None):
 
 
 def send_d1_quota_alert(tier: int, title: str, description: str, stats: dict = None):
-    """Vícekanálový alert při blížícím se vyčerpání Cloudflare D1 kvóty (Tier 1 = log, Tier 2 = log + status + DM + email)."""
+    """Vícekanálový alert při blížícím se vyčerpání Cloudflare D1 kvóty (Tier 1 = log + DM, Tier 2 = log + status + DM + email)."""
     color = 0xf59e0b if tier == 1 else 0xdc2626
+    print(f"[D1 QUOTA ALERT tier={tier}] {title} | {description}", flush=True)
 
     def _dispatch_discord():
         waited = 0.0
-        while not (bot.is_ready() and get_bot_loop()) and waited < 25.0:
+        while not (bot.is_ready() and get_bot_loop()) and waited < 35.0:
             time.sleep(1.0)
             waited += 1.0
         send_log(f"📊 Databáze D1: {title}", description, color=color, channel_name="🖥️・datacore-logs")
-        if tier >= 2:
-            _send_status_limited_notice(stats=stats)
-            try:
-                b_loop = get_bot_loop()
-                if bot.is_ready() and b_loop and b_loop.is_running():
+        try:
+            b_loop = get_bot_loop()
+            if bot.is_ready() and b_loop and b_loop.is_running():
+                if tier >= 2:
+                    _send_status_limited_notice(stats=stats)
+                    dm_title = "🚨 LIMIT D1 — ÚSPORNÝ NOUZOVÝ REŽIM"
                     dm_desc = (
                         f"⚠️ **OKAMŽITÁ POZORNOST:** Cloudflare D1 kvóta dosáhla ochranného limitu a zapnul se **úsporný nouzový režim**!\n\n"
                         f"{description}\n\n"
-                        f"Systém automaticky omezil statistiky/logy/historii a nechal běžet jen **základní účty a mapu**. "
+                        f"Systém automaticky zastavil nekritické zápisy (`bus_trips`, `depot_history`, statistiky, logy) a nechal běžet jen **základní účty a mapu**. "
                         f"Byl také informován kanál `#🛜・status` a odeslán záložní e-mail."
                     )
-                    asyncio.run_coroutine_threadsafe(
-                        send_user_dm(
-                            ADMIN_D1_ALERT_DISCORD_ID,
-                            "🚨 LIMIT D1 — ÚSPORNÝ NOUZOVÝ REŽIM",
-                            dm_desc,
-                            color=0xdc2626,
-                            is_admin_direct=True,
-                        ),
-                        b_loop,
+                else:
+                    dm_title = "⚠️ LIMIT D1 (60 %+) — ZPOMALENÍ PROVOZU"
+                    dm_desc = (
+                        f"ℹ️ **Živý monitor D1 aktivoval úsporné zpomalení (Tier 1):**\n\n"
+                        f"{description}\n\n"
+                        f"Systém automaticky prodloužil intervaly zápisů (`parked_buses_state` na 20 min, fronta na 120 s) a odkládá analytiku / `bus_trips` mimo D1."
                     )
-            except Exception as e_dm:
-                print(f"[D1 ALERT DM ERR] {e_dm}", flush=True)
+                fut = asyncio.run_coroutine_threadsafe(
+                    send_user_dm(
+                        ADMIN_D1_ALERT_DISCORD_ID,
+                        dm_title,
+                        dm_desc,
+                        color=color,
+                        is_admin_direct=True,
+                    ),
+                    b_loop,
+                )
+                ok_dm = fut.result(timeout=15)
+                print(f"[D1 ALERT DM RESULT tier={tier}] ok={ok_dm}", flush=True)
+            else:
+                print(f"[D1 ALERT DM SKIPPED tier={tier}] bot_ready={bot.is_ready()}", flush=True)
+        except Exception as e_dm:
+            print(f"[D1 ALERT DM ERR] {e_dm}", flush=True)
 
     threading.Thread(target=_dispatch_discord, daemon=True, name="D1DiscordAlertWaiter").start()
 
@@ -2788,10 +2801,19 @@ def send_d1_quota_alert(tier: int, title: str, description: str, stats: dict = N
             f"POZOR — DataCoreBot přepnul databázi Cloudflare D1 do ÚSPORNÉHO NOUZOVÉHO REŽIMU.\n\n"
             f"{description}\n\n"
             f"Co zůstalo zapnuté: pouze základní účty/přihlašování a základní mapa.\n"
-            f"Dočasně vypnuto do 00:00 UTC: statistiky, logy stahování, historie a doplňkové zápisy.\n"
+            f"Dočasně vypnuto do 00:00 UTC: statistiky, logy stahování, historie vozoven/spojů a doplňkové zápisy.\n"
             f"Status byl oznámen i na Discordu v kanálu 🛜・status."
         )
         _send_admin_quota_email("[KRITICKÉ] DataCoreBot D1 — zapnut úsporný režim", email_body)
+
+
+@app.route('/api/d1/status', methods=['GET'])
+def api_d1_status():
+    try:
+        from cloudflare_d1 import get_d1_budget_summary
+        return jsonify({"ok": True, **get_d1_budget_summary()})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 async def async_send_discord_update_announcement(version_name, current_build, changelog="", target_role="User", patch_url="", update_type="patch", file_url=""):
     if not bot.is_ready():

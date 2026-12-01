@@ -83,6 +83,33 @@ def is_essential_d1_sql(sql: str) -> bool:
     return m.group(1).lower() in ESSENTIAL_D1_TABLES
 
 
+_D1_HEAVY_DEFER_TABLES = frozenset({
+    "bus_trips",
+    "depot_history",
+    "stats_lines",
+    "stats_stops",
+    "user_stats_lines",
+    "user_stats_stops",
+    "download_logs",
+    "page_visits",
+    "read_messages",
+    "feedback",
+})
+
+
+def is_heavy_defer_d1_sql(sql: str) -> bool:
+    if not sql:
+        return False
+    m = re.search(
+        r'\b(?:FROM|INTO|UPDATE|REPLACE\s+INTO)\s+["\']?([a-zA-Z0-9_]+)["\']?',
+        sql,
+        re.IGNORECASE,
+    )
+    if not m:
+        return False
+    return m.group(1).lower() in _D1_HEAVY_DEFER_TABLES
+
+
 def _send_budget_alert(level: str, title: str, description: str, color=0xf59e0b, tier: int = 0, stats: dict = None):
     """Zaznamená alert o budgetu do systémového logu i na Discord (asynchronně, v Tier 2 také status + DM + email)."""
     import sys
@@ -135,11 +162,7 @@ class D1BudgetTracker:
                 if saved.get("date_utc") == self._today_utc():
                     self.data.update(saved)
                     now_ts = time.time()
-                    if self.data.get("rows_read", 0) < 100000:
-                        self.data["read_blocked_until"] = 0.0
-                        self.data["write_blocked_until"] = 0.0
-                        self._save_unlocked()
-                    elif self.data.get("read_blocked_until", 0.0) > now_ts:
+                    if self.data.get("read_blocked_until", 0.0) > now_ts:
                         if self.data.get("write_blocked_until", 0.0) < self.data["read_blocked_until"]:
                             self.data["write_blocked_until"] = self.data["read_blocked_until"]
                             self._save_unlocked()
@@ -265,10 +288,10 @@ class D1BudgetTracker:
             if reads >= MAX_DAILY_READS:
                 return False
 
-            # Hourly pacing: rozvržení povoleného budgetu čtení (max 4.25M denně)
+            # Hourly pacing: rozvržení povoleného budgetu čtení napříč 24 hodinami
             hour_utc = datetime.now(timezone.utc).hour
             hourly_budget = MAX_DAILY_READS / 24.0
-            allowed_now = min(MAX_DAILY_READS, int((hour_utc + 1) * hourly_budget * 1.5) + 50_000)
+            allowed_now = min(MAX_DAILY_READS, int((hour_utc + 1) * hourly_budget * 1.15) + 40_000)
             if reads >= allowed_now:
                 return False
             return True
@@ -277,7 +300,7 @@ class D1BudgetTracker:
         hour_utc = datetime.now(timezone.utc).hour
         date_today = self._today_utc()
         hourly_budget = MAX_DAILY_READS / 24.0
-        allowed_now = min(MAX_DAILY_READS, int((hour_utc + 1) * hourly_budget * 1.5) + 50_000)
+        allowed_now = min(MAX_DAILY_READS, int((hour_utc + 1) * hourly_budget * 1.15) + 40_000)
 
         # 1. Varování na 90 % hodinové pojistky čtení
         if reads >= int(allowed_now * 0.9) and reads < allowed_now:
@@ -328,7 +351,7 @@ class D1BudgetTracker:
         hour_utc = datetime.now(timezone.utc).hour
         date_today = self._today_utc()
         hourly_budget = MAX_DAILY_WRITES / 24.0
-        allowed_now = min(MAX_DAILY_WRITES, int((hour_utc + 1) * hourly_budget * 1.5) + 3000)
+        allowed_now = min(MAX_DAILY_WRITES, int((hour_utc + 1) * hourly_budget * 1.15) + 1500)
 
         # 1. Varování na 90 % hodinové pojistky zápisů
         if written >= int(allowed_now * 0.9) and written < allowed_now:
@@ -394,10 +417,35 @@ class D1BudgetTracker:
             # Hourly pacing: rozvržení povoleného budgetu napříč 24 hodinami dne
             hour_utc = datetime.now(timezone.utc).hour
             hourly_budget = MAX_DAILY_WRITES / 24.0
-            allowed_now = min(MAX_DAILY_WRITES, int((hour_utc + 1) * hourly_budget * 1.5) + 3000)
+            allowed_now = min(MAX_DAILY_WRITES, int((hour_utc + 1) * hourly_budget * 1.15) + 1500)
             if written >= allowed_now:
                 return False
             return True
+
+    def merge_external_totals(self, reads: int = 0, writes: int = 0, date_utc: str = None, tier1_alerted: bool = False, tier2_alerted: bool = False, emit_alerts: bool = True):
+        """Sloučí reálná data z perzistentního úložiště / Cloudflare API (bere maximum za UTC den)."""
+        self.check_reset()
+        today = self._today_utc()
+        if date_utc and date_utc != today:
+            return
+        with self._lock:
+            changed = False
+            if reads and int(reads) > self.data.get("rows_read", 0):
+                self.data["rows_read"] = int(reads)
+                changed = True
+            if writes and int(writes) > self.data.get("rows_written", 0):
+                self.data["rows_written"] = int(writes)
+                changed = True
+            if tier1_alerted and _last_alerts.get("tier1_warning") != today:
+                _last_alerts["tier1_warning"] = today
+            if tier2_alerted and _last_alerts.get("tier2_survival") != today:
+                _last_alerts["tier2_survival"] = today
+            if changed:
+                self._save_unlocked()
+            if emit_alerts:
+                self._check_read_budget_alerts(self.data.get("rows_read", 0))
+                self._check_budget_alerts(self.data.get("rows_written", 0))
+                self._check_tier_alerts()
 
     def record_write(self, count: int = 1):
         self.check_reset()
@@ -487,8 +535,14 @@ class D1Client:
         self._last_read_block_log = 0.0
         self._last_write_block_log = 0.0
         self._last_cb_log = 0.0
+        self._last_cloud_persist_ts = 0.0
+        self._last_persisted_reads = 0
+        self._last_persisted_writes = 0
         self._queue_worker_started = False
+        self._monitor_started = False
+        self._sync_budget_from_cloud(initial=True)
         self._start_queue_worker()
+        self._start_live_monitor()
         self.budget.check_initial_cb_alert()
 
     def _start_queue_worker(self):
@@ -497,6 +551,141 @@ class D1Client:
         self._queue_worker_started = True
         t = threading.Thread(target=self._queue_worker_loop, daemon=True, name="D1SyncQueueWorker")
         t.start()
+
+    def _start_live_monitor(self):
+        if self._monitor_started:
+            return
+        self._monitor_started = True
+        t = threading.Thread(target=self._live_monitor_loop, daemon=True, name="D1LiveMonitor")
+        t.start()
+
+    def _fetch_cloudflare_graphql_usage(self) -> tuple[int, int] | None:
+        """Pokud má token oprávnění Analytics Read, načte skutečné denní čtení/zápisy z Cloudflare GraphQL."""
+        token = os.environ.get("CF_ANALYTICS_TOKEN") or os.environ.get("CF_API_TOKEN") or CF_D1_TOKEN
+        if not token or not CF_ACCOUNT_ID:
+            return None
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        query = (
+            "query($acc: String!, $db: String!, $d: Date!) {"
+            " viewer { accounts(filter: {accountTag: $acc}) {"
+            "   d1AnalyticsAdaptiveGroups(limit: 100, filter: {databaseId: $db, date: $d}) {"
+            "     sum { readQueries writeQueries rowsRead rowsWritten }"
+            "   }"
+            " } }"
+            "}"
+        )
+        body = json.dumps({
+            "query": query,
+            "variables": {"acc": CF_ACCOUNT_ID, "db": CF_D1_DATABASE_ID, "d": today},
+        }).encode("utf-8")
+        try:
+            req = urllib.request.Request(
+                "https://api.cloudflare.com/client/v4/graphql",
+                data=body,
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                parsed = json.loads(resp.read().decode("utf-8"))
+            if parsed.get("errors"):
+                return None
+            accs = (((parsed.get("data") or {}).get("viewer") or {}).get("accounts") or [])
+            if not accs:
+                return None
+            groups = accs[0].get("d1AnalyticsAdaptiveGroups") or []
+            tot_r = sum(int((g.get("sum") or {}).get("rowsRead") or 0) for g in groups)
+            tot_w = sum(int((g.get("sum") or {}).get("rowsWritten") or 0) for g in groups)
+            return (tot_r, tot_w)
+        except Exception:
+            return None
+
+    def _sync_budget_from_cloud(self, initial: bool = False):
+        """Načte a uloží stav denního rozpočtu D1 do persistentní tabulky settings (přežije restarty Koyeb)."""
+        today = self.budget._today_utc()
+        # 1. Volitelně zkusit Cloudflare GraphQL (pokud má token rozsah Analytics:Read)
+        cf_usage = self._fetch_cloudflare_graphql_usage()
+        if cf_usage:
+            cf_r, cf_w = cf_usage
+            self.budget.merge_external_totals(reads=cf_r, writes=cf_w, date_utc=today, emit_alerts=not initial)
+
+        # 2. Načíst persistentní stav z D1 settings.d1_budget_daily (přes přímý request bez rekurze)
+        if not self.budget.data.get("read_blocked_until", 0.0) or time.time() >= self.budget.data.get("read_blocked_until", 0.0):
+            try:
+                req = urllib.request.Request(
+                    _D1_ENDPOINT,
+                    data=json.dumps({
+                        "sql": "SELECT setting_value FROM settings WHERE setting_key = 'd1_budget_daily' LIMIT 1",
+                        "params": [],
+                    }).encode("utf-8"),
+                    headers={"Authorization": f"Bearer {CF_D1_TOKEN}", "Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5 if initial else 8) as resp:
+                    parsed = json.loads(resp.read().decode("utf-8"))
+                rows = ((parsed.get("result") or [{}])[0].get("results") or [])
+                if rows and rows[0].get("setting_value"):
+                    remote = json.loads(rows[0]["setting_value"])
+                    if isinstance(remote, dict) and remote.get("date_utc") == today:
+                        self.budget.merge_external_totals(
+                            reads=remote.get("rows_read", 0),
+                            writes=remote.get("rows_written", 0),
+                            date_utc=today,
+                            tier1_alerted=bool(remote.get("tier1_alerted")),
+                            tier2_alerted=bool(remote.get("tier2_alerted")),
+                            emit_alerts=not initial,
+                        )
+            except Exception:
+                pass
+
+        # 3. Pravidelná perzistence aktuálního stavu zpět do D1 settings (max 1x za 60s při změně)
+        stats = self.budget.get_stats()
+        cur_r = int(stats.get("rows_read", 0))
+        cur_w = int(stats.get("rows_written", 0))
+        now = time.time()
+        delta_w = cur_w - self._last_persisted_writes
+        delta_r = cur_r - self._last_persisted_reads
+        if (
+            not initial
+            and self.budget.can_write(essential=True)
+            and (delta_w >= 25 or delta_r >= 2500 or (now - self._last_cloud_persist_ts >= 300 and (delta_w > 0 or delta_r > 0)))
+        ):
+            payload_obj = {
+                "date_utc": today,
+                "rows_read": cur_r,
+                "rows_written": cur_w,
+                "tier1_alerted": _last_alerts.get("tier1_warning") == today,
+                "tier2_alerted": _last_alerts.get("tier2_survival") == today,
+                "updated_at": int(now),
+            }
+            try:
+                req = urllib.request.Request(
+                    _D1_ENDPOINT,
+                    data=json.dumps({
+                        "sql": "INSERT OR REPLACE INTO settings (setting_key, setting_value) VALUES ('d1_budget_daily', ?)",
+                        "params": [json.dumps(payload_obj)],
+                    }).encode("utf-8"),
+                    headers={"Authorization": f"Bearer {CF_D1_TOKEN}", "Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=8):
+                    pass
+                self._last_cloud_persist_ts = now
+                self._last_persisted_reads = cur_r
+                self._last_persisted_writes = cur_w
+            except Exception:
+                pass
+
+    def _live_monitor_loop(self):
+        """Živý hlídač kvóty D1 (každých 60 s vyhodnocuje stav, ukládá do D1 settings a spouští alerty)."""
+        time.sleep(8)
+        while True:
+            try:
+                self._sync_budget_from_cloud(initial=False)
+                with self.budget._lock:
+                    self.budget._check_tier_alerts()
+            except Exception as e_mon:
+                print(f"[D1 MONITOR ERR] {e_mon}", flush=True)
+            time.sleep(60)
 
     def _calc_utc_midnight_pause(self) -> int:
         try:
@@ -665,9 +854,12 @@ class D1Client:
         else:
             # Zápisový příkaz (INSERT, UPDATE, DELETE)
             self._invalidate_cache()
+            tier_now = self.budget.get_protection_tier()
+            if (tier_now >= 2 and not is_ess) or (tier_now >= 1 and not is_ess and is_heavy_defer_d1_sql(sql_clean)):
+                return []
             if not self.budget.can_write(essential=is_ess):
                 # V nouzovém režimu (Tier 2) nefrontujeme nekritické tabulky (statistiky/logy/historii), ať nezahlcují zítřejší kvótu
-                if self.budget.get_protection_tier() < 2 or is_ess:
+                if tier_now < 2 or is_ess:
                     self._enqueue_write("", "execute", {"sql": sql_clean, "params": p_list})
                 return []
 
@@ -675,6 +867,16 @@ class D1Client:
             with self._lock:
                 res = self._request(payload, is_write=True)
             return res
+
+    def _should_drop_nonessential_write(self, table: str, is_ess: bool) -> bool:
+        if is_ess:
+            return False
+        tier_now = self.budget.get_protection_tier()
+        if tier_now >= 2:
+            return True
+        if tier_now >= 1 and str(table or "").strip().lower() in _D1_HEAVY_DEFER_TABLES:
+            return True
+        return False
 
     def _invalidate_cache(self):
         with self._cache_lock:
@@ -692,6 +894,8 @@ class D1Client:
         """Vloží jeden řádek do D1 nebo zařadí do SQLite fronty."""
         self._invalidate_cache()
         is_ess = is_essential_d1_table(table)
+        if self._should_drop_nonessential_write(table, is_ess):
+            return None
         if not self.budget.can_write(essential=is_ess):
             if self.budget.get_protection_tier() < 2 or is_ess:
                 self._enqueue_write(table, "insert", {"data": row_dict})
@@ -721,6 +925,8 @@ class D1Client:
     def upsert(self, table: str, row_dict: dict, conflict_col: str = None):
         """INSERT OR REPLACE INTO table nebo zařadí do SQLite fronty."""
         is_ess = is_essential_d1_table(table)
+        if self._should_drop_nonessential_write(table, is_ess):
+            return None
         if not self.budget.can_write(essential=is_ess):
             if self.budget.get_protection_tier() < 2 or is_ess:
                 self._enqueue_write(table, "upsert", {"data": row_dict, "conflict_col": conflict_col})
@@ -745,6 +951,8 @@ class D1Client:
     def update(self, table: str, set_dict: dict, where_col: str, where_val):
         """UPDATE table SET ... WHERE where_col = where_val nebo zařadí do SQLite fronty."""
         is_ess = is_essential_d1_table(table)
+        if self._should_drop_nonessential_write(table, is_ess):
+            return []
         if not self.budget.can_write(essential=is_ess):
             if self.budget.get_protection_tier() < 2 or is_ess:
                 self._enqueue_write(table, "update", {
@@ -797,12 +1005,13 @@ class D1Client:
         time.sleep(10)
         while True:
             try:
-                time.sleep(25)
-                if not self.budget.can_write():
+                tier_q = self.budget.get_protection_tier()
+                time.sleep(120 if tier_q >= 1 else 25)
+                if tier_q >= 2 or not self.budget.can_write():
                     continue
 
                 from local_db import local_d1_queue_pop, local_d1_queue_delete, local_d1_queue_inc_retry
-                items = local_d1_queue_pop(limit=15)
+                items = local_d1_queue_pop(limit=5 if tier_q >= 1 else 15)
                 if not items:
                     continue
 

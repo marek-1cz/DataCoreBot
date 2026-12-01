@@ -7142,7 +7142,10 @@ def _persist_bus_admin_state(bus_id, c: dict):
         pass
     _save_spz_settings()
 
+_LAST_SPZ_SETTINGS_DB_HASH = None
+
 def _save_spz_settings(db_client=None):
+    global _LAST_SPZ_SETTINGS_DB_HASH
     with _BUS_CACHE_LOCK:
         safe_locks = {str(k): v for k, v in ADMIN_SPZ_LOCKS.items() if isinstance(v, dict) and v.get("spz")}
         payload = {
@@ -7158,14 +7161,23 @@ def _save_spz_settings(db_client=None):
     except Exception as e:
         print(f"[SPZ-SETTINGS] Save err: {e}", flush=True)
 
-    # Uložení do Supabase tabulky settings pro trvalou persistenci
+    # Uložení do D1 tabulky settings (jen při reálné změně a mimo nouzový režim Tier 2)
     try:
+        from cloudflare_d1 import get_d1_protection_tier
+        if get_d1_protection_tier() >= 2 and db_client is None:
+            return
+    except Exception:
+        pass
+    try:
+        meta_json = json.dumps(SPZ_METADATA, ensure_ascii=False, sort_keys=True)
+        locks_json = json.dumps(safe_locks, ensure_ascii=False, sort_keys=True)
+        cur_sig = f"{POSITION_SOURCE_MODE}|{hash(meta_json)}|{hash(locks_json)}"
+        if db_client is None and _LAST_SPZ_SETTINGS_DB_HASH == cur_sig:
+            return
         db_c = db_client
         if not db_c and "get_db_client" in globals():
             db_c = get_db_client()
         if db_c:
-            meta_json = json.dumps(SPZ_METADATA, ensure_ascii=False)
-            locks_json = json.dumps(safe_locks, ensure_ascii=False)
             db_c.table("settings").upsert({
                 "setting_key": "spz_metadata",
                 "setting_value": meta_json
@@ -7178,6 +7190,7 @@ def _save_spz_settings(db_client=None):
                 "setting_key": "map_position_source_mode",
                 "setting_value": POSITION_SOURCE_MODE
             }).execute()
+            _LAST_SPZ_SETTINGS_DB_HASH = cur_sig
     except Exception:
         pass
 
@@ -7600,10 +7613,10 @@ class BusFusionEngine:
         except Exception:
             _map_d1_tier = 0
 
-        if _map_d1_tier >= 2 and not force_db:
+        if _map_d1_tier >= 2:
             return
 
-        _save_interval = 900.0 if _map_d1_tier >= 1 else 300.0
+        _save_interval = 1200.0 if _map_d1_tier >= 1 else 300.0
         if force_db or (now_ts - getattr(self, "last_db_save", 0)) >= _save_interval:
             db_c = db_client or get_db_client()
             if db_c:
@@ -8697,21 +8710,28 @@ def _process_depot_tracking(bus_id, c, now):
                     c["status"] = f"Vozovna: {depot_name} (Zmizel z PVVD {c['pvvd_lost_time']})"
 
                 new_id = None
-                # Zápis do Cloudflare D1
+                # Zápis do Cloudflare D1 (ochrana proti flappingu 5 min/vůz + úsporný režim Tier 2)
                 try:
-                    from cloudflare_d1 import get_d1_client as get_d1
-                    _d1 = get_d1()
-                    if eff_spz:
-                        # Nikdy nemuze bus byt ve dvou vozovnach najednou ani 2x v jedne:
-                        _d1.execute("UPDATE depot_history SET left_at = ?, status = 'LEFT' WHERE (bus_id = ? OR spz = ?) AND left_at IS NULL", [arr_time, bid_str, eff_spz or ""])
-                    new_id = _d1.insert("depot_history", {
-                        "spz": db_spz,
-                        "bus_id": bid_str,
-                        "depot_name": depot_name,
-                        "arrived_at": arr_time,
-                        "pvvd_lost_at": pvvd_lost_iso,
-                        "status": "IN_DEPOT"
-                    }, return_id=True)
+                    from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
+                    if get_d1_protection_tier() < 2:
+                        now_mono = time.time()
+                        flap_map = globals().setdefault("_DEPOT_D1_COOLDOWN", {})
+                        flap_key = normalize_spz_key(eff_spz) or bid_str
+                        last_depot_w = flap_map.get(flap_key, 0.0)
+                        if (now_mono - last_depot_w) >= 300.0:
+                            flap_map[flap_key] = now_mono
+                            _d1 = get_d1()
+                            if eff_spz:
+                                # Nikdy nemuze bus byt ve dvou vozovnach najednou ani 2x v jedne:
+                                _d1.execute("UPDATE depot_history SET left_at = ?, status = 'LEFT' WHERE (bus_id = ? OR spz = ?) AND left_at IS NULL", [arr_time, bid_str, eff_spz or ""])
+                            new_id = _d1.insert("depot_history", {
+                                "spz": db_spz,
+                                "bus_id": bid_str,
+                                "depot_name": depot_name,
+                                "arrived_at": arr_time,
+                                "pvvd_lost_at": pvvd_lost_iso,
+                                "status": "IN_DEPOT"
+                            }, return_id=True)
                 except Exception as e_d1:
                     print(f"[D1] Chyba zapisu prijezdu pro spz={db_spz}: {e_d1}", flush=True)
 
@@ -10302,10 +10322,12 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
     c["actual_end_time"] = t_end
     c["_trip_closed"] = True
 
-    # 2. Asynchronní zápis do Cloudflare D1 (bus_trips)
+    # 2. Asynchronní zápis do Cloudflare D1 (bus_trips) — v Tier 1+ šetříme kvótu (vše je v local_db)
     def _do_cloud_close(tid, t_end_val, lat_val, lng_val, stat_val):
         try:
-            from cloudflare_d1 import get_d1_client as get_d1
+            from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
+            if get_d1_protection_tier() >= 1:
+                return
             _d1 = get_d1()
             first_s = c.get("first_stop_name") or ""
             first_t = c.get("actual_start_time") or c.get("first_dep_time") or ""
