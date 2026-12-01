@@ -164,7 +164,7 @@ html.lite .lg-card{-webkit-backdrop-filter:none;backdrop-filter:none;background:
 <main class="lg-stage">
   <section class="lg-card" id="main-card" aria-live="polite">
     <div class="lg-brand">
-      <span class="lg-logo"><svg class="lg-ic" aria-hidden="true"><use href="#i-bus"/></svg><img src="https://datacorebot.koyeb.app/static/img/datacorebot_pf-lepsi.png" alt="" onerror="this.remove()"></span>
+      <span class="lg-logo"><img src="/static/img/datacorebot_pf-lepsi.png" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block'"><svg class="lg-ic" aria-hidden="true" style="display:none"><use href="#i-bus"/></svg></span>
       OIS IDPK
     </div>
 
@@ -239,10 +239,9 @@ html.lite .lg-card{-webkit-backdrop-filter:none;backdrop-filter:none;background:
         </svg>
       </div>
       <h1 style="color:#f87171;">Ověření se nepodařilo</h1>
-      <p class="lg-lead" id="err-text">Nepodařilo se spojit se serverem. Zkontrolujte připojení a zkuste to znovu.</p>
+      <p class="lg-lead" id="err-text">Odkaz se nepodařilo ověřit nebo došlo k chybě serveru. Požádejte si prosím o nový přihlašovací e-mail v Launcheru.</p>
       <div class="action-buttons">
-        <button class="btn-main" id="btn-retry" type="button">Zkusit znovu</button>
-        <a class="btn-ghost" href="/">Zpět na web</a>
+        <a class="btn-main" href="/">Zpět na web</a>
       </div>
     </div>
   </section>
@@ -318,9 +317,6 @@ html.lite .lg-card{-webkit-backdrop-filter:none;backdrop-filter:none;background:
       show('err');
     }
   }
-
-  const retryBtn = $('#btn-retry');
-  if (retryBtn) retryBtn.addEventListener('click', verify);
 
   verify();
 })();

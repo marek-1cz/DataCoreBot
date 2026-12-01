@@ -2862,10 +2862,10 @@
     </div>
 
     <section class="lg-card" aria-live="polite">
-      <div class="lg-brand"><span class="lg-logo"><svg class="lg-ic" aria-hidden="true">
+      <div class="lg-brand"><span class="lg-logo"><img src="/static/img/datacorebot_pf-lepsi.png" alt=""
+            onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block'"><svg class="lg-ic" aria-hidden="true" style="display:none">
             <use href="#i-bus" />
-          </svg><img src="https://datacorebot.koyeb.app/static/img/datacorebot_pf-lepsi.png" alt=""
-            onerror="this.remove()"></span>OIS IDPK</div>
+          </svg></span>OIS IDPK</div>
 
       <div class="lg-view" id="v-load">
         <div class="lg-orbit " aria-hidden="true"><i class="rg"></i><i class="rg b"></i><i class="rg c"></i>
@@ -2960,10 +2960,9 @@
             <path class="tick" d="M52 52 L88 88 M88 52 L52 88" />
           </svg></div>
         <h1 class="lg-pop d1">Ověření se nepodařilo</h1>
-        <p class="lg-lead lg-pop d2">Nepodařilo se spojit se serverem. Zkontrolujte připojení a zkuste to znovu. Váš
-          odkaz zatím platí.</p>
-        <div class="lg-row lg-pop d3"><button class="btn-main lg-go" id="retry" type="button" style="width:auto">Zkusit
-            znovu</button></div>
+        <p class="lg-lead lg-pop d2">Odkaz se nepodařilo ověřit nebo došlo k chybě serveru. Požádejte si prosím o nový
+          přihlašovací e-mail na webu nebo v launcheru.</p>
+        <div class="lg-row lg-pop d3"><a class="btn-main lg-go" id="err-home" href="/" style="width:auto">Zpět na web</a></div>
       </div>
     </section>
     <p class="lg-foot">OIS IDPK je nezávislý komunitní projekt. Není oficiálním produktem ani službou dopravců či
@@ -3088,10 +3087,10 @@
       }
       function bind() {
         if ($('#skip')) $('#skip').addEventListener('click', () => { clearTimeout(S.leave); redirect() });
-        if ($('#retry')) $('#retry').addEventListener('click', () => verify(CONFIG.DEMO ? 'ok' : null));
         if ($('#replay')) $('#replay').addEventListener('click', () => { resetWipe(); verify('ok') });
         if ($('#sc')) $('#sc').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; verify(b.dataset.s) });
         if ($('#home')) $('#home').setAttribute('href', (CONFIG.site || '') + CONFIG.homeUrl);
+        if ($('#err-home')) $('#err-home').setAttribute('href', (CONFIG.site || '') + CONFIG.homeUrl);
       }
       $('#vz').hidden = !CONFIG.DEMO;
       bind(); verify('ok');
