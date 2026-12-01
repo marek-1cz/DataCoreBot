@@ -3596,7 +3596,21 @@ def api_submit_stats():
     
     # ── Vždy normalizovat na oficiální 6místné licenční číslo (např. '734' -> '490734')
     line = normalize_line_number(raw_line)
-    
+    req_email = str(data.get("email", "")).strip().lower()
+    if (not discord_id or discord_id in ("None", "OFFLINE-DRIVER", "Neznámý")) and req_email:
+        discord_id = f"email-{req_email}"
+    if discord_id in ("None", "OFFLINE-DRIVER", "Neznámý"):
+        discord_id = ""
+    if discord_id:
+        try:
+            rec_u = find_user_record(discord_id)
+            if rec_u:
+                keys_u = _get_user_app_keys(rec_u)
+                if keys_u:
+                    discord_id = keys_u[0]
+        except Exception:
+            pass
+
     # ── Deduplikace požadavků (proti násobnému odeslání z klienta - IPC + Beacon + fetch)
     trip_uid = str(data.get("trip_uid", "")).strip()
     if trip_uid:
@@ -3630,46 +3644,67 @@ def api_submit_stats():
     except Exception as e_loc:
         print(f"[STATS] Chyba lokálního zápisu: {e_loc}", flush=True)
 
-    # 2. Pokus o zápis do D1 (při Tier >= 1 šetříme kvótu a statistiky necháváme jen lokálně v SQLite)
+    # 2. Atomický dávkový zápis do Cloudflare D1 (při Tier >= 2 necháváme jen lokálně v SQLite)
     try:
-        from cloudflare_d1 import get_d1_protection_tier
+        from cloudflare_d1 import get_d1_protection_tier, get_d1_client
         _d1_tier_stats = get_d1_protection_tier()
+        _d1_stats_client = get_d1_client()
     except Exception:
         _d1_tier_stats = 0
+        _d1_stats_client = None
 
-    db = get_db()
-    if db and _d1_tier_stats == 0:
+    if _d1_stats_client and _d1_tier_stats < 2:
         try:
-            line_res = db.table("stats_lines").select("*").eq("line_name", line).execute().data
-            if line_res: db.table("stats_lines").update({"play_count": int(line_res[0].get("play_count", 0)) + 1}).eq("id", line_res[0]["id"]).execute()
-            else: db.table("stats_lines").insert({"line_name": line, "play_count": 1}).execute()
-        except Exception as e_sb1:
-            print(f"[STATS] Supabase stats_lines (RLS nebo chyba): {e_sb1}", flush=True)
+            _d1_stats_client.execute(
+                "INSERT INTO stats_lines (line_name, play_count) VALUES (?, 1) "
+                "ON CONFLICT(line_name) DO UPDATE SET play_count = play_count + 1;",
+                [line],
+                essential=True,
+            )
+        except Exception as e_d1_l:
+            print(f"[STATS] D1 stats_lines err: {e_d1_l}", flush=True)
 
-        for stop_name, cnt in stop_counts.items():
+        stop_items = list(stop_counts.items())
+        for i in range(0, len(stop_items), 35):
+            chunk = stop_items[i:i + 35]
+            ph = ", ".join(["(?, ?)"] * len(chunk))
+            args = [val for pair in chunk for val in pair]
             try:
-                stop_res = db.table("stats_stops").select("*").eq("stop_name", stop_name).execute().data
-                if stop_res: db.table("stats_stops").update({"announce_count": int(stop_res[0].get("announce_count", 0)) + cnt}).eq("id", stop_res[0]["id"]).execute()
-                else: db.table("stats_stops").insert({"stop_name": stop_name, "announce_count": cnt}).execute()
-            except Exception as e_sb2:
-                pass
+                _d1_stats_client.execute(
+                    f"INSERT INTO stats_stops (stop_name, announce_count) VALUES {ph} "
+                    "ON CONFLICT(stop_name) DO UPDATE SET announce_count = announce_count + excluded.announce_count;",
+                    args,
+                    essential=True,
+                )
+            except Exception as e_d1_s:
+                print(f"[STATS] D1 stats_stops err: {e_d1_s}", flush=True)
 
-        if discord_id and discord_id not in ("None", ""):
+        if discord_id:
             try:
-                u_line_res = db.table("user_stats_lines").select("*").eq("discord_id", discord_id).eq("line_name", line).execute().data
-                if u_line_res: db.table("user_stats_lines").update({"play_count": int(u_line_res[0].get("play_count", 0)) + 1}).eq("id", u_line_res[0]["id"]).execute()
-                else: db.table("user_stats_lines").insert({"discord_id": discord_id, "line_name": line, "play_count": 1}).execute()
-            except Exception as e_sb3:
-                pass
+                _d1_stats_client.execute(
+                    "INSERT INTO user_stats_lines (discord_id, line_name, play_count) VALUES (?, ?, 1) "
+                    "ON CONFLICT(discord_id, line_name) DO UPDATE SET play_count = play_count + 1;",
+                    [discord_id, line],
+                    essential=True,
+                )
+            except Exception as e_d1_ul:
+                print(f"[STATS] D1 user_stats_lines err: {e_d1_ul}", flush=True)
 
-            for stop_name, cnt in stop_counts.items():
+            for i in range(0, len(stop_items), 25):
+                chunk = stop_items[i:i + 25]
+                ph = ", ".join(["(?, ?, ?)"] * len(chunk))
+                args = [val for s_name, cnt in chunk for val in (discord_id, s_name, cnt)]
                 try:
-                    u_stop_res = db.table("user_stats_stops").select("*").eq("discord_id", discord_id).eq("stop_name", stop_name).execute().data
-                    if u_stop_res: db.table("user_stats_stops").update({"announce_count": int(u_stop_res[0].get("announce_count", 0)) + cnt}).eq("id", u_stop_res[0]["id"]).execute()
-                    else: db.table("user_stats_stops").insert({"discord_id": discord_id, "stop_name": stop_name, "announce_count": cnt}).execute()
-                except Exception as e_sb4:
-                    pass
+                    _d1_stats_client.execute(
+                        f"INSERT INTO user_stats_stops (discord_id, stop_name, announce_count) VALUES {ph} "
+                        "ON CONFLICT(discord_id, stop_name) DO UPDATE SET announce_count = announce_count + excluded.announce_count;",
+                        args,
+                        essential=True,
+                    )
+                except Exception as e_d1_us:
+                    print(f"[STATS] D1 user_stats_stops err: {e_d1_us}", flush=True)
 
+    _STATS_SUMMARY_CACHE["ts"] = 0
     return _cors_jsonify({"status": "success", "line": line, "stops_recorded": sum(stop_counts.values())})
 
 
@@ -6931,19 +6966,38 @@ def api_stats_summary():
     try:
         all_users = []
         db = get_db()
-        if db and not EGRESS_SAVE_MODE:
-            try:
-                all_users = db.table("users").select("discord_id, nick, total_time, launch_count, avatar_url").execute().data or []
-            except Exception as e_u:
-                print(f"[SUPABASE USERS] 402/Chyba při dotazu na users, použita lokální záloha: {e_u}", flush=True)
-                all_users = _get_fallback_users()
-        else:
-            all_users = _get_fallback_users()
+        _d1_sum = None
+        try:
+            from cloudflare_d1 import get_d1_client
+            _d1_sum = get_d1_client()
+        except Exception:
+            _d1_sum = None
 
+        if _d1_sum:
+            try:
+                all_users = _d1_sum.execute("SELECT id, discord_id, email, app_id, nick, total_time, launch_count, avatar_url FROM users", essential=True) or []
+            except Exception:
+                all_users = []
+        if not all_users and db:
+            try:
+                all_users = db.table("users").select("id, discord_id, email, app_id, nick, total_time, launch_count, avatar_url").execute().data or []
+            except Exception as e_u:
+                print(f"[STATS USERS] Fallback na lokální zálohu: {e_u}", flush=True)
+                all_users = _get_fallback_users()
         if not all_users:
             all_users = _get_fallback_users()
 
-        nick_map = {str(u.get('discord_id')): u.get('nick', 'Neznámý') for u in all_users}
+        nick_map = {}
+        canonical_user_key = {}
+        for u in all_users:
+            u_nick = u.get('nick') or u.get('email') or 'Neznámý'
+            ukeys = _get_user_app_keys(u)
+            canon_k = ukeys[0] if ukeys else str(u.get('discord_id') or u.get('id') or '')
+            for k in ukeys:
+                nick_map[str(k)] = u_nick
+                canonical_user_key[str(k)] = canon_k
+            if u.get('discord_id'):
+                nick_map[str(u.get('discord_id'))] = u_nick
         
         # TOP 5 time
         valid_time_users = [u for u in all_users if int(u.get('total_time') or 0) > 0]
@@ -6959,7 +7013,7 @@ def api_stats_summary():
             local_s = local_get_stats()
         except Exception: pass
 
-        # TOP lines & stops (Local DB + Supabase if available)
+        # TOP lines & stops (Local DB + Cloudflare D1)
         merged_lines = {}
         merged_stops = {}
         for ln, cnt in local_s.get('lines', {}).items():
@@ -6967,19 +7021,31 @@ def api_stats_summary():
         for sn, cnt in local_s.get('stops', {}).items():
             merged_stops[sn] = max(merged_stops.get(sn, 0), int(cnt or 0))
 
-        if db and not EGRESS_SAVE_MODE:
+        top_lines_rows = []
+        top_stops_rows = []
+        if _d1_sum:
             try:
-                top_lines = db.table("stats_lines").select("line_name, play_count").order("play_count", desc=True).limit(100).execute().data or []
-                for l in top_lines:
-                    ln = l.get('line_name')
-                    if ln: merged_lines[ln] = max(merged_lines.get(ln, 0), int(l.get('play_count') or 0))
+                top_lines_rows = _d1_sum.execute("SELECT line_name, play_count FROM stats_lines ORDER BY play_count DESC LIMIT 200", essential=True) or []
+            except Exception:
+                top_lines_rows = []
+            try:
+                top_stops_rows = _d1_sum.execute("SELECT stop_name, announce_count FROM stats_stops ORDER BY announce_count DESC LIMIT 300", essential=True) or []
+            except Exception:
+                top_stops_rows = []
+        elif db:
+            try:
+                top_lines_rows = db.table("stats_lines").select("line_name, play_count").order("play_count", desc=True).limit(200).execute().data or []
             except Exception: pass
             try:
-                top_stops = db.table("stats_stops").select("stop_name, announce_count").order("announce_count", desc=True).limit(200).execute().data or []
-                for s in top_stops:
-                    sn = s.get('stop_name')
-                    if sn: merged_stops[sn] = max(merged_stops.get(sn, 0), int(s.get('announce_count') or 0))
+                top_stops_rows = db.table("stats_stops").select("stop_name, announce_count").order("announce_count", desc=True).limit(300).execute().data or []
             except Exception: pass
+
+        for l in top_lines_rows:
+            ln = l.get('line_name')
+            if ln: merged_lines[ln] = max(merged_lines.get(ln, 0), int(l.get('play_count') or 0))
+        for s in top_stops_rows:
+            sn = s.get('stop_name')
+            if sn: merged_stops[sn] = max(merged_stops.get(sn, 0), int(s.get('announce_count') or 0))
             
         toplines_list = [[ln, cnt] for ln, cnt in sorted(merged_lines.items(), key=lambda x: x[1], reverse=True)]
         topstops_list = [[sn, cnt] for sn, cnt in sorted(merged_stops.items(), key=lambda x: x[1], reverse=True)]
@@ -6987,36 +7053,53 @@ def api_stats_summary():
         player_line_counts = {}
         for did, lines_dict in local_s.get('user_lines', {}).items():
             if did and did != 'None':
+                ck = canonical_user_key.get(str(did), str(did))
                 local_u_sum = sum(int(c or 0) for c in lines_dict.values())
-                player_line_counts[did] = max(player_line_counts.get(did, 0), local_u_sum)
+                player_line_counts[ck] = max(player_line_counts.get(ck, 0), local_u_sum)
 
         player_stop_counts = {}
         for did, stops_dict in local_s.get('user_stops', {}).items():
             if did and did != 'None':
+                ck = canonical_user_key.get(str(did), str(did))
                 local_s_sum = sum(int(c or 0) for c in stops_dict.values())
-                player_stop_counts[did] = max(player_stop_counts.get(did, 0), local_s_sum)
+                player_stop_counts[ck] = max(player_stop_counts.get(ck, 0), local_s_sum)
 
-        if db and not EGRESS_SAVE_MODE:
+        user_lines_data = []
+        user_stops_data = []
+        if _d1_sum:
+            try:
+                user_lines_data = _d1_sum.execute("SELECT discord_id, play_count FROM user_stats_lines", essential=True) or []
+            except Exception:
+                user_lines_data = []
+            try:
+                user_stops_data = _d1_sum.execute("SELECT discord_id, announce_count FROM user_stats_stops", essential=True) or []
+            except Exception:
+                user_stops_data = []
+        elif db:
             try:
                 user_lines_data = db.table("user_stats_lines").select("discord_id, play_count").execute().data or []
-                db_u_lines = {}
-                for ul in user_lines_data:
-                    did = str(ul.get('discord_id'))
-                    if did and did != 'None':
-                        db_u_lines[did] = db_u_lines.get(did, 0) + int(ul.get('play_count') or 0)
-                for did, cnt in db_u_lines.items():
-                    player_line_counts[did] = max(player_line_counts.get(did, 0), cnt)
             except Exception: pass
             try:
                 user_stops_data = db.table("user_stats_stops").select("discord_id, announce_count").execute().data or []
-                db_u_stops = {}
-                for us in user_stops_data:
-                    did = str(us.get('discord_id'))
-                    if did and did != 'None':
-                        db_u_stops[did] = db_u_stops.get(did, 0) + int(us.get('announce_count') or 0)
-                for did, cnt in db_u_stops.items():
-                    player_stop_counts[did] = max(player_stop_counts.get(did, 0), cnt)
             except Exception: pass
+
+        db_u_lines = {}
+        for ul in user_lines_data:
+            did = str(ul.get('discord_id') or '')
+            if did and did != 'None':
+                ck = canonical_user_key.get(did, did)
+                db_u_lines[ck] = db_u_lines.get(ck, 0) + int(ul.get('play_count') or 0)
+        for ck, cnt in db_u_lines.items():
+            player_line_counts[ck] = max(player_line_counts.get(ck, 0), cnt)
+
+        db_u_stops = {}
+        for us in user_stops_data:
+            did = str(us.get('discord_id') or '')
+            if did and did != 'None':
+                ck = canonical_user_key.get(did, did)
+                db_u_stops[ck] = db_u_stops.get(ck, 0) + int(us.get('announce_count') or 0)
+        for ck, cnt in db_u_stops.items():
+            player_stop_counts[ck] = max(player_stop_counts.get(ck, 0), cnt)
 
         lines_list = [[nick_map.get(did, 'Neznámý'), count] for did, count in sorted(player_line_counts.items(), key=lambda x: x[1], reverse=True)[:5]]
         stops_list = [[nick_map.get(did, 'Neznámý'), count] for did, count in sorted(player_stop_counts.items(), key=lambda x: x[1], reverse=True)[:5]]
@@ -7029,7 +7112,7 @@ def api_stats_summary():
         # Dnešní statistiky
         today_str = get_prague_time().strftime("%d.%m.%Y")
         sessions_today = []
-        if db and not EGRESS_SAVE_MODE:
+        if db:
             try:
                 sessions_today = db.table("app_sessions").select("discord_id, start_time, end_time").like("start_time", f"{today_str}%").execute().data or []
             except Exception: pass
@@ -7359,8 +7442,20 @@ def api_stats_user():
         if want_mine or (nl and nl in (auth_nick, auth_email, auth_did.lower(), auth_app_id.lower())):
             u_res = [auth_u]
 
-    # 1. Zkus Supabase (pokud není aktivní šetřící režim a Supabase neodpovídá 402)
-    if db and not EGRESS_SAVE_MODE:
+    # 1. Načíst uživatele z D1 (přímo s essential=True, neblokovat starým EGRESS_SAVE_MODE)
+    _d1_u = None
+    try:
+        from cloudflare_d1 import get_d1_client
+        _d1_u = get_d1_client()
+    except Exception:
+        _d1_u = None
+
+    if _d1_u:
+        try:
+            all_users = _d1_u.execute("SELECT id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid FROM users", essential=True) or []
+        except Exception:
+            all_users = []
+    elif db:
         try:
             if not u_res:
                 u_res = db.table("users").select("id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid").ilike("nick", f"%{name}%").limit(1).execute().data
@@ -7370,12 +7465,12 @@ def api_stats_user():
                         u_res = db.table("users").select("id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid").eq("app_id", name).limit(1).execute().data
                 if not u_res and '@' in name:
                     u_res = db.table("users").select("id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid").eq("email", name.lower()).limit(1).execute().data
-            all_users = db.table("users").select("id, discord_id, email, nick, total_time, launch_count").execute().data or []
+            all_users = db.table("users").select("id, discord_id, email, app_id, nick, total_time, launch_count").execute().data or []
         except Exception as e_sb:
-            print(f"[USER STATS] Supabase 402/Chyba, přechod na lokální zálohu: {e_sb}", flush=True)
+            print(f"[USER STATS] DB chyba, přechod na lokální zálohu: {e_sb}", flush=True)
             all_users = []
 
-    # 2. Lokální offline záloha (100% spolehlivá i při výpadku/402 Supabase)
+    # 2. Lokální offline záloha (100% spolehlivá i při výpadku DB)
     if not all_users:
         all_users = _get_fallback_users()
     if not u_res and all_users:
@@ -7413,7 +7508,21 @@ def api_stats_user():
     except Exception: pass
 
     if user_keys:
-        if db and not EGRESS_SAVE_MODE:
+        if _d1_u:
+            ph_k = ", ".join(["?" for _ in user_keys])
+            try:
+                l_res = _d1_u.execute(f"SELECT line_name, play_count FROM user_stats_lines WHERE discord_id IN ({ph_k})", user_keys, essential=True) or []
+                for x in l_res:
+                    ln = x.get('line_name')
+                    if ln: merged_u_lines[ln] = max(merged_u_lines.get(ln, 0), int(x.get('play_count', 0)))
+            except Exception: pass
+            try:
+                s_res = _d1_u.execute(f"SELECT stop_name, announce_count FROM user_stats_stops WHERE discord_id IN ({ph_k})", user_keys, essential=True) or []
+                for x in s_res:
+                    sn = x.get('stop_name')
+                    if sn: merged_u_stops[sn] = max(merged_u_stops.get(sn, 0), int(x.get('announce_count', 0)))
+            except Exception: pass
+        elif db:
             try:
                 l_res = db.table("user_stats_lines").select("line_name, play_count").in_("discord_id", user_keys).execute().data or []
                 for x in l_res:
@@ -7454,7 +7563,11 @@ def api_stats_user():
     # 2. Pořadí v odjetých linkách (Lines Rank - 100% dynamicky z DB)
     lines_rank = None
     all_u_lines = []
-    if db and not EGRESS_SAVE_MODE:
+    if _d1_u:
+        try:
+            all_u_lines = _d1_u.execute("SELECT discord_id, play_count FROM user_stats_lines", essential=True) or []
+        except Exception: pass
+    elif db:
         try:
             all_u_lines = db.table("user_stats_lines").select("discord_id, play_count").execute().data or []
         except Exception: pass
@@ -7477,7 +7590,11 @@ def api_stats_user():
     # 3. Pořadí ve vyhlášených zastávkách (Stops Rank - 100% dynamicky z DB)
     stops_rank = None
     all_u_stops = []
-    if db and not EGRESS_SAVE_MODE:
+    if _d1_u:
+        try:
+            all_u_stops = _d1_u.execute("SELECT discord_id, announce_count FROM user_stats_stops", essential=True) or []
+        except Exception: pass
+    elif db:
         try:
             all_u_stops = db.table("user_stats_stops").select("discord_id, announce_count").execute().data or []
         except Exception: pass
