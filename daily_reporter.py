@@ -210,8 +210,8 @@ def get_live_database_status():
         if cloudflare_d1.is_d1_available():
             status["d1_available"] = True
             client = cloudflare_d1.get_d1_client()
-            r_dep = client.execute("SELECT COUNT(*) as c FROM depot_history")
-            r_trip = client.execute("SELECT COUNT(*) as c FROM bus_trips")
+            r_dep = client.execute("SELECT COALESCE(MAX(id), 0) as c FROM depot_history")
+            r_trip = client.execute("SELECT COALESCE(MAX(id), 0) as c FROM bus_trips")
             r_spz = client.execute("SELECT COUNT(*) as c FROM spz_registry")
             status["d1_counts"] = {
                 "depot_history": r_dep[0].get("c", 0) if r_dep else 0,

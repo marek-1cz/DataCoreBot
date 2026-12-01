@@ -853,10 +853,10 @@ class D1Client:
 
         else:
             # Zápisový příkaz (INSERT, UPDATE, DELETE)
-            self._invalidate_cache()
             tier_now = self.budget.get_protection_tier()
             if (tier_now >= 2 and not is_ess) or (tier_now >= 1 and not is_ess and is_heavy_defer_d1_sql(sql_clean)):
                 return []
+            self._invalidate_cache(sql_clean)
             if not self.budget.can_write(essential=is_ess):
                 # V nouzovém režimu (Tier 2) nefrontujeme nekritické tabulky (statistiky/logy/historii), ať nezahlcují zítřejší kvótu
                 if tier_now < 2 or is_ess:
@@ -878,12 +878,21 @@ class D1Client:
             return True
         return False
 
-    def _invalidate_cache(self):
+    def _invalidate_cache(self, target_hint: str = None):
+        tbl = ""
+        if target_hint:
+            m = re.search(r'\b(?:FROM|INTO|UPDATE|REPLACE\s+INTO)\s+["\']?([a-zA-Z0-9_]+)["\']?', str(target_hint), re.IGNORECASE)
+            tbl = (m.group(1) if m else str(target_hint)).strip().lower()
         with self._cache_lock:
-            self._cache.clear()
+            if not tbl:
+                self._cache.clear()
+            else:
+                drop_keys = [k for k in self._cache.keys() if tbl in str(k[0]).lower()]
+                for k in drop_keys:
+                    self._cache.pop(k, None)
 
     def _enqueue_write(self, table: str, action: str, payload: dict):
-        self._invalidate_cache()
+        self._invalidate_cache(table or (payload.get("sql") if isinstance(payload, dict) else None))
         try:
             from local_db import local_d1_queue_push
             local_d1_queue_push(table, action, payload)
@@ -892,10 +901,10 @@ class D1Client:
 
     def insert(self, table: str, row_dict: dict, return_id: bool = False):
         """Vloží jeden řádek do D1 nebo zařadí do SQLite fronty."""
-        self._invalidate_cache()
         is_ess = is_essential_d1_table(table)
         if self._should_drop_nonessential_write(table, is_ess):
             return None
+        self._invalidate_cache(table)
         if not self.budget.can_write(essential=is_ess):
             if self.budget.get_protection_tier() < 2 or is_ess:
                 self._enqueue_write(table, "insert", {"data": row_dict})

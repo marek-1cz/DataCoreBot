@@ -16650,16 +16650,17 @@ def api_history_spz(spz):
                 cloud_trips = res.data or []
             except Exception:
                 pass
-        try:
-            or_filter = ",".join([f"spz.eq.{v}" for v in spz_variants] + [f"spz.ilike.%{clean_no_space}%"])
-            depot_res = db.table("depot_history").select("*").or_(or_filter).order("arrived_at", desc=True).limit(500).execute()
-            cloud_depots = depot_res.data or []
-        except Exception:
+        if not d1_depots:
             try:
-                depot_res = db.table("depot_history").select("*").in_("spz", spz_variants).order("arrived_at", desc=True).limit(500).execute()
+                or_filter = ",".join([f"spz.eq.{v}" for v in spz_variants] + [f"spz.ilike.%{clean_no_space}%"])
+                depot_res = db.table("depot_history").select("*").or_(or_filter).order("arrived_at", desc=True).limit(500).execute()
                 cloud_depots = depot_res.data or []
             except Exception:
-                pass
+                try:
+                    depot_res = db.table("depot_history").select("*").in_("spz", spz_variants).order("arrived_at", desc=True).limit(500).execute()
+                    cloud_depots = depot_res.data or []
+                except Exception:
+                    pass
 
     # 4. Sloučení a deduplikace jízd (podle trip_id + smart collapsing)
     raw_candidates = []
@@ -17218,21 +17219,29 @@ def api_depot_history():
     is_all_depots = not depot_name or depot_name.lower() in ('all', 'vse', 'vše', '')
     resolved_name = resolve_depot_name(depot_name) if not is_all_depots else None
 
-    # Primární načtení z Cloudflare D1
+    # Primární načtení z Cloudflare D1 (bez NOT LIKE/!= na celé tabulce, aby se použil index arrived_at)
     try:
         from cloudflare_d1 import get_d1_client as get_d1
         _d1 = get_d1()
-        sql = "SELECT * FROM depot_history WHERE (bus_id NOT LIKE 'SYSTEM_%' AND spz != 'BACKUP')"
-        params = []
-        if not is_all_depots:
-            sql += " AND (depot_name = ? OR depot_name LIKE ?)"
-            params.extend([depot_name, f"%{resolved_name or depot_name}%"])
-        if search_q:
-            sql += " AND spz LIKE ?"
-            params.append(f"%{search_q}%")
         order_dir = "DESC" if is_desc else "ASC"
-        sql += f" ORDER BY arrived_at {order_dir} LIMIT 500"
-        data = _d1.execute(sql, params)
+        if is_all_depots and not search_q:
+            raw_d1 = _d1.execute(f"SELECT * FROM depot_history ORDER BY arrived_at {order_dir} LIMIT 600")
+            data = [
+                r for r in (raw_d1 or [])
+                if not str(r.get("bus_id") or "").startswith("SYSTEM_")
+                and str(r.get("spz") or "") != "BACKUP"
+            ][:500]
+        else:
+            sql = "SELECT * FROM depot_history WHERE (bus_id NOT LIKE 'SYSTEM_%' AND spz != 'BACKUP')"
+            params = []
+            if not is_all_depots:
+                sql += " AND (depot_name = ? OR depot_name LIKE ?)"
+                params.extend([depot_name, f"%{resolved_name or depot_name}%"])
+            if search_q:
+                sql += " AND spz LIKE ?"
+                params.append(f"%{search_q}%")
+            sql += f" ORDER BY arrived_at {order_dir} LIMIT 500"
+            data = _d1.execute(sql, params)
     except Exception as e_d1_api:
         data = []
 
