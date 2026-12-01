@@ -234,18 +234,18 @@ def build_notification_email(embed_data, dm_text="", rule_id=None, is_one_time=F
 
 
 def build_magic_link_email(login_url, token, base_url=BASE_URL):
-    """Přihlašovací e-mail. Vrací (subject, html, text)."""
+    """Přihlašovací e-mail (Magic link jako priorita + 6místný kód jako záloha). Vrací (subject, html, text)."""
     subject = "Přihlášení do aplikace OIS IDPK"
     intro = ('<p style="margin:0 0 14px 0;">Dobrý den,</p>'
-             '<p style="margin:0 0 18px 0;">posíláme odkaz pro přístup do aplikace OIS IDPK. Pro dokončení přihlášení stačí kliknout na tlačítko níže. '
-             'Případně můžete ručně zadat tento 6místný kód:</p>')
-    note = "Pokud se právě do aplikace nepřihlašujete, nic se neděje a e-mail můžete v klidu smazat. Váš účet je v bezpečí."
+             '<p style="margin:0 0 18px 0;">pro dokončení přihlášení stačí kliknout na tlačítko <b>Potvrdit přihlášení</b> níže (přihlásíte se okamžitě na jeden klik).</p>'
+             '<p style="margin:0 0 10px 0;font-size:13px;color:#9fb0d6;">Záložní ověřovací kód (pokud nelze kliknout na odkaz nebo se přihlašujete z jiného zařízení):</p>')
+    note = "Pokud se právě nepřihlašujete, nic se neděje a e-mail můžete v klidu smazat. Váš účet je v bezpečí."
     html = wrap_email(label="PŘIHLÁŠENÍ", title="Potvrďte své přihlášení", intro_html=intro, code=token,
                       buttons=[("Potvrdit přihlášení", login_url, True)], accent=C_CYAN,
-                      preheader="Odkaz a kód pro přihlášení do OIS IDPK",
+                      preheader="Klikněte na Potvrdit přihlášení v OIS IDPK (nebo použijte záložní kód)",
                       footer_links=[("Podpora", base_url + "/podpora"), ("Centrum pomoci", base_url + "/pomoc")],
                       footer_note=_esc(note))
-    text = "Dobrý den,\n\nodkaz pro přihlášení: %s\nNebo zadejte kód: %s\n\n%s\n\nTým Projekt OIS IDPK" % (login_url, token, note)
+    text = "Dobrý den,\n\nodkaz pro okamžité přihlášení (doporučeno):\n%s\n\nZáložní 6místný kód: %s\n\n%s\n\nTým Projekt OIS IDPK" % (login_url, token, note)
     return subject, html, text
 
 

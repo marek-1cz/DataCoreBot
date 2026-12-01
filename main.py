@@ -867,6 +867,10 @@ def find_user_record(target: str) -> dict | None:
                 res = db.table("users").select("*").eq("id", int(raw)).execute().data
                 if res and not _is_tombstoned_user(res[0]): return res[0]
             if not is_app_id_format and not (is_num and len(raw) >= 10):
+                if "@" in raw:
+                    res = db.table("users").select("*").eq("email", raw.lower()).execute().data
+                    if res and not _is_tombstoned_user(res[0]):
+                        return res[0]
                 res = db.table("users").select("*").or_(f"nick.ilike.{raw},email.ilike.{raw}").execute().data
                 if res and not _is_tombstoned_user(res[0]):
                     c_nick = str(res[0].get("nick") or "").lower()
@@ -1916,38 +1920,23 @@ def get_system_statuses():
 
 def send_magic_link_email(to_email, token, intent='login', source='web'):
     if not SMTP_EMAIL or not SMTP_PASSWORD:
-        print("[AUTH] SMTP není nastaveno!")
+        print("[AUTH] SMTP není nastaveno!", flush=True)
         return False
     try:
         from email.mime.multipart import MIMEMultipart
         from email.mime.text import MIMEText
-        from email.mime.image import MIMEImage
+        from email.utils import formatdate, make_msgid
         import smtplib
-        import os
+        from urllib.parse import quote as _uquote
 
         to_email = str(to_email or "").strip()
-        msg = MIMEMultipart("related")
-        # Subject set via build_magic_link_email below
-        msg["From"] = f"DataCore Bot <{SMTP_EMAIL}>"
+        msg = MIMEMultipart("alternative")
+        msg["From"] = f"OIS IDPK <{SMTP_EMAIL}>"
         msg["To"] = to_email
+        msg["Reply-To"] = SMTP_EMAIL
+        msg["Date"] = formatdate(localtime=True)
+        msg["Message-ID"] = make_msgid(domain=SMTP_EMAIL.split("@")[-1] if "@" in SMTP_EMAIL else "datacorebot.koyeb.app")
 
-        msg_alt = MIMEMultipart("alternative")
-        msg.attach(msg_alt)
-
-        logo_cid_available = False
-        try:
-            logo_path = os.path.join(os.path.dirname(__file__), "static", "img", "datacorebot_n.png")
-            if os.path.exists(logo_path):
-                with open(logo_path, "rb") as f_logo:
-                    logo_mime = MIMEImage(f_logo.read(), _subtype="png")
-                    logo_mime.add_header('Content-ID', '<datacore_logo>')
-                    logo_mime.add_header('Content-Disposition', 'inline', filename='datacorebot_logo.png')
-                    msg.attach(logo_mime)
-                    logo_cid_available = True
-        except Exception as e_l:
-            print(f"[AUTH LOGO ERR] {e_l}", flush=True)
-
-        from urllib.parse import quote as _uquote
         base_url = "https://datacorebot.koyeb.app"
         _sig = _make_email_magic_sig(to_email, token)
         _q_email = _uquote(to_email)
@@ -1958,19 +1947,37 @@ def send_magic_link_email(to_email, token, intent='login', source='web'):
             login_url = f"{base_url}/overeni?token={token}&email={_q_email}&sig={_sig}{src_param}"
         from ois_email import build_magic_link_email
         subject, html, text = build_magic_link_email(login_url, token)
-        if "Subject" in msg:
-            del msg["Subject"]
         msg["Subject"] = subject
-        msg_alt.attach(MIMEText(text, "plain", "utf-8"))
-        msg_alt.attach(MIMEText(html, "html", "utf-8"))
-        
-        server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15)
-        server.login(SMTP_EMAIL, SMTP_PASSWORD)
-        server.sendmail(SMTP_EMAIL, to_email, msg.as_string())
-        server.quit()
-        return True
+        msg.attach(MIMEText(text, "plain", "utf-8"))
+        msg.attach(MIMEText(html, "html", "utf-8"))
+
+        raw_msg = msg.as_string()
+        last_err = None
+        for mode in ("ssl465", "starttls587"):
+            try:
+                if mode == "ssl465":
+                    server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=12)
+                else:
+                    server = smtplib.SMTP("smtp.gmail.com", 587, timeout=12)
+                    server.ehlo()
+                    server.starttls()
+                    server.ehlo()
+                server.login(SMTP_EMAIL, SMTP_PASSWORD)
+                server.sendmail(SMTP_EMAIL, to_email, raw_msg)
+                server.quit()
+                print(f"[AUTH] Ověřovací e-mail odeslán ({mode}) na {to_email}", flush=True)
+                return True
+            except Exception as smtp_err:
+                last_err = smtp_err
+                print(f"[AUTH SMTP {mode} ERR] {to_email}: {smtp_err}", flush=True)
+
+        try:
+            send_log("⚠️ Selhání odeslání ověřovacího e-mailu", f"**Příjemce:** `{to_email}`\n**Chyba:** `{last_err}`", 0xef4444)
+        except Exception:
+            pass
+        return False
     except Exception as e:
-        print(f"[AUTH] Chyba odesílání e-mailu: {e}")
+        print(f"[AUTH] Chyba odesílání e-mailu: {e}", flush=True)
         return False
 
 class AppAuthView(discord.ui.View):
@@ -6351,7 +6358,13 @@ def process_web_auth_email(email, intent, client_ip, nick=None, source='web'):
             user_rec["login_token"] = token
             user_rec["login_token_expires_at"] = token_expiry
             _save_user_to_backup(user_rec)
-            db.table("users").update({"login_token": token, "login_token_expires_at": token_expiry}).eq("email", email_str).execute()
+            try:
+                if user_rec.get("id") is not None:
+                    db.table("users").update({"login_token": token, "login_token_expires_at": token_expiry}).eq("id", user_rec.get("id")).execute()
+                else:
+                    db.table("users").update({"login_token": token, "login_token_expires_at": token_expiry}).eq("email", email_str).execute()
+            except Exception as e_upd:
+                print(f"[AUTH] DB token update warning ({email_str}): {e_upd}", flush=True)
         
         _EMAIL_AUTH_STATUS[email_str] = {
             "status": "waiting",
@@ -6773,6 +6786,13 @@ def api_auth_email_magic():
                                 u = bu
                             break
                 if not u:
+                    st_mem = _EMAIL_AUTH_STATUS.get(email)
+                    if st_mem and st_mem.get("status") == "waiting" and str(st_mem.get("token", "")).strip().upper() == token:
+                        if _t.time() <= int(st_mem.get("expires_at") or 0):
+                            cand_mem = find_user_record(email)
+                            if cand_mem:
+                                u = cand_mem
+                if not u:
                     return jsonify({"ok": False, "status": "error", "message": "Odkaz nebo kód vypršel nebo je neplatný."}), 404
 
         if u.get("is_banned") or u.get("is_deleted"):
@@ -7128,6 +7148,14 @@ def api_auth_email_verify():
                     _EMAIL_VERIFY_FAILS.pop(email, None)
                     u = bu
                     break
+        if not u:
+            st_mem = _EMAIL_AUTH_STATUS.get(email)
+            if st_mem and st_mem.get("status") == "waiting" and str(st_mem.get("token", "")).strip().upper() == code:
+                if _t.time() <= int(st_mem.get("expires_at") or 0):
+                    cand_mem = find_user_record(email)
+                    if cand_mem:
+                        _EMAIL_VERIFY_FAILS.pop(email, None)
+                        u = cand_mem
 
     if not u:
         fails = _EMAIL_VERIFY_FAILS.get(email, 0) + 1
@@ -9373,6 +9401,14 @@ def api_launcher_email_verify():
                     _EMAIL_VERIFY_FAILS.pop(email, None)
                     u = bu
                     break
+        if not u:
+            st_mem = _EMAIL_AUTH_STATUS.get(email)
+            if st_mem and st_mem.get("status") == "waiting" and str(st_mem.get("token", "")).strip().upper() == code:
+                if _t.time() <= int(st_mem.get("expires_at") or 0):
+                    cand_mem = find_user_record(email)
+                    if cand_mem:
+                        _EMAIL_VERIFY_FAILS.pop(email, None)
+                        u = cand_mem
 
         if u:
             if u.get("is_banned") or u.get("is_deleted"):

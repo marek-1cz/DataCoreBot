@@ -385,7 +385,7 @@ button.btn{border:0;cursor:pointer;font:inherit;font-weight:700;color:var(--text
 .fhint{margin:10px 0 18px;font-size:.8rem;color:var(--muted)}
 .err{min-height:1.2em;margin-top:12px;font-size:.88rem;color:#ff7a8a;text-align:center}
 .mbox section[data-v]:not([hidden]){animation:fadein .4s}
-.mbox section[data-v="wait-discord"],.mbox section[data-v="code"],.mbox section[data-v="wait-link"],.mbox section[data-v="done"]{text-align:center}
+.mbox section[data-v="wait-discord"],.mbox section[data-v="email-verify"],.mbox section[data-v="done"]{text-align:center}
 .mbox h4{font-size:1.25rem;margin:14px 0 6px}
 .mbox section p{color:var(--muted);font-size:.93rem;margin-bottom:18px}
 .spin{width:46px;height:46px;margin:6px auto 0;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:var(--cyan);animation:spin 1s linear infinite}
@@ -2224,12 +2224,8 @@ body.night .aurora{opacity:.4}
           <input class="inp" id="inNick" type="text" autocomplete="nickname" placeholder="např. Franta123" minlength="3" maxlength="24">
           <p class="fhint" style="margin:8px 0 0;color:#cbd5e1;">Tento e-mail u nás ještě není registrovaný. Zadejte prosím přezdívku, aby vás aplikace dokázala identifikovat.</p>
         </div>
-        <div class="seg small" id="modeSeg" role="radiogroup" aria-label="Způsob ověření" style="margin-top:12px">
-          <button type="button" class="on" data-mode="code" role="radio" aria-checked="true">Kód</button>
-          <button type="button" data-mode="link" role="radio" aria-checked="false">Magic link</button>
-        </div>
-        <p class="fhint" id="modeHint">Pošleme vám šestimístný kód bez potřeby hesla.</p>
-        <button class="btn main wide" type="submit">Odeslat ověření</button>
+        <p class="fhint" style="margin:10px 0 16px;">Pošleme vám e-mail s přihlašovacím odkazem na jeden klik (a záložním 6místným kódem).</p>
+        <button class="btn main wide" type="submit">Odeslat e-mail s ověřením</button>
         <div style="margin-top:14px;padding:10px 13px;border-radius:14px;background:rgba(88,101,242,.12);border:1px solid rgba(88,101,242,.32);font-size:.82rem;color:#dbe4ff;line-height:1.45;">
           <b>💡 Tip: Přihlášení přes Discord je ještě lepší!</b> Odemkne vám DM notifikace, role na serveru, výhody podporovatelů a snadnější propojení s komunitou.
           <button type="button" id="switchDiscordTip" class="link" style="display:inline;margin:0 0 0 6px;font-size:.82rem;">Přepnout na Discord →</button>
@@ -2258,10 +2254,14 @@ body.night .aurora{opacity:.4}
       <button class="link back" type="button">← Zpět</button>
     </section>
 
-    <!-- 2b) zadání kódu z e-mailu -->
-    <section data-v="code" hidden>
-      <h4>Zadejte kód z e-mailu</h4>
-      <p id="codeTo">Poslali jsme vám šestimístný kód.</p>
+    <!-- 2b) jednotné e-mail ověření: Magic Link priorita + 6místný kód záloha -->
+    <section data-v="email-verify" hidden>
+      <div class="spin"></div>
+      <h4>Otevřete odkaz v e-mailu</h4>
+      <p id="emailSentTo" style="margin-bottom:10px;">Poslali jsme přihlašovací odkaz. Klikněte na něj a zde se přihlásíte automaticky.</p>
+      <div style="margin:16px 0 10px;padding-top:14px;border-top:1px solid var(--glass-border);font-size:.82rem;color:var(--muted);">
+        Nebo zadejte záložní 6místný kód z e-mailu:
+      </div>
       <div class="otp" id="otp">
         <input inputmode="numeric" maxlength="1" aria-label="Číslice 1" autocomplete="one-time-code">
         <input inputmode="numeric" maxlength="1" aria-label="Číslice 2">
@@ -2271,16 +2271,7 @@ body.night .aurora{opacity:.4}
         <input inputmode="numeric" maxlength="1" aria-label="Číslice 6">
       </div>
       <p class="err" id="codeErr" role="alert"></p>
-      <button class="link resend" type="button" data-resend="email">Poslat znovu</button>
-      <button class="link back" type="button">← Zpět</button>
-    </section>
-
-    <!-- 2c) čeká se na otevření magic linku -->
-    <section data-v="wait-link" hidden>
-      <div class="spin"></div>
-      <h4>Otevřete odkaz v e-mailu</h4>
-      <p id="linkTo">Poslali jsme vám přihlašovací odkaz.</p>
-      
+      <p class="fhint" style="margin:8px 0 6px;">Nic nedorazilo? Zkontrolujte složku Spam / Hromadné.</p>
       <button class="link resend" type="button" data-resend="email">Poslat znovu</button>
       <button class="link back" type="button">← Zpět</button>
     </section>
@@ -3255,7 +3246,7 @@ document.querySelectorAll('.avatar img').forEach(img=>{
   const dlActions=document.getElementById('dlActions'),dlVerBadge=document.getElementById('dlVerBadge');
   const fNickWrap=document.getElementById('fNickWrap'),inNick=document.getElementById('inNick'),inEmail=document.getElementById('inEmail');
   const otp=[...document.querySelectorAll('#otp input')];
-  const st={user:null,avatar:null,appId:null,role:null,tab:'email',mode:'code',discordId:'',email:'',needNick:false,autoDownloadAfterAuth:false,loggingOut:false,dlStatus:null,poll:null,cool:null,confirmed:false,opener:null};
+  const st={user:null,avatar:null,appId:null,role:null,tab:'email',mode:'link',discordId:'',email:'',needNick:false,autoDownloadAfterAuth:false,loggingOut:false,dlStatus:null,poll:null,cool:null,confirmed:false,opener:null};
   const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3200)};
   if(CONFIG.DEMO)modal.classList.add('demo');
 
@@ -3310,13 +3301,6 @@ document.querySelectorAll('.avatar img').forEach(img=>{
   const tipBtn=document.getElementById('switchDiscordTip');
   if(tipBtn)tipBtn.addEventListener('click',()=>{switchAuthTab('discord');const dInp=document.getElementById('inDiscord');if(dInp)dInp.focus()});
   if(inEmail)inEmail.addEventListener('input',()=>{if(st.needNick)hideNickStep()});
-  /* ---- kód / magic link ---- */
-  const HINTS={code:'Pošleme vám šestimístný kód bez potřeby hesla.',link:'Pošleme vám odkaz. Stačí na něj kliknout a budete přihlášeni.'};
-  document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
-    st.mode=b.dataset.mode;
-    document.querySelectorAll('#modeSeg button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)});
-    document.getElementById('modeHint').textContent=HINTS[st.mode];
-  }));
 
   /* ---- čekání na potvrzení (kontrola každé 2,5 s, max. 5 minut) ---- */
   function startPoll(name,payload){
@@ -3361,14 +3345,14 @@ document.querySelectorAll('.avatar img').forEach(img=>{
     if(st.needNick && (nickVal.length < 3 || nickVal.length > 24)){showErr(errEl,'Zadejte prosím přezdívku (3 až 24 znaků) pro dokončení první registrace.');if(inNick)inNick.focus();return}
     showErr(errEl,'');setBusy(btn,true);
     try{
-      const payload={email:em,mode:st.mode,source:'web'};
+      const payload={email:em,mode:'link',source:'web'};
       if(st.needNick && nickVal) payload.nick=nickVal;
       const r=await api('emailStart',payload);
       if(!r || !r.ok){
         if(r && (r.need_nick || r.error_type==='account_not_found' || r.status===404)){
           st.needNick=true;
           if(fNickWrap)fNickWrap.hidden=false;
-          showErr(errEl,'Účet s tímto e-mailem ještě neexistuje. Zadejte přezdívku níže a klikněte znovu na Odeslat ověření.');
+          showErr(errEl,'Účet s tímto e-mailem ještě neexistuje. Zadejte přezdívku níže a klikněte znovu na Odeslat.');
           if(inNick)inNick.focus();
           setBusy(btn,false);
           return;
@@ -3378,14 +3362,10 @@ document.querySelectorAll('.avatar img').forEach(img=>{
         return;
       }
       st.email=em;st.nick=nickVal;st.confirmed=false;
-      if(st.mode==='code'){
-        document.getElementById('codeTo').textContent='Šestimístný kód byl odeslán na '+em+'.';
-        setView('code');cooldown(modal.querySelector('[data-v=code] .resend'));otp[0].focus();
-      }else{
-        document.getElementById('linkTo').textContent='Přihlašovací odkaz byl odeslán na '+em+'.';
-        setView('wait-link');cooldown(modal.querySelector('[data-v=wait-link] .resend'));
-        startPoll('emailStatus',{email:em});
-      }
+      document.getElementById('emailSentTo').textContent='Poslali jsme přihlašovací odkaz na '+em+'. Stačí na něj kliknout a přihlásíte se automaticky.';
+      otp.forEach(i=>i.value='');showErr(codeErr,'');
+      setView('email-verify');cooldown(modal.querySelector('[data-v=email-verify] .resend'));
+      startPoll('emailStatus',{email:em});
     }catch(err){
       showErr(errEl, (err && err.message) || 'Nepodařilo se odeslat e-mail. Zkuste to prosím znovu.');
     }
@@ -3415,7 +3395,7 @@ document.querySelectorAll('.avatar img').forEach(img=>{
   modal.querySelectorAll('.resend').forEach(b=>b.addEventListener('click',async()=>{
     try{
       if(b.dataset.resend==='discord')await api('discordStart',{discordId:st.discordId});
-      else await api('emailStart',{email:st.email,mode:st.mode,nick:st.nick||'',source:'web'});
+      else{await api('emailStart',{email:st.email,mode:'link',nick:st.nick||'',source:'web'});startPoll('emailStatus',{email:st.email})}
       cooldown(b);toast('Odesláno znovu');
     }catch(_){toast('Nepodařilo se odeslat')}
   }));

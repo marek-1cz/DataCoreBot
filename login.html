@@ -524,8 +524,8 @@ html.lite .lg-trip .bus svg{animation:none}
           <p class="lg-fine" style="margin:6px 0 0;text-align:left;">Tento e-mail u nás ještě není registrovaný. Zadejte přezdívku, aby vás aplikace dokázala identifikovat.</p>
         </div>
         <div class="lg-err" id="e-ml" role="alert"></div>
-        <button class="btn-main lg-go" id="go-ml" type="submit">Poslat přihlašovací kód <svg class="lg-ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
-        <p class="lg-fine">Pošleme vám odkaz a 6místný kód. Žádné heslo si nemusíte pamatovat.</p>
+        <button class="btn-main lg-go" id="go-ml" type="submit">Odeslat ověřovací e-mail <svg class="lg-ic" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <p class="lg-fine">Pošleme vám odkaz na jeden klik (a záložní 6místný kód). Žádné heslo si nemusíte pamatovat.</p>
         <div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(88,101,242,.12);border:1px solid rgba(88,101,242,.32);font-size:.82rem;color:#dbe4ff;">
           <b>💡 Tip: Přihlášení přes Discord je ještě lepší!</b> Odemkne vám DM notifikace, role i výhody podporovatele.
           <a href="#" id="tip-dc" style="color:var(--cyan);font-weight:700;margin-left:4px;">Přepnout na Discord →</a>
@@ -550,8 +550,8 @@ html.lite .lg-trip .bus svg{animation:none}
         <path class="flap" d="M10 28 L60 62 L110 28 Z"/>
         <circle cx="104" cy="26" r="7" fill="#ffc933"/><circle class="dot" cx="104" cy="26" r="7"/></svg></div>
       <h1>Zkontrolujte e-mail</h1>
-      <p class="lg-lead">Poslali jsme přihlašovací odkaz na <b id="m-addr"></b>. Klikněte na něj a budete přihlášeni. Odkaz platí krátce.</p>
-      <div class="lg-sep">nebo zadejte kód</div>
+      <p class="lg-lead">Poslali jsme přihlašovací odkaz na <b id="m-addr"></b>. Klikněte na něj v e-mailu a tato stránka se přihlásí automaticky.</p>
+      <div class="lg-sep">nebo zadejte záložní 6místný kód</div>
       <form id="f-code" novalidate>
         <label class="sr" for="in-code">6místný kód z e-mailu</label>
         <input class="lg-inp lg-code" id="in-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••">
@@ -598,7 +598,7 @@ const CONFIG={
   redirectDelayMs:3000,       // jak dlouho se ukazuje „Přihlášení proběhlo“ před přechodem
   resendSeconds:45,           // za jak dlouho jde poslat e-mail znovu
   pollMs:2000,                // jak často se ptát, jestli je Discord potvrzený
-  api:{discordStart:'/api/auth/discord/start',discordStatus:'/api/auth/discord/status',emailStart:'/api/auth/email/start',emailVerify:'/api/auth/email/verify'}
+  api:{discordStart:'/api/auth/discord/start',discordStatus:'/api/auth/discord/status',emailStart:'/api/auth/email/start',emailStatus:'/api/auth/email/status',emailVerify:'/api/auth/email/verify'}
 };
 (function(){
 'use strict';
@@ -677,7 +677,7 @@ async function emailSubmit(e){
   if(S.needNick && (n.length<3||n.length>24))return err('#e-ml','#in-nick','Přezdívka musí mít 3 až 24 znaků.');
   err('#e-ml','#in-ml','');busy($('#go-ml'),true,'Odesílám…');
   try{
-    const payload={email:m,mode:'code',source:'web'};
+    const payload={email:m,mode:'link',source:'web'};
     if(S.needNick && n)payload.nick=n;
     if(CONFIG.DEMO)await sleep(800);else await call(CONFIG.api.emailStart,payload);
     S.email=m;S.nick=n;busy($('#go-ml'),false);showEmail();
@@ -692,9 +692,20 @@ async function emailSubmit(e){
     err('#e-ml','#in-ml',x.status===429?'Příliš mnoho pokusů. Zkuste to za chvíli.':(x.message||'E-mail se nepodařilo odeslat.'));
   }
 }
+function pollEmail(em){
+  clearInterval(S.poll);let n=0;
+  S.poll=setInterval(async()=>{
+    n++;
+    try{
+      if(CONFIG.DEMO)return;
+      const j=await call(CONFIG.api.emailStatus,{email:em});
+      if(j.confirmed){clearInterval(S.poll);clearInterval(S.cd);success(j.name)}
+      else if(n*CONFIG.pollMs>300000){clearInterval(S.poll)}
+    }catch(_){}
+  },CONFIG.pollMs);
+}
 function showEmail(){
-  $('#m-addr').textContent=S.email;$('#in-code').value='';err('#e-code','#in-code','');show('email');cooldown();
-  setTimeout(()=>{try{$('#in-code').focus({preventScroll:true})}catch(e){}},400);
+  $('#m-addr').textContent=S.email;$('#in-code').value='';err('#e-code','#in-code','');show('email');cooldown();pollEmail(S.email);
 }
 function cooldown(){
   clearInterval(S.cd);let n=CONFIG.resendSeconds;const b=$('#resend');b.disabled=true;
@@ -703,7 +714,7 @@ function cooldown(){
 }
 async function resend(){
   if($('#resend').disabled)return;
-  try{if(CONFIG.DEMO)await sleep(400);else await call(CONFIG.api.emailStart,{email:S.email,nick:S.nick,mode:'login'});toast('E-mail jsme poslali znovu.');cooldown()}
+  try{if(CONFIG.DEMO)await sleep(400);else await call(CONFIG.api.emailStart,{email:S.email,nick:S.nick,mode:'link',source:'web'});toast('E-mail jsme poslali znovu.');cooldown();pollEmail(S.email)}
   catch(x){toast(x.message||'E-mail se nepodařilo poslat znovu.')}
 }
 async function codeSubmit(e){
@@ -740,7 +751,7 @@ function bind(){
   $('#tip-dc')?.addEventListener('click',e=>{e.preventDefault();setTab('discord')});
   $('#dc-help').addEventListener('click',e=>{e.preventDefault();$('#dc-tip').hidden=!$('#dc-tip').hidden});
   $('#dc-cancel').addEventListener('click',()=>{clearInterval(S.poll);show('form')});
-  $('#chg').addEventListener('click',()=>{clearInterval(S.cd);show('form');setTab('email')});
+  $('#chg').addEventListener('click',()=>{clearInterval(S.poll);clearInterval(S.cd);show('form');setTab('email')});
   $('#resend').addEventListener('click',resend);
   $('#skip').addEventListener('click',()=>{clearTimeout(S.leave);redirect()});
   $('#replay').addEventListener('click',()=>{resetWipe();success('Vzorový uživatel')});
