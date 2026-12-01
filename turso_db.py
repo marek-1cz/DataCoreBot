@@ -2016,6 +2016,7 @@ class TursoClient:
     def ensure_turso_indexes(self):
         """Vytvoří v Turso DB potřebné indexy pro odstranění Full Table Scanů a dramatické snížení čtení."""
         indexes = [
+            'CREATE INDEX IF NOT EXISTS idx_depot_history_arrived ON depot_history(arrived_at DESC);',
             'CREATE INDEX IF NOT EXISTS idx_depot_history_name_arr ON depot_history(depot_name, arrived_at DESC);',
             'CREATE INDEX IF NOT EXISTS idx_depot_history_bus_id ON depot_history(bus_id);',
             'CREATE INDEX IF NOT EXISTS idx_depot_history_spz ON depot_history(spz);',

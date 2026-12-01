@@ -538,16 +538,48 @@ def _mint_session_for_user(db, u: dict, prefer_signed: bool = False) -> str:
         _SESSION_CACHE[perm_token] = (time.time(), u)
     return perm_token
 
+def _safe_int(val, default: int = 0) -> int:
+    """Bezpečně převede int/float/text (např. '1796137696.0') na int bez ValueError."""
+    if val is None or val == "":
+        return default
+    try:
+        return int(float(str(val).strip()))
+    except Exception:
+        return default
+
+_REVOKED_SESSION_TOKENS: dict = {}
+
+def _revoke_session_token(tok: str):
+    t = str(tok or "").strip()
+    if not t:
+        return
+    now = time.time()
+    _REVOKED_SESSION_TOKENS[t] = now
+    if len(_REVOKED_SESSION_TOKENS) > 2000:
+        cutoff = now - (31 * 86400)
+        for k, ts in list(_REVOKED_SESSION_TOKENS.items()):
+            if ts < cutoff:
+                _REVOKED_SESSION_TOKENS.pop(k, None)
+
+def _is_session_token_revoked(tok: str) -> bool:
+    t = str(tok or "").strip()
+    if not t:
+        return False
+    return t in _REVOKED_SESSION_TOKENS
+
 def _clear_auth_session_cookies(resp):
     """Vymaže webové i admin cookies a Flask session se shodnými atributy."""
     try:
         session.clear()
+        session.modified = True
     except Exception:
         pass
     _is_secure = bool(request.is_secure or request.headers.get('X-Forwarded-Proto', '') == 'https')
-    for cname in ('web_session_token', 'admin_session_token'):
+    sess_cookie = app.config.get('SESSION_COOKIE_NAME', 'session')
+    for cname in ('web_session_token', 'admin_session_token', sess_cookie):
         resp.set_cookie(cname, '', expires=0, max_age=0, path='/', secure=_is_secure, httponly=True, samesite='Lax')
         resp.delete_cookie(cname, path='/')
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     return resp
 
 def _get_user_app_keys(u: dict) -> list:
@@ -2636,18 +2668,35 @@ def _send_admin_quota_email(subject: str, body_text: str):
 
         from email.mime.text import MIMEText
         from email.mime.multipart import MIMEMultipart
+        from email.utils import formatdate, make_msgid
         msg = MIMEMultipart("alternative")
         msg["Subject"] = subject
-        msg["From"] = f"DataCore Bot <{SMTP_EMAIL}>"
+        msg["From"] = f"OIS IDPK <{SMTP_EMAIL}>"
         msg["To"] = to_email
+        msg["Date"] = formatdate(localtime=True)
+        msg["Message-ID"] = make_msgid(domain=SMTP_EMAIL.split("@")[-1] if "@" in SMTP_EMAIL else "datacorebot.koyeb.app")
         msg.attach(MIMEText(body_text, "plain", "utf-8"))
+        raw_msg = msg.as_string()
 
-        server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15)
-        server.login(SMTP_EMAIL, SMTP_PASSWORD)
-        server.sendmail(SMTP_EMAIL, to_email, msg.as_string())
-        server.quit()
-        print(f"[D1 ALERT EMAIL] Odeslán nouzový e-mail na {to_email}", flush=True)
-        return True
+        last_err = None
+        for mode in ("ssl465", "starttls587"):
+            try:
+                if mode == "ssl465":
+                    server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=12)
+                else:
+                    server = smtplib.SMTP("smtp.gmail.com", 587, timeout=12)
+                    server.ehlo()
+                    server.starttls()
+                    server.ehlo()
+                server.login(SMTP_EMAIL, SMTP_PASSWORD)
+                server.sendmail(SMTP_EMAIL, to_email, raw_msg)
+                server.quit()
+                print(f"[D1 ALERT EMAIL] Odeslán nouzový e-mail ({mode}) na {to_email}", flush=True)
+                return True
+            except Exception as e_smtp:
+                last_err = e_smtp
+        print(f"[D1 ALERT EMAIL ERR] {last_err}", flush=True)
+        return False
     except Exception as e_mail:
         print(f"[D1 ALERT EMAIL ERR] {e_mail}", flush=True)
         return False
@@ -2701,40 +2750,48 @@ def _send_status_limited_notice(stats: dict = None):
 def send_d1_quota_alert(tier: int, title: str, description: str, stats: dict = None):
     """Vícekanálový alert při blížícím se vyčerpání Cloudflare D1 kvóty (Tier 1 = log, Tier 2 = log + status + DM + email)."""
     color = 0xf59e0b if tier == 1 else 0xdc2626
-    send_log(f"📊 Databáze D1: {title}", description, color=color, channel_name="🖥️・datacore-logs")
+
+    def _dispatch_discord():
+        waited = 0.0
+        while not (bot.is_ready() and get_bot_loop()) and waited < 25.0:
+            time.sleep(1.0)
+            waited += 1.0
+        send_log(f"📊 Databáze D1: {title}", description, color=color, channel_name="🖥️・datacore-logs")
+        if tier >= 2:
+            _send_status_limited_notice(stats=stats)
+            try:
+                b_loop = get_bot_loop()
+                if bot.is_ready() and b_loop and b_loop.is_running():
+                    dm_desc = (
+                        f"⚠️ **OKAMŽITÁ POZORNOST:** Cloudflare D1 kvóta dosáhla ochranného limitu a zapnul se **úsporný nouzový režim**!\n\n"
+                        f"{description}\n\n"
+                        f"Systém automaticky omezil statistiky/logy/historii a nechal běžet jen **základní účty a mapu**. "
+                        f"Byl také informován kanál `#🛜・status` a odeslán záložní e-mail."
+                    )
+                    asyncio.run_coroutine_threadsafe(
+                        send_user_dm(
+                            ADMIN_D1_ALERT_DISCORD_ID,
+                            "🚨 LIMIT D1 — ÚSPORNÝ NOUZOVÝ REŽIM",
+                            dm_desc,
+                            color=0xdc2626,
+                            is_admin_direct=True,
+                        ),
+                        b_loop,
+                    )
+            except Exception as e_dm:
+                print(f"[D1 ALERT DM ERR] {e_dm}", flush=True)
+
+    threading.Thread(target=_dispatch_discord, daemon=True, name="D1DiscordAlertWaiter").start()
 
     if tier >= 2:
-        _send_status_limited_notice(stats=stats)
-        try:
-            b_loop = get_bot_loop()
-            if bot.is_ready() and b_loop and b_loop.is_running():
-                dm_desc = (
-                    f"⚠️ **OKAMŽITÁ POZORNOST:** Cloudflare D1 kvóta je na kritické úrovni (85 %+)!\n\n"
-                    f"{description}\n\n"
-                    f"Systém automaticky zakázal statistiky/logy/historii a nechal běžet jen **základní účty a mapu**. "
-                    f"Byl také informován kanál `#🛜・status` a odeslán záložní e-mail."
-                )
-                asyncio.run_coroutine_threadsafe(
-                    send_user_dm(
-                        ADMIN_D1_ALERT_DISCORD_ID,
-                        "🚨 KRITICKÝ LIMIT D1 — NOUZOVÝ REŽIM",
-                        dm_desc,
-                        color=0xdc2626,
-                        is_admin_direct=True,
-                    ),
-                    b_loop,
-                )
-        except Exception as e_dm:
-            print(f"[D1 ALERT DM ERR] {e_dm}", flush=True)
-
         email_body = (
-            f"POZOR — DataCoreBot přepnul databázi Cloudflare D1 do NOUZOVÉHO REŽIMU (85 %+ denní kvóty).\n\n"
+            f"POZOR — DataCoreBot přepnul databázi Cloudflare D1 do ÚSPORNÉHO NOUZOVÉHO REŽIMU.\n\n"
             f"{description}\n\n"
             f"Co zůstalo zapnuté: pouze základní účty/přihlašování a základní mapa.\n"
             f"Dočasně vypnuto do 00:00 UTC: statistiky, logy stahování, historie a doplňkové zápisy.\n"
             f"Status byl oznámen i na Discordu v kanálu 🛜・status."
         )
-        _send_admin_quota_email("[KRITICKÉ] DataCoreBot D1 limit 85%+ — nouzový režim", email_body)
+        _send_admin_quota_email("[KRITICKÉ] DataCoreBot D1 — zapnut úsporný režim", email_body)
 
 async def async_send_discord_update_announcement(version_name, current_build, changelog="", target_role="User", patch_url="", update_type="patch", file_url=""):
     if not bot.is_ready():
@@ -5987,7 +6044,7 @@ def check_auth(discord_id):
 def check_persistent_admin_session():
     if not session.get('logged_in'):
         admin_tok = request.cookies.get('admin_session_token') or request.cookies.get('web_session_token')
-        if admin_tok:
+        if admin_tok and not _is_session_token_revoked(admin_tok):
             try:
                 db = get_db()
                 u = None
@@ -6067,7 +6124,7 @@ def login_finalize():
             u = user[0]
             if u.get("is_banned") or u.get("is_deleted"):
                 return "CHYBA: Tento účet je zablokován nebo smazán.", 403
-            token_exp = int(u.get('login_token_expires_at') or 0)
+            token_exp = _safe_int(u.get('login_token_expires_at'))
             token_val = str(u.get("login_token") or "")
             has_acc = _user_has_dash_access(u)
 
@@ -6504,7 +6561,7 @@ def web_auth_finalize():
             user = db.table("users").select("*").eq("login_token", token_upper).execute().data
             if user:
                 u = user[0]
-                token_exp = int(u.get('login_token_expires_at') or 0)
+                token_exp = _safe_int(u.get('login_token_expires_at'))
                 if token_exp <= 0 or _t.time() > token_exp:
                     db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", u.get("id")).execute()
                     return "Odkaz vypršel (platnost 10 minut). Požádejte o nový odkaz.", 400
@@ -6594,6 +6651,7 @@ def web_auth_logout():
             except Exception:
                 pass
         _invalidate_session_cache(token=tok)
+        _revoke_session_token(tok)
     resp = jsonify({"status": "success"})
     return _clear_auth_session_cookies(resp)
 
@@ -6601,14 +6659,16 @@ def _extract_request_session_token(allow_body: bool = True) -> str:
     auth_hdr = (request.headers.get('Authorization') or '').strip()
     if auth_hdr.lower().startswith('bearer '):
         tok = auth_hdr[7:].strip()
-        if tok:
+        if tok and not _is_session_token_revoked(tok):
             return tok
     hdr_tok = (request.headers.get('X-Session-Token') or '').strip()
-    if hdr_tok:
+    if hdr_tok and not _is_session_token_revoked(hdr_tok):
         return hdr_tok
     cookie_tok = request.cookies.get('web_session_token') or request.cookies.get('admin_session_token') or ''
     if cookie_tok:
-        return str(cookie_tok).strip()
+        ct = str(cookie_tok).strip()
+        if ct and not _is_session_token_revoked(ct):
+            return ct
     if allow_body and request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
         body_data = request.get_json(silent=True)
         if isinstance(body_data, dict) and body_data.get('web_session_token'):
@@ -6764,21 +6824,25 @@ def api_auth_email_magic():
                     u = user_rec
             else:
                 if db:
-                    user = db.table("users").select("*").eq("email", email).execute().data
-                    if user and str(user[0].get("login_token") or "").strip().upper() == token:
-                        cand = user[0]
-                        exp = int(cand.get('login_token_expires_at') or 0)
-                        if exp <= 0 or _t.time() > exp:
-                            try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
-                            except: pass
-                            return jsonify({"ok": False, "status": "error", "message": "Platnost ověření vypršela."}), 410
-                        try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
-                        except: pass
-                        u = cand
+                    try:
+                        user = db.table("users").select("*").eq("email", email).execute().data or []
+                        for cand in user:
+                            if str(cand.get("login_token") or "").strip().upper() == token:
+                                exp = _safe_int(cand.get('login_token_expires_at'))
+                                if exp <= 0 or _t.time() > exp:
+                                    try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
+                                    except Exception: pass
+                                    return jsonify({"ok": False, "status": "error", "message": "Platnost ověření vypršela."}), 410
+                                try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
+                                except Exception: pass
+                                u = cand
+                                break
+                    except Exception as e_dbm:
+                        print(f"[EMAIL MAGIC DB ERR] {e_dbm}", flush=True)
                 if not u:
                     for bu in _get_fallback_users():
                         if str(bu.get("email") or "").strip().lower() == email and str(bu.get("login_token", "")).strip().upper() == token:
-                            exp = int(bu.get('login_token_expires_at') or 0)
+                            exp = _safe_int(bu.get('login_token_expires_at'))
                             if exp > 0 and _t.time() <= exp:
                                 bu["login_token"] = ""
                                 bu["login_token_expires_at"] = 0
@@ -7080,122 +7144,131 @@ def api_auth_email_start():
 
 @app.route('/api/auth/email/verify', methods=['POST'])
 def api_auth_email_verify():
-    data = request.get_json(silent=True) or {}
-    email = str(data.get('email') or '').strip().lower()
-    code = str(data.get('code') or '').strip().upper()
-    intent = str(data.get('intent') or '').strip().lower()
-    if not email or not code or _is_reserved_login_token(code):
-        return jsonify({"ok": False, "error": "Chybí e-mail nebo platný ověřovací kód."}), 400
-    client_ip = _get_client_ip()
-    if not _rate_limit_check(f'email_verify:{client_ip}:{email}', 10, 300):
-        return jsonify({"ok": False, "error": "Příliš mnoho pokusů. Zkuste to prosím za chvíli."}), 429
+    try:
+        data = request.get_json(silent=True) or {}
+        email = str(data.get('email') or '').strip().lower()
+        code = str(data.get('code') or '').strip().upper()
+        intent = str(data.get('intent') or '').strip().lower()
+        if not email or not code or _is_reserved_login_token(code):
+            return jsonify({"ok": False, "error": "Chybí e-mail nebo platný ověřovací kód."}), 400
+        client_ip = _get_client_ip()
+        if not _rate_limit_check(f'email_verify:{client_ip}:{email}', 10, 300):
+            return jsonify({"ok": False, "error": "Příliš mnoho pokusů. Zkuste to prosím za chvíli."}), 429
 
-    import time as _t
-    db = get_db()
-    u = None
+        import time as _t
+        db = get_db()
+        u = None
 
-    pending = _PENDING_REGISTRATIONS.get(email)
-    if pending:
-        if _t.time() > pending.get("expires_at", 0):
+        pending = _PENDING_REGISTRATIONS.get(email)
+        if pending:
+            if _t.time() > pending.get("expires_at", 0):
+                _PENDING_REGISTRATIONS.pop(email, None)
+                return jsonify({"ok": False, "error": "Platnost kódu vypršela. Požádejte o nový kód."})
+            if code != str(pending.get("token", "")).strip().upper():
+                fails = _EMAIL_VERIFY_FAILS.get(email, 0) + 1
+                _EMAIL_VERIFY_FAILS[email] = fails
+                if fails >= 5:
+                    _PENDING_REGISTRATIONS.pop(email, None)
+                    _EMAIL_AUTH_STATUS.pop(email, None)
+                    return jsonify({"ok": False, "error": "Příliš mnoho neplatných pokusů. Nechte si poslat nový kód."}), 429
+                return jsonify({"ok": False, "error": "Zadaný kód nesouhlasí."})
             _PENDING_REGISTRATIONS.pop(email, None)
-            return jsonify({"ok": False, "error": "Platnost kódu vypršela. Požádejte o nový kód."})
-        if code != str(pending.get("token", "")).strip().upper():
+            _EMAIL_VERIFY_FAILS.pop(email, None)
+            if pending.get("intent") == "link" and pending.get("link_user_id") and db:
+                db.table("users").update({"email": pending["email"]}).eq("id", pending["link_user_id"]).execute()
+                linked_rows = db.table("users").select("*").eq("id", pending["link_user_id"]).execute().data
+                u = linked_rows[0] if linked_rows else None
+            else:
+                ok, user_rec, reason = ensure_user_in_db(email=pending["email"], nick=pending["nick"])
+                if not ok or not user_rec:
+                    return jsonify({"ok": False, "error": f"Vytvoření účtu selhalo: {reason}"})
+                u = user_rec
+        else:
+            if db:
+                try:
+                    user = db.table("users").select("*").eq("email", email).execute().data or []
+                    for cand in user:
+                        expected_token = str(cand.get("login_token") or "").strip().upper()
+                        exp = _safe_int(cand.get("login_token_expires_at"))
+                        if exp and _t.time() > exp:
+                            try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
+                            except Exception: pass
+                            if not _is_reserved_login_token(expected_token) and code == expected_token:
+                                return jsonify({"ok": False, "error": "Platnost kódu vypršela. Nechte si poslat nový."})
+                            continue
+                        if not _is_reserved_login_token(expected_token) and code == expected_token and (exp == 0 or _t.time() <= exp):
+                            _EMAIL_VERIFY_FAILS.pop(email, None)
+                            try:
+                                db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
+                            except Exception:
+                                pass
+                            u = cand
+                            break
+                except Exception as e_dbv:
+                    print(f"[EMAIL VERIFY DB ERR] {e_dbv}", flush=True)
+            if not u:
+                for bu in _get_fallback_users():
+                    if str(bu.get("email") or "").strip().lower() == email and str(bu.get("login_token", "")).strip().upper() == code:
+                        exp = _safe_int(bu.get("login_token_expires_at"))
+                        if exp > 0 and _t.time() > exp:
+                            continue
+                        bu["login_token"] = ""
+                        bu["login_token_expires_at"] = 0
+                        _save_user_to_backup(bu)
+                        _EMAIL_VERIFY_FAILS.pop(email, None)
+                        u = bu
+                        break
+            if not u:
+                st_mem = _EMAIL_AUTH_STATUS.get(email)
+                if st_mem and st_mem.get("status") == "waiting" and str(st_mem.get("token", "")).strip().upper() == code:
+                    if _t.time() <= _safe_int(st_mem.get("expires_at")):
+                        cand_mem = find_user_record(email)
+                        if cand_mem:
+                            _EMAIL_VERIFY_FAILS.pop(email, None)
+                            u = cand_mem
+
+        if not u:
             fails = _EMAIL_VERIFY_FAILS.get(email, 0) + 1
             _EMAIL_VERIFY_FAILS[email] = fails
             if fails >= 5:
-                _PENDING_REGISTRATIONS.pop(email, None)
+                if db:
+                    try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("email", email).execute()
+                    except Exception: pass
                 _EMAIL_AUTH_STATUS.pop(email, None)
                 return jsonify({"ok": False, "error": "Příliš mnoho neplatných pokusů. Nechte si poslat nový kód."}), 429
-            return jsonify({"ok": False, "error": "Zadaný kód nesouhlasí."})
-        _PENDING_REGISTRATIONS.pop(email, None)
-        _EMAIL_VERIFY_FAILS.pop(email, None)
-        if pending.get("intent") == "link" and pending.get("link_user_id") and db:
-            db.table("users").update({"email": pending["email"]}).eq("id", pending["link_user_id"]).execute()
-            linked_rows = db.table("users").select("*").eq("id", pending["link_user_id"]).execute().data
-            u = linked_rows[0] if linked_rows else None
-        else:
-            ok, user_rec, reason = ensure_user_in_db(email=pending["email"], nick=pending["nick"])
-            if not ok or not user_rec:
-                return jsonify({"ok": False, "error": f"Vytvoření účtu selhalo: {reason}"})
-            u = user_rec
-    else:
-        if db:
-            user = db.table("users").select("*").eq("email", email).execute().data
-            if user:
-                cand = user[0]
-                expected_token = str(cand.get("login_token") or "").strip().upper()
-                exp = int(cand.get("login_token_expires_at") or 0)
-                if exp and _t.time() > exp:
-                    try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
-                    except Exception: pass
-                    return jsonify({"ok": False, "error": "Platnost kódu vypršela. Nechte si poslat nový."})
-                if not _is_reserved_login_token(expected_token) and code == expected_token and (exp == 0 or _t.time() <= exp):
-                    _EMAIL_VERIFY_FAILS.pop(email, None)
-                    try:
-                        db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
-                    except Exception:
-                        pass
-                    u = cand
-        if not u:
-            for bu in _get_fallback_users():
-                if str(bu.get("email") or "").strip().lower() == email and str(bu.get("login_token", "")).strip().upper() == code:
-                    exp = int(bu.get("login_token_expires_at") or 0)
-                    if exp > 0 and _t.time() > exp:
-                        continue
-                    bu["login_token"] = ""
-                    bu["login_token_expires_at"] = 0
-                    _save_user_to_backup(bu)
-                    _EMAIL_VERIFY_FAILS.pop(email, None)
-                    u = bu
-                    break
-        if not u:
-            st_mem = _EMAIL_AUTH_STATUS.get(email)
-            if st_mem and st_mem.get("status") == "waiting" and str(st_mem.get("token", "")).strip().upper() == code:
-                if _t.time() <= int(st_mem.get("expires_at") or 0):
-                    cand_mem = find_user_record(email)
-                    if cand_mem:
-                        _EMAIL_VERIFY_FAILS.pop(email, None)
-                        u = cand_mem
+            return jsonify({"ok": False, "error": "Zadaný kód je neplatný nebo již vypršel."})
 
-    if not u:
-        fails = _EMAIL_VERIFY_FAILS.get(email, 0) + 1
-        _EMAIL_VERIFY_FAILS[email] = fails
-        if fails >= 5:
-            if db:
-                try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("email", email).execute()
-                except Exception: pass
-            _EMAIL_AUTH_STATUS.pop(email, None)
-            return jsonify({"ok": False, "error": "Příliš mnoho neplatných pokusů. Nechte si poslat nový kód."}), 429
-        return jsonify({"ok": False, "error": "Zadaný kód je neplatný nebo již vypršel."})
+        if u.get("is_banned") or u.get("is_deleted"):
+            return jsonify({"ok": False, "error": "Tento účet je zablokován nebo smazán."}), 403
 
-    if u.get("is_banned") or u.get("is_deleted"):
-        return jsonify({"ok": False, "error": "Tento účet je zablokován nebo smazán."}), 403
+        if intent == 'link' and db:
+            curr_u = get_current_authenticated_user(db)
+            if curr_u and curr_u.get("id") != u.get("id"):
+                u = _merge_user_accounts(db, curr_u, u, extra_updates={"email": email})
 
-    if intent == 'link' and db:
-        curr_u = get_current_authenticated_user(db)
-        if curr_u and curr_u.get("id") != u.get("id"):
-            u = _merge_user_accounts(db, curr_u, u, extra_updates={"email": email})
+        new_token = _mint_session_for_user(db, u)
+        _RECENTLY_VERIFIED_TOKENS[f"{email}:{code}"] = {
+            "time": _t.time(),
+            "user": u,
+            "perm_token": new_token,
+            "email": email
+        }
+        _EMAIL_AUTH_STATUS[email] = {
+            "status": "approved",
+            "user": u,
+            "perm_token": new_token,
+            "approved_at": _t.time()
+        }
 
-    new_token = _mint_session_for_user(db, u)
-    _RECENTLY_VERIFIED_TOKENS[f"{email}:{code}"] = {
-        "time": _t.time(),
-        "user": u,
-        "perm_token": new_token,
-        "email": email
-    }
-    _EMAIL_AUTH_STATUS[email] = {
-        "status": "approved",
-        "user": u,
-        "perm_token": new_token,
-        "approved_at": _t.time()
-    }
-
-    resp = jsonify({
-        "ok": True,
-        "name": u.get("nick") or email,
-        "avatar": u.get("avatar_url")
-    })
-    return _apply_web_and_admin_cookies(resp, u, new_token)
+        resp = jsonify({
+            "ok": True,
+            "name": u.get("nick") or email,
+            "avatar": u.get("avatar_url")
+        })
+        return _apply_web_and_admin_cookies(resp, u, new_token)
+    except Exception as e:
+        print(f"[EMAIL VERIFY ERR] {e}", flush=True)
+        return jsonify({"ok": False, "error": "Došlo k chybě při ověřování kódu. Zkuste to prosím znovu."}), 500
 
 @app.route('/api/auth/email/status', methods=['POST', 'GET'])
 def api_auth_email_status():
@@ -7453,11 +7526,13 @@ def admin_clean_reset_lines_stops():
 
 @app.route('/logout')
 def logout():
-    session.clear()
+    for cname in ('web_session_token', 'admin_session_token'):
+        t = request.cookies.get(cname)
+        if t:
+            _invalidate_session_cache(token=t)
+            _revoke_session_token(t)
     resp = redirect(url_for('home'))
-    resp.delete_cookie('admin_session_token')
-    resp.delete_cookie('web_session_token')
-    return resp
+    return _clear_auth_session_cookies(resp)
 
 @app.route('/ucet')
 def stranka_ucet():
@@ -9374,12 +9449,11 @@ def api_launcher_email_verify():
             u = user_rec
 
         if not u and db:
-            user_res = db.table("users").select("*").eq("email", email).execute().data
-            if user_res:
-                cand = user_res[0]
+            user_res = db.table("users").select("*").eq("email", email).execute().data or []
+            for cand in user_res:
                 cand_tok = str(cand.get("login_token", "")).strip().upper()
                 if not _is_reserved_login_token(cand_tok) and cand_tok == code:
-                    exp = int(cand.get('login_token_expires_at') or 0)
+                    exp = _safe_int(cand.get('login_token_expires_at'))
                     if exp > 0 and _t.time() > exp:
                         try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", cand.get("id")).execute()
                         except: pass
@@ -9388,11 +9462,12 @@ def api_launcher_email_verify():
                     except: pass
                     _EMAIL_VERIFY_FAILS.pop(email, None)
                     u = cand
+                    break
 
         if not u:
             for bu in _get_fallback_users():
                 if str(bu.get("email") or "").strip().lower() == email and str(bu.get("login_token", "")).strip().upper() == code:
-                    exp = int(bu.get("login_token_expires_at") or 0)
+                    exp = _safe_int(bu.get("login_token_expires_at"))
                     if exp > 0 and _t.time() > exp:
                         continue
                     bu["login_token"] = ""
@@ -12857,9 +12932,13 @@ async def update_depot_discord_messages():
             _d1 = _get_d1()
             if not _d1.is_read_blocked():
                 d1_rows = _d1.execute(
-                    "SELECT * FROM depot_history WHERE (bus_id NOT LIKE 'SYSTEM_%' AND spz != 'BACKUP') ORDER BY arrived_at DESC LIMIT 200"
+                    "SELECT * FROM depot_history ORDER BY arrived_at DESC LIMIT 220"
                 )
                 for r in (d1_rows or []):
+                    bid_v = str(r.get("bus_id") or "")
+                    spz_v = str(r.get("spz") or "")
+                    if bid_v.startswith("SYSTEM_") or spz_v == "BACKUP":
+                        continue
                     dname = r.get("depot_name")
                     if dname:
                         batch_records_by_depot.setdefault(dname, []).append(r)

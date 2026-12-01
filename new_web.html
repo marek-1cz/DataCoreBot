@@ -3458,10 +3458,16 @@ document.querySelectorAll('.avatar img').forEach(img=>{
         st.dlStatus=data;
         if(data.launcher_version) CONFIG.dlInfo.version=data.launcher_version;
         if(data.download_endpoint) CONFIG.downloadUrl=API_HOST + data.download_endpoint;
-        if(!st.loggingOut && data.logged_in && data.user_name && st.user!==data.user_name){
-          st.user=data.user_name;
-          updateDone();
-          updateState();
+        if(!st.loggingOut){
+          if(data.logged_in && data.user_name && st.user!==data.user_name){
+            st.user=data.user_name;
+            updateDone();
+            updateState();
+          }else if(!data.logged_in && st.user){
+            try{localStorage.removeItem('ois-session')}catch(_){}
+            st.user=null;st.avatar=null;st.appId=null;st.role=null;
+            updateState();reset();
+          }
         }
         renderDownloadUI();
         return data;
@@ -3572,9 +3578,21 @@ document.querySelectorAll('.avatar img').forEach(img=>{
   /* obnovení po načtení: server (cookie) nebo uložená relace v prohlížeči */
   setTimeout(async()=>{
     let u=null;
-    if(!CONFIG.DEMO&&CONFIG.api.me){try{const r=await fetch(CONFIG.api.me,{credentials:'include',cache:'no-store'});if(r.ok){const d=await r.json();if(d&&d.name)u=d}}catch(_){}}
+    if(!CONFIG.DEMO&&CONFIG.api.me){
+      try{
+        const r=await fetch(CONFIG.api.me,{credentials:'include',cache:'no-store'});
+        if(r.ok){
+          const d=await r.json();
+          if(d&&d.name)u=d;
+          else{try{localStorage.removeItem('ois-session')}catch(_){}}
+        }else if(r.status===401||r.status===403){
+          try{localStorage.removeItem('ois-session')}catch(_){}
+        }
+      }catch(_){}
+    }
     else{try{const s=JSON.parse(localStorage.getItem('ois-session')||'null');if(s&&s.name&&Date.now()-s.ts<30*864e5)u=s}catch(_){}}
     if(u)setUser(u.name,u.avatar,u);
+    else if(!CONFIG.DEMO&&CONFIG.api.me&&st.user)setUser(null);
     refreshDownloadStatus();
   },0);
   /* synchronizace mezi kartami prohlížeče */

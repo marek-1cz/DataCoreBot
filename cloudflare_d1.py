@@ -30,10 +30,10 @@ import re
 # Bezpečné denní stropy (Cloudflare Free Tier má 100k zápisů a 5M čtení)
 D1_FREE_DAILY_WRITES = 100_000
 D1_FREE_DAILY_READS = 5_000_000
-TIER1_WRITE_THRESHOLD = 65_000     # 65 % -> varování + prodloužení intervalů
-TIER1_READ_THRESHOLD = 3_250_000   # 65 % -> varování + prodloužení intervalů
-MAX_DAILY_WRITES = 85_000          # 85 % -> nouzový režim (blokuje vše kromě základu)
-MAX_DAILY_READS = 4_250_000        # 85 % -> nouzový režim (blokuje vše kromě základu)
+TIER1_WRITE_THRESHOLD = 60_000     # 60 % -> varování + prodloužení intervalů
+TIER1_READ_THRESHOLD = 3_000_000   # 60 % -> varování + prodloužení intervalů
+MAX_DAILY_WRITES = 75_000          # 75 % -> nouzový režim + DM/log/email (blokuje vše kromě základu)
+MAX_DAILY_READS = 3_600_000        # 72 % -> nouzový režim + DM/log/email (před 78 % limitem Cloudflare)
 ESSENTIAL_RESERVE_WRITES = 98_000  # 98 % -> tvrdý strop i pro základní účty/mapu
 ESSENTIAL_RESERVE_READS = 4_900_000
 BUDGET_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "d1_budget.json")
@@ -219,9 +219,9 @@ class D1BudgetTracker:
                 _last_alerts["tier2_survival"] = date_today
                 _send_budget_alert(
                     "critical",
-                    "NOUZOVÝ REŽIM D1 (85 %+ kvóty) — omezený provoz",
+                    "NOUZOVÝ REŽIM D1 (úsporný režim zapnut) — omezený provoz",
                     (
-                        f"Dnešní využití D1 dosáhlo kritické úrovně:\n"
+                        f"Dnešní využití D1 dosáhlo ochranného limitu:\n"
                         f"• Zápisy: **{written:,} / {D1_FREE_DAILY_WRITES:,}** ({stats['write_pct']} %)\n"
                         f"• Čtení: **{reads:,} / {D1_FREE_DAILY_READS:,}** ({stats['read_pct']} %)\n\n"
                         f"Veškeré statistiky, logy a nekritické operace jsou do resetu (00:00 UTC) pozastaveny. "
@@ -236,7 +236,7 @@ class D1BudgetTracker:
                 _last_alerts["tier1_warning"] = date_today
                 _send_budget_alert(
                     "warning",
-                    "Blíží se denní limit D1 (65 %+ kvóty) — zpomalení intervalů",
+                    "Blíží se denní limit D1 (60 %+ kvóty) — zpomalení intervalů",
                     (
                         f"Aktivováno automatické šetření databáze Cloudflare D1:\n"
                         f"• Zápisy: **{written:,} / {D1_FREE_DAILY_WRITES:,}** ({stats['write_pct']} %)\n"

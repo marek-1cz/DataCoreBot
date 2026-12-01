@@ -15255,26 +15255,32 @@ def api_historie_records():
     except Exception as e_loc:
         pass
 
-    # 2. Cloudflare D1 (hlavní cloudová DB)
+    # 2. Cloudflare D1 (hlavní cloudová DB - indexované čtení bez NOT LIKE full-scanu)
+    d1_loaded = False
     try:
         from cloudflare_d1 import get_d1_client as _get_d1
         _d1 = _get_d1()
         if not _d1.is_read_blocked():
-            d1_rows = _d1.execute("SELECT depot_name, spz, arrived_at, left_at FROM depot_history WHERE bus_id NOT LIKE 'SYSTEM_%' AND spz != 'BACKUP' ORDER BY arrived_at DESC LIMIT 1000")
+            d1_rows = _d1.execute("SELECT depot_name, bus_id, spz, arrived_at, left_at FROM depot_history ORDER BY arrived_at DESC LIMIT 1000")
             if d1_rows:
-                raw_records.extend(d1_rows)
+                d1_loaded = True
+                for r in d1_rows:
+                    if str(r.get("bus_id") or "").startswith("SYSTEM_") or str(r.get("spz") or "") == "BACKUP":
+                        continue
+                    raw_records.append(r)
     except Exception:
         pass
 
-    # 3. Turso DB (historické záznamy)
-    db = get_db_client()
-    if db:
-        try:
-            res = db.table("depot_history").select("depot_name, spz, arrived_at, left_at").order("arrived_at", desc=True).limit(1000).execute()
-            if res.data:
-                raw_records.extend(res.data)
-        except Exception:
-            pass
+    # 3. Turso DB (pouze pokud D1 nevrátilo záznamy)
+    if not d1_loaded:
+        db = get_db_client()
+        if db:
+            try:
+                res = db.table("depot_history").select("depot_name, spz, arrived_at, left_at").order("arrived_at", desc=True).limit(1000).execute()
+                if res.data:
+                    raw_records.extend(res.data)
+            except Exception:
+                pass
 
     # Sloučení a inteligentní deduplikace s tolerancí 5 minut a normalizací ISO
     def _parse_epoch_safe(ts):
