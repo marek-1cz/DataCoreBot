@@ -3963,8 +3963,20 @@ _WEB_DL_OUTAGE_LOG_STATE = {}
 def _web_dl_error_response(message, status_code, redirect_code='error'):
     accept = (request.headers.get('Accept') or '').lower()
     if 'text/html' in accept and 'application/json' not in accept and request.args.get('format') != 'json':
-        return redirect(f"/download?dl_err={redirect_code}")
-    return jsonify({"ok": False, "error": message}), status_code
+        if request.args.get('redirect') == '1':
+            return redirect(f"/download?dl_err={redirect_code}")
+        html_err = (
+            f"<!doctype html><html lang='cs'><head><meta charset='utf-8'><title>Stažení blokováno</title></head>"
+            f"<body style='font-family:system-ui,sans-serif;background:#0b1220;color:#e2e8f0;padding:40px;text-align:center'>"
+            f"<h2>Nelze stáhnout Launcher</h2><p>{_html.escape(str(message or ''))}</p>"
+            f"<p><a href='/#/download' style='color:#38bdf8'>Přejít na přihlášení a stažení</a></p></body></html>"
+        )
+        resp = make_response(html_err, status_code)
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        return resp
+    resp = jsonify({"ok": False, "error": message})
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return resp, status_code
 
 def _is_valid_launcher_url(raw_url):
     urls = [u.strip() for u in str(raw_url or '').split(',') if u.strip()]
@@ -6961,7 +6973,9 @@ def api_stats_summary():
     now_ts = time.time()
     # 1. Paměťová cache na 120 sekund (drasticky snižuje Egress a Log Ingestion na Supabase!)
     if _STATS_SUMMARY_CACHE["data"] and (now_ts - _STATS_SUMMARY_CACHE["ts"] < 120):
-        return jsonify(_STATS_SUMMARY_CACHE["data"])
+        resp = jsonify(_STATS_SUMMARY_CACHE["data"])
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        return resp
     
     try:
         all_users = []
@@ -7174,14 +7188,20 @@ def api_stats_summary():
                 json.dump(result, f, ensure_ascii=False, indent=2)
         except Exception: pass
 
-        return jsonify(result)
+        resp = jsonify(result)
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        return resp
     except Exception as e_all:
         print(f"[SUMMARY ERROR] Fallback na zálohu: {e_all}", flush=True)
         if _STATS_SUMMARY_CACHE["data"]:
-            return jsonify(_STATS_SUMMARY_CACHE["data"])
+            resp = jsonify(_STATS_SUMMARY_CACHE["data"])
+            resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+            return resp
         fallback = _get_fallback_summary()
         if fallback:
-            return jsonify(fallback)
+            resp = jsonify(fallback)
+            resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+            return resp
         return jsonify({})
 
 @app.route('/api/auth/discord/start', methods=['POST'])
@@ -7452,7 +7472,7 @@ def api_stats_user():
 
     if _d1_u:
         try:
-            all_users = _d1_u.execute("SELECT id, discord_id, email, app_id, nick, avatar_url, total_time, launch_count, last_active, hwid FROM users", essential=True) or []
+            all_users = _d1_u.execute("SELECT id, discord_id, email, app_id, nick, total_time, launch_count, last_active, hwid FROM users", essential=True) or []
         except Exception:
             all_users = []
     elif db:
@@ -7623,10 +7643,19 @@ def api_stats_user():
             launches_rank = idx + 1
             break
 
-    return jsonify({
+    avatar_val = u.get('avatar_url') or None
+    if not avatar_val and _d1_u and u.get('id') is not None:
+        try:
+            av_rows = _d1_u.execute("SELECT avatar_url FROM users WHERE id = ? LIMIT 1", [u.get('id')], essential=True) or []
+            if av_rows and av_rows[0].get('avatar_url'):
+                avatar_val = av_rows[0].get('avatar_url')
+        except Exception:
+            pass
+
+    resp = jsonify({
         "found": True,
         "name": u.get('nick') or name,
-        "avatar": u.get('avatar_url') or None,
+        "avatar": avatar_val,
         "lines": lines_count,
         "stops": stops_count,
         "hours": hours,
@@ -7638,6 +7667,8 @@ def api_stats_user():
         "timeRank": time_rank,
         "launchesRank": launches_rank
     })
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return resp
 
 @app.route('/api/admin/clean_reset_lines_stops', methods=['POST'])
 def admin_clean_reset_lines_stops():

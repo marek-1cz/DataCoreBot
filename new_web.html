@@ -2700,7 +2700,7 @@ loadSupporters();
 window.loadGlobalStats = function() {
   try {
     const statsUrl = (typeof CONFIG!=='undefined'&&CONFIG.stats) ? CONFIG.stats : ((typeof API_HOST!=='undefined'?API_HOST:'') + '/api/stats/summary');
-    fetch(statsUrl).then(r=>r.json()).then(d=>{
+    fetch(statsUrl, { cache: 'no-store' }).then(r=>r.json()).then(d=>{
       if(!d) return;
       ['toplines','topstops','users','lines','stops','time','launches'].forEach(k=>{
         if(d[k]) STATS[k]=d[k];
@@ -3498,32 +3498,51 @@ document.querySelectorAll('.avatar img').forEach(img=>{
     setView('done');
   }
   function realDownload(){
+    if(!st.user || !st.dlStatus || !st.dlStatus.logged_in || !st.dlStatus.can_download){
+      toast('Pro stažení Launcheru se nejprve přihlaste.');
+      return;
+    }
     if(CONFIG.downloadUrl){const a=document.createElement('a');a.href=CONFIG.downloadUrl;a.rel='noopener';a.download='';document.body.appendChild(a);a.click();a.remove()}
   }
   const ds=document.getElementById('dlScreen'),dsFg=document.getElementById('dlsFg'),dsPct=document.getElementById('dlsPct');
   let dsRaf=0,dsT=0;
   function dsSet(p){dsFg.style.strokeDashoffset=326.7*(1-p);dsPct.textContent=Math.round(p*100)+' %'}
-  function dsDone(){
+  function dsDone(isPreview=false){
     ds.classList.add('done');dsSet(1);
-    document.getElementById('dlsTitle').textContent='Stahování bylo zahájeno';
-    document.getElementById('dlsSub').textContent='Děkujeme. Instalační balíček Launcheru se právě stahuje. Pokud se stahování nespustilo, použijte tlačítko níže.';
+    document.getElementById('dlsTitle').textContent=isPreview?'Ukázka obrazovky stahování':'Stahování bylo zahájeno';
+    document.getElementById('dlsSub').textContent=isPreview
+      ? 'Toto je pouze vizuální náhled. Pro stažení přejděte na kartu Download a přihlaste se.'
+      : 'Děkujeme. Instalační balíček Launcheru se právě stahuje. Pokud se stahování nespustilo, použijte tlačítko níže.';
   }
-  function showDownloadScreen(){
+  function showDownloadScreen(evOrOpts){
+    const isPreview=Boolean((evOrOpts && evOrOpts.detail && evOrOpts.detail.preview) || (evOrOpts && evOrOpts.preview));
+    if(!isPreview && (!st.user || !st.dlStatus || !st.dlStatus.available || st.dlStatus.banned || !st.dlStatus.can_download)){
+      if(!st.user){st.autoDownloadAfterAuth=true;open();}
+      else{toast((st.dlStatus && st.dlStatus.disabled_reason) || 'Stahování není momentálně dostupné.');}
+      return;
+    }
     const info=CONFIG.dlInfo||{};document.getElementById('dlsVer').textContent=info.version||'—';document.getElementById('dlsSize').textContent=info.size||'—';
-    document.getElementById('dlsPrev').hidden=!!CONFIG.downloadUrl;
-    ds.classList.remove('done','on');document.getElementById('dlsTitle').textContent='Připravujeme stažení';
-    document.getElementById('dlsSub').textContent='Ověřujeme přístup a připravujeme instalační balíček.';dsSet(0);
+    const prevEl=document.getElementById('dlsPrev');
+    prevEl.textContent=isPreview?'Náhled obrazovky · pouze vizuální ukázka (nestahuje soubor)':'Náhled obrazovky · odkaz ke stažení zatím není nastaven';
+    prevEl.hidden=!(isPreview || !CONFIG.downloadUrl);
+    const againBtn=document.getElementById('dlsAgain');
+    if(againBtn) againBtn.hidden=isPreview;
+    ds.classList.remove('done','on');document.getElementById('dlsTitle').textContent=isPreview?'Náhled přípravy stažení':'Připravujeme stažení';
+    document.getElementById('dlsSub').textContent=isPreview?'Vizuální ukázka průběhu přípravy stahování (soubor se nestahuje).':'Ověřujeme přístup a připravujeme instalační balíček.';dsSet(0);
     ds.hidden=false;document.body.style.overflow='hidden';void ds.offsetWidth;ds.classList.add('on');
     cancelAnimationFrame(dsRaf);
     const fast=document.documentElement.classList.contains('calm')||document.documentElement.classList.contains('perf-min');
-    if(fast){dsDone();realDownload();return}
+    if(fast){dsDone(isPreview);if(!isPreview)realDownload();return}
     const t0=performance.now(),D=2800;
-    const step=t=>{const x=Math.min(1,(t-t0)/D),e=1-Math.pow(1-x,2.4);dsSet(e);if(x<1)dsRaf=requestAnimationFrame(step);else{dsDone();realDownload()}};
+    const step=t=>{const x=Math.min(1,(t-t0)/D),e=1-Math.pow(1-x,2.4);dsSet(e);if(x<1)dsRaf=requestAnimationFrame(step);else{dsDone(isPreview);if(!isPreview)realDownload()}};
     dsRaf=requestAnimationFrame(step);
   }
   function hideDownloadScreen(){cancelAnimationFrame(dsRaf);ds.classList.remove('on');document.body.style.overflow='';setTimeout(()=>{if(!ds.classList.contains('on'))ds.hidden=true},400)}
   document.getElementById('dlsClose').addEventListener('click',hideDownloadScreen);
-  document.getElementById('dlsAgain').addEventListener('click',()=>{if(CONFIG.downloadUrl)realDownload();else showDownloadScreen()});
+  document.getElementById('dlsAgain').addEventListener('click',()=>{
+    if(!st.user || !st.dlStatus || !st.dlStatus.can_download){hideDownloadScreen();if(!st.user){st.autoDownloadAfterAuth=true;open();}else{toast('Stahování není momentálně povoleno.');}return;}
+    if(CONFIG.downloadUrl)realDownload();else showDownloadScreen();
+  });
   document.getElementById('dlsSup').addEventListener('click',hideDownloadScreen);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ds.hidden)hideDownloadScreen()});
   document.addEventListener('ois:download-screen',showDownloadScreen);
@@ -4074,7 +4093,7 @@ function spotDemo(){
     ['🌙','Noční obloha','hvězdy noc',()=>night()],
     ['🧘','Zakázat animace','klidný režim přístupnost pohyb vypnout animace',()=>calm(!document.documentElement.classList.contains('calm'))],
     ['🔗','Sdílet web','odkaz kopírovat sdílet',()=>document.getElementById('ftShare').click()],
-    ['⬇️','Náhled obrazovky stahování','download stažení náhled screen',()=>document.dispatchEvent(new Event('ois:download-screen'))],
+    ['⬇️','Náhled obrazovky stahování','download stažení náhled screen',()=>document.dispatchEvent(new CustomEvent('ois:download-screen',{detail:{preview:true}}))],
     ['🛡️','Admin přihlášení','administrace správce dashboard',()=>OIS_ADMIN.open()],
     ['⚙️','Nastavení','ozubené kolo nastavení výkon',()=>OIS_SET.open()],
     ['⚡','Výkon: automaticky (doporučeno)','rychlost profil zařízení',()=>{OIS_PERF.setMode('auto');EE().say('Režim: automaticky')}],
