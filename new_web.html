@@ -237,11 +237,20 @@ h2{font-size:clamp(2rem,5vw,3.3rem);margin-bottom:16px}
 .sticky{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
 .gallery .head{padding:0 6vw;margin-bottom:30px;max-width:1180px;width:100%;margin-left:auto;margin-right:auto}
 .track{display:flex;gap:26px;padding:0 6vw;will-change:transform}
-.shot{flex:0 0 clamp(280px,46vw,600px);border-radius:24px;overflow:hidden;cursor:zoom-in;border:1px solid var(--glass-border);background:#050a18;box-shadow:0 20px 60px rgba(0,0,0,.5);transform:perspective(1200px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .6s var(--ease), box-shadow .5s}
-.shot:hover{box-shadow:0 30px 80px rgba(47,107,255,.3)}
-.shot img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#050a18}
-.shot.shot-dual{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;aspect-ratio:16/9;background:radial-gradient(circle at 50% 45%,#0b1733,#040814);align-items:center;justify-items:center}
-.shot.shot-dual img{width:100%;height:100%;aspect-ratio:auto;object-fit:contain;border-radius:14px;background:transparent}
+.shot{position:relative;flex:0 0 clamp(300px,46vw,620px);aspect-ratio:16/10;border-radius:24px;overflow:hidden;cursor:zoom-in;border:1px solid rgba(110,168,255,.22);background:linear-gradient(155deg,rgba(16,28,62,.94),rgba(6,10,22,.98));box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 24px 64px rgba(0,0,0,.55);transform:perspective(1200px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .6s var(--ease),box-shadow .5s,border-color .4s}
+.shot:hover{border-color:rgba(56,214,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 30px 80px rgba(47,107,255,.32)}
+.shot-stage{position:absolute;inset:12px 12px 44px 12px;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#040814;border:1px solid rgba(255,255,255,.08)}
+.shot-stage img{width:100%;height:100%;object-fit:contain;background:#040814;transition:transform .45s var(--ease)}
+.shot:not(.shot-dual):hover .shot-stage img{transform:scale(1.015)}
+.shot.shot-dual .shot-stage{gap:16px;padding:10px 18px;background:radial-gradient(circle at 50% 40%,rgba(47,107,255,.2),#040814 78%)}
+.shot.shot-dual .shot-stage img{height:100%;width:auto;max-width:calc(50% - 8px);background:transparent;border-radius:12px;border:1px solid rgba(130,180,255,.28);box-shadow:0 14px 30px rgba(0,0,0,.65)}
+.shot.shot-dual .shot-stage img:hover{transform:translateY(-3px) scale(1.02);border-color:rgba(56,214,255,.65);box-shadow:0 18px 36px rgba(47,107,255,.35)}
+.shot-cap{position:absolute;left:14px;right:14px;bottom:0;height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.82rem;color:#dce6ff}
+.shot-cap-l{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.shot-tag{flex:none;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);background:rgba(56,214,255,.12);border:1px solid rgba(56,214,255,.28)}
+.shot-ttl{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.shot-zoom{flex:none;font-size:.74rem;color:var(--muted);opacity:.8;transition:opacity .3s,color .3s}
+.shot:hover .shot-zoom{opacity:1;color:var(--cyan)}
 .progress{height:3px;margin:28px 6vw 0;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
 .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--cyan))}
 
@@ -1701,14 +1710,32 @@ body.night .aurora{opacity:.4}
       <p class="lead">Při posouvání stránky se galerie plynule pohybuje. Kliknutím obrázek zvětšíte.</p>
     </div>
     <div class="track" id="track">
-      <div class="shot"><img src="/static/img/home_sc1.jpg" alt="Panel pro cestující — linka 723"></div>
-      <div class="shot"><img src="/static/img/home_sc2.jpg" alt="Teploměr zastávek — linka 722"></div>
-      <div class="shot"><img src="/static/img/home_sc3.jpg" alt="Zastávka na znamení — linka 760"></div>
-      <div class="shot"><img src="/static/img/home_sc4.jpg" alt="Zpoždění a zastávka na znamení — linka 735"></div>
-      <div class="shot"><img src="/static/img/home_sc5.jpg" alt="IDPK Launcher — Editor linek"></div>
+      <div class="shot">
+        <div class="shot-stage"><img src="/static/img/home_sc1.webp" alt="Panel pro cestující — linka 723, Planá"></div>
+        <div class="shot-cap"><div class="shot-cap-l"><span class="shot-tag">Panel</span><span class="shot-ttl">Linka 723 · Aktuální zastávka</span></div><span class="shot-zoom">Zvětšit ↗</span></div>
+      </div>
+      <div class="shot">
+        <div class="shot-stage"><img src="/static/img/home_sc2.webp" alt="Teploměr zastávek — linka 722 Plzeň"></div>
+        <div class="shot-cap"><div class="shot-cap-l"><span class="shot-tag">Trasa</span><span class="shot-ttl">Linka 722 · Průběh zastávek</span></div><span class="shot-zoom">Zvětšit ↗</span></div>
+      </div>
+      <div class="shot">
+        <div class="shot-stage"><img src="/static/img/home_sc3.webp" alt="Zastávka na znamení — linka 760 Stříbro"></div>
+        <div class="shot-cap"><div class="shot-cap-l"><span class="shot-tag">Znamení</span><span class="shot-ttl">Linka 760 · Zastavíme</span></div><span class="shot-zoom">Zvětšit ↗</span></div>
+      </div>
+      <div class="shot">
+        <div class="shot-stage"><img src="/static/img/home_sc4.webp" alt="Zpoždění a znamení STOP — linka 735"></div>
+        <div class="shot-cap"><div class="shot-cap-l"><span class="shot-tag">Zpoždění</span><span class="shot-ttl">Linka 735 · Reálný čas i odchylka</span></div><span class="shot-zoom">Zvětšit ↗</span></div>
+      </div>
+      <div class="shot">
+        <div class="shot-stage"><img src="/static/img/home_sc5.webp" alt="IDPK Launcher — Editor vlastních linek V3"></div>
+        <div class="shot-cap"><div class="shot-cap-l"><span class="shot-tag">Launcher</span><span class="shot-ttl">Editor vlastních linek &amp; zvuků</span></div><span class="shot-zoom">Zvětšit ↗</span></div>
+      </div>
       <div class="shot shot-dual">
-        <img src="/static/img/home_sc6.png" alt="Ovladač — výběr linky a funkce">
-        <img src="/static/img/home_sc7.png" alt="Ovladač za jízdy — linka 736">
+        <div class="shot-stage">
+          <img src="/static/img/home_sc6.webp" alt="Ovladač — výběr linky a funkce">
+          <img src="/static/img/home_sc7.webp" alt="Ovladač za jízdy — linka 736">
+        </div>
+        <div class="shot-cap"><div class="shot-cap-l"><span class="shot-tag">Ovladač</span><span class="shot-ttl">Výběr spoje &amp; ovládání za jízdy</span></div><span class="shot-zoom">Zvětšit ↗</span></div>
       </div>
     </div>
     <div class="progress"><i id="bar"></i></div>
