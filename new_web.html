@@ -237,9 +237,11 @@ h2{font-size:clamp(2rem,5vw,3.3rem);margin-bottom:16px}
 .sticky{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
 .gallery .head{padding:0 6vw;margin-bottom:30px;max-width:1180px;width:100%;margin-left:auto;margin-right:auto}
 .track{display:flex;gap:26px;padding:0 6vw;will-change:transform}
-.shot{flex:0 0 clamp(280px,46vw,600px);border-radius:24px;overflow:hidden;cursor:zoom-in;border:1px solid var(--glass-border);background:#000;box-shadow:0 20px 60px rgba(0,0,0,.5);transform:perspective(1200px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .6s var(--ease), box-shadow .5s}
+.shot{flex:0 0 clamp(280px,46vw,600px);border-radius:24px;overflow:hidden;cursor:zoom-in;border:1px solid var(--glass-border);background:#050a18;box-shadow:0 20px 60px rgba(0,0,0,.5);transform:perspective(1200px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .6s var(--ease), box-shadow .5s}
 .shot:hover{box-shadow:0 30px 80px rgba(47,107,255,.3)}
-.shot img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.shot img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#050a18}
+.shot.shot-dual{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;aspect-ratio:16/9;background:radial-gradient(circle at 50% 45%,#0b1733,#040814);align-items:center;justify-items:center}
+.shot.shot-dual img{width:100%;height:100%;aspect-ratio:auto;object-fit:contain;border-radius:14px;background:transparent}
 .progress{height:3px;margin:28px 6vw 0;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
 .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--cyan))}
 
@@ -446,7 +448,7 @@ button.btn{border:0;cursor:pointer;font:inherit;font-weight:700;color:var(--text
 /* ============ LIGHTBOX ============ */
 .lightbox{position:fixed;inset:0;z-index:200;background:rgba(3,6,16,.85);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:none;align-items:center;justify-content:center;padding:4vw;cursor:zoom-out}
 .lightbox.open{display:flex}
-.lightbox img{max-height:90vh;border-radius:20px;box-shadow:0 0 100px rgba(47,107,255,.4);animation:pop .4s var(--ease)}
+.lightbox img{max-width:92vw;max-height:90vh;object-fit:contain;border-radius:20px;box-shadow:0 0 100px rgba(47,107,255,.4);animation:pop .4s var(--ease)}
 @keyframes pop{from{transform:scale(.94);opacity:0}}
 
 @media(max-width:860px){
@@ -1699,12 +1701,15 @@ body.night .aurora{opacity:.4}
       <p class="lead">Při posouvání stránky se galerie plynule pohybuje. Kliknutím obrázek zvětšíte.</p>
     </div>
     <div class="track" id="track">
-      <div class="shot"><img src="/static/img/sc1.png" alt="Screenshot 1"></div>
-      <div class="shot"><img src="/static/img/sc2.png" alt="Screenshot 2"></div>
-      <div class="shot"><img src="/static/img/sc3.png" alt="Screenshot 3"></div>
-      <div class="shot"><img src="/static/img/sc4.png" alt="Screenshot 4"></div>
-      <div class="shot"><img src="/static/img/sc5.png" alt="Screenshot 5"></div>
-      <div class="shot"><img src="/static/img/sc6.png" alt="Screenshot 6"></div>
+      <div class="shot"><img src="/static/img/home_sc1.jpg" alt="Panel pro cestující — linka 723"></div>
+      <div class="shot"><img src="/static/img/home_sc2.jpg" alt="Teploměr zastávek — linka 722"></div>
+      <div class="shot"><img src="/static/img/home_sc3.jpg" alt="Zastávka na znamení — linka 760"></div>
+      <div class="shot"><img src="/static/img/home_sc4.jpg" alt="Zpoždění a zastávka na znamení — linka 735"></div>
+      <div class="shot"><img src="/static/img/home_sc5.jpg" alt="IDPK Launcher — Editor linek"></div>
+      <div class="shot shot-dual">
+        <img src="/static/img/home_sc6.png" alt="Ovladač — výběr linky a funkce">
+        <img src="/static/img/home_sc7.png" alt="Ovladač za jízdy — linka 736">
+      </div>
     </div>
     <div class="progress"><i id="bar"></i></div>
   </div>
@@ -3215,7 +3220,7 @@ document.querySelectorAll('.shot').forEach(s=>{
     s.style.setProperty('--rx',-((e.clientY-b.top)/b.height-.5)*5+'deg');
   });
   s.addEventListener('mouseleave',()=>{s.style.setProperty('--rx','0deg');s.style.setProperty('--ry','0deg')});
-  s.addEventListener('click',()=>{lbimg.src=s.querySelector('img').src;lb.classList.add('open')});
+  s.addEventListener('click',e=>{const im=e.target.closest('img')||s.querySelector('img');if(im){lbimg.src=im.src;lb.classList.add('open')}});
 });
 lb.addEventListener('click',()=>lb.classList.remove('open'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('open')});
@@ -3507,34 +3512,31 @@ document.querySelectorAll('.avatar img').forEach(img=>{
   const ds=document.getElementById('dlScreen'),dsFg=document.getElementById('dlsFg'),dsPct=document.getElementById('dlsPct');
   let dsRaf=0,dsT=0;
   function dsSet(p){dsFg.style.strokeDashoffset=326.7*(1-p);dsPct.textContent=Math.round(p*100)+' %'}
-  function dsDone(isPreview=false){
+  function dsDone(){
     ds.classList.add('done');dsSet(1);
-    document.getElementById('dlsTitle').textContent=isPreview?'Ukázka obrazovky stahování':'Stahování bylo zahájeno';
-    document.getElementById('dlsSub').textContent=isPreview
-      ? 'Toto je pouze vizuální náhled. Pro stažení přejděte na kartu Download a přihlaste se.'
-      : 'Děkujeme. Instalační balíček Launcheru se právě stahuje. Pokud se stahování nespustilo, použijte tlačítko níže.';
+    document.getElementById('dlsTitle').textContent='Stahování bylo zahájeno';
+    document.getElementById('dlsSub').textContent='Děkujeme. Instalační balíček Launcheru se právě stahuje. Pokud se stahování nespustilo, použijte tlačítko níže.';
   }
-  function showDownloadScreen(evOrOpts){
-    const isPreview=Boolean((evOrOpts && evOrOpts.detail && evOrOpts.detail.preview) || (evOrOpts && evOrOpts.preview));
-    if(!isPreview && (!st.user || !st.dlStatus || !st.dlStatus.available || st.dlStatus.banned || !st.dlStatus.can_download)){
+  function showDownloadScreen(){
+    if(!st.user || !st.dlStatus || !st.dlStatus.available || st.dlStatus.banned || !st.dlStatus.can_download){
       if(!st.user){st.autoDownloadAfterAuth=true;open();}
       else{toast((st.dlStatus && st.dlStatus.disabled_reason) || 'Stahování není momentálně dostupné.');}
       return;
     }
     const info=CONFIG.dlInfo||{};document.getElementById('dlsVer').textContent=info.version||'—';document.getElementById('dlsSize').textContent=info.size||'—';
     const prevEl=document.getElementById('dlsPrev');
-    prevEl.textContent=isPreview?'Náhled obrazovky · pouze vizuální ukázka (nestahuje soubor)':'Náhled obrazovky · odkaz ke stažení zatím není nastaven';
-    prevEl.hidden=!(isPreview || !CONFIG.downloadUrl);
+    prevEl.textContent='Náhled obrazovky · odkaz ke stažení zatím není nastaven';
+    prevEl.hidden=!!CONFIG.downloadUrl;
     const againBtn=document.getElementById('dlsAgain');
-    if(againBtn) againBtn.hidden=isPreview;
-    ds.classList.remove('done','on');document.getElementById('dlsTitle').textContent=isPreview?'Náhled přípravy stažení':'Připravujeme stažení';
-    document.getElementById('dlsSub').textContent=isPreview?'Vizuální ukázka průběhu přípravy stahování (soubor se nestahuje).':'Ověřujeme přístup a připravujeme instalační balíček.';dsSet(0);
+    if(againBtn) againBtn.hidden=false;
+    ds.classList.remove('done','on');document.getElementById('dlsTitle').textContent='Připravujeme stažení';
+    document.getElementById('dlsSub').textContent='Ověřujeme přístup a připravujeme instalační balíček.';dsSet(0);
     ds.hidden=false;document.body.style.overflow='hidden';void ds.offsetWidth;ds.classList.add('on');
     cancelAnimationFrame(dsRaf);
     const fast=document.documentElement.classList.contains('calm')||document.documentElement.classList.contains('perf-min');
-    if(fast){dsDone(isPreview);if(!isPreview)realDownload();return}
+    if(fast){dsDone();realDownload();return}
     const t0=performance.now(),D=2800;
-    const step=t=>{const x=Math.min(1,(t-t0)/D),e=1-Math.pow(1-x,2.4);dsSet(e);if(x<1)dsRaf=requestAnimationFrame(step);else{dsDone(isPreview);if(!isPreview)realDownload()}};
+    const step=t=>{const x=Math.min(1,(t-t0)/D),e=1-Math.pow(1-x,2.4);dsSet(e);if(x<1)dsRaf=requestAnimationFrame(step);else{dsDone();realDownload()}};
     dsRaf=requestAnimationFrame(step);
   }
   function hideDownloadScreen(){cancelAnimationFrame(dsRaf);ds.classList.remove('on');document.body.style.overflow='';setTimeout(()=>{if(!ds.classList.contains('on'))ds.hidden=true},400)}
@@ -3545,7 +3547,6 @@ document.querySelectorAll('.avatar img').forEach(img=>{
   });
   document.getElementById('dlsSup').addEventListener('click',hideDownloadScreen);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ds.hidden)hideDownloadScreen()});
-  document.addEventListener('ois:download-screen',showDownloadScreen);
   async function startDownload(){
     const latest=await refreshDownloadStatus();
     if(latest && !latest.available){toast(latest.disabled_reason||'Stahování je momentálně pozastaveno.');return}
@@ -4093,7 +4094,6 @@ function spotDemo(){
     ['🌙','Noční obloha','hvězdy noc',()=>night()],
     ['🧘','Zakázat animace','klidný režim přístupnost pohyb vypnout animace',()=>calm(!document.documentElement.classList.contains('calm'))],
     ['🔗','Sdílet web','odkaz kopírovat sdílet',()=>document.getElementById('ftShare').click()],
-    ['⬇️','Náhled obrazovky stahování','download stažení náhled screen',()=>document.dispatchEvent(new CustomEvent('ois:download-screen',{detail:{preview:true}}))],
     ['🛡️','Admin přihlášení','administrace správce dashboard',()=>OIS_ADMIN.open()],
     ['⚙️','Nastavení','ozubené kolo nastavení výkon',()=>OIS_SET.open()],
     ['⚡','Výkon: automaticky (doporučeno)','rychlost profil zařízení',()=>{OIS_PERF.setMode('auto');EE().say('Režim: automaticky')}],
