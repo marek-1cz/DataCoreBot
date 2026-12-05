@@ -7903,6 +7903,7 @@ class BusFusionEngine:
                 "last_valid_line": last_valid_line,
                 "final_stop": p.get("finalStopName", ""),
                 "delay": p.get("delay", 0),
+                "color": p.get("color"),
                 "vehicle_type": sanitize_vehicle_type(prev.get("vehicle_type", "")),
                 "status": status,
                 "last_seen": now,
@@ -11241,15 +11242,19 @@ def background_map_worker():
                             c["status"] = "Manipulační jízda (Arriva)"
                     else:
                         # 1. Kontrola zda čeká na spoj (nový spoj / odjezd v budoucnu)
+                        # PVVD vrací záporné delay = minuty do odjezdu, color #87cefa = čeká na odjezd
                         is_before_departure = False
                         time_to_dep = 0
                         first_dep = c.get("first_dep_time")
+                        pvvd_delay = c.get("delay", 0)
+                        pvvd_color = c.get("color", "")
 
-                        if is_moving or dm >= 25.0:
-                            if not c.get("actual_start_time"):
-                                c["actual_start_time"] = now.strftime('%H:%M')
-
-                        if not is_moving and first_dep and not c.get("actual_start_time"):
+                        # Primární signál z PVVD: záporné zpoždění (čas do odjezdu) nebo světle modrá barva
+                        if pvvd_delay <= -5 or (pvvd_color and pvvd_color.lower() == "#87cefa"):
+                            is_before_departure = True
+                            time_to_dep = abs(int(pvvd_delay)) if pvvd_delay < 0 else 0
+                        # Fallback: kontrola podle first_dep_time z JŘ (pouze pokud PVVD nedává signál)
+                        elif first_dep and not c.get("actual_start_time"):
                             try:
                                 fh, fm = map(int, first_dep.split(':'))
                                 first_total = fh * 60 + fm
@@ -11262,6 +11267,12 @@ def background_map_worker():
                                     time_to_dep = int(diff)
                             except Exception:
                                 pass
+
+                        # actual_start_time nastavíme POUZE když už vlak/spoj skutečně odjel (delay >= 0)
+                        # Pokud čeká na odjezd (is_before_departure), actual_start_time nesmí být nastaven
+                        if not is_before_departure and (is_moving or dm >= 25.0):
+                            if not c.get("actual_start_time"):
+                                c["actual_start_time"] = now.strftime('%H:%M')
 
                         c["is_before_departure"] = is_before_departure
                         c["time_to_dep"] = time_to_dep
