@@ -5104,6 +5104,7 @@ async function loadLinesOverlay(){
     let data=await r.json();
     if(data.status!=='success'){if(status)status.textContent=data.message||'Chyba';return;}
     let lines=data.lines;
+    let lineNamesMap=data.line_names || {};
     let lineNames=Object.keys(lines).sort();
     if(status)status.textContent=lineNames.length+' linek (Plzeňský kraj)';
     if(legend)legend.innerHTML='';
@@ -5111,12 +5112,13 @@ async function loadLinesOverlay(){
       let col=_lineColor(l);
       let stops=lines[l];
       if(stops.length<2)return;
+      let displayName = lineNamesMap[l] || l;
       // Linie
       let coords=stops.map(s=>[s.lat,s.lng]);
       let glowL=L.polyline(coords,{color:col,weight:18,opacity:0.12,lineCap:'round',lineJoin:'round'});
       linesOverlayLayer.addLayer(glowL);
       let poly=L.polyline(coords,{color:col,weight:7,opacity:0.85,lineCap:'round',lineJoin:'round'});
-      poly.bindTooltip(`<b>Linka ${l}</b><br>${stops.length} zastávek`,{sticky:true,className:'dark-popup'});
+      poly.bindTooltip(`<b>${displayName}</b><br>${stops.length} zastávek`,{sticky:true,className:'dark-popup'});
       linesOverlayLayer.addLayer(poly);
       _linePolylines[l]=poly;
       // Bod první a poslední zastávky
@@ -5129,11 +5131,14 @@ async function loadLinesOverlay(){
       if(legend){
         let row=document.createElement('div');
         row.style.cssText='display:flex;align-items:center;gap:6px;padding:2px 0;font-size:11px;cursor:pointer;';
-        row.innerHTML=`<div style="width:22px;height:4px;background:${col};border-radius:2px;flex-shrink:0;"></div><span style="color:#cbd5e1;">${l}</span><span style="color:#64748b;font-size:10px;">(${stops.length} zast.)</span>`;
+        row.innerHTML=`<div style="width:22px;height:4px;background:${col};border-radius:2px;flex-shrink:0;"></div><span style="color:#cbd5e1;">${displayName}</span><span style="color:#64748b;font-size:10px;">(${stops.length} zast.)</span>`;
         row.onclick=()=>_highlightLine(l);
         legend.appendChild(row);
         _legendRows[l]=row;
       }
+    });
+  }catch(e){if(status)status.textContent='Chyba: '+e;appLog('Linky: '+e,'error');}
+}
     });
   }catch(e){if(status)status.textContent='Chyba: '+e;appLog('Linky: '+e,'error');}
 }
@@ -16237,6 +16242,7 @@ def api_lines_map():
                         'message': f'Nalezeno {len(line_stops)} linek — zadej přesnější číslo (např. 424, 722)'}), 400
 
     result = {}
+    line_names = {}
     for l, stops in line_stops.items():
         # Deduplikuj (stejný bod z více stop_id)
         seen = set()
@@ -16249,8 +16255,15 @@ def api_lines_map():
         # Byla odstraněna problematická sort_stops_nn, která 
         # způsobovala cik-cak spojování bodů linek.
         result[l] = unique
+        # Generuj název linky: první zastávka - poslední zastávka
+        if len(unique) >= 2:
+            first_stop = unique[0].get('name', '')
+            last_stop = unique[-1].get('name', '')
+            line_names[l] = f"{first_stop} - {last_stop}"
+        else:
+            line_names[l] = l
 
-    return jsonify({'status': 'success', 'lines': result, 'count': len(result)})
+    return jsonify({'status': 'success', 'lines': result, 'line_names': line_names, 'count': len(result)})
 
 
 @mapa_bp.route('/api/admin/report_situace')
