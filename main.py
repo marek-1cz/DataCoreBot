@@ -3074,7 +3074,7 @@ def render_dashboard(template_string, **kwargs):
             try:
                 from cloudflare_d1 import get_d1_client
                 d1 = get_d1_client()
-                p_res = d1.execute("SELECT COUNT(*) as cnt FROM community_routes WHERE status = 'pending' AND is_deleted_by_author = 0")
+                p_res = d1.execute("SELECT COUNT(*) as cnt FROM community_routes WHERE status = 'pending' AND COALESCE(is_deleted_by_author, 0) = 0")
                 cnt = int(p_res[0].get('cnt', 0)) if p_res else 0
                 _PENDING_COMMUNITY_CACHE[0] = now_t
                 _PENDING_COMMUNITY_CACHE[1] = cnt
@@ -10746,6 +10746,8 @@ def _ensure_community_route_columns(d1):
             d1.execute("ALTER TABLE community_routes ADD COLUMN trips_json TEXT DEFAULT '[]'")
         if 'general_sounds_json' not in col_names:
             d1.execute("ALTER TABLE community_routes ADD COLUMN general_sounds_json TEXT DEFAULT '{}'")
+        if 'is_deleted_by_author' not in col_names:
+            d1.execute("ALTER TABLE community_routes ADD COLUMN is_deleted_by_author INTEGER DEFAULT 0")
         _COMMUNITY_ROUTE_COLS_READY = True
     except Exception:
         pass
@@ -10842,7 +10844,7 @@ def _find_matching_approved_routes(d1, pending_row: dict, approved_pool: list | 
         return []
     if approved_pool is None:
         raw_app = d1.execute(
-            "SELECT * FROM community_routes WHERE route_number = ? AND status = 'approved' AND is_deleted_by_author = 0 ORDER BY id DESC",
+            "SELECT * FROM community_routes WHERE route_number = ? AND status = 'approved' AND COALESCE(is_deleted_by_author, 0) = 0 ORDER BY id DESC",
             [p_num]
         ) or []
         approved_pool = [_enrich_community_route_row(x) for x in raw_app]
@@ -11181,9 +11183,9 @@ def dashboard_community_routes():
         from cloudflare_d1 import get_d1_client
         d1 = get_d1_client()
         _ensure_community_route_columns(d1)
-        raw_pending = d1.execute("SELECT * FROM community_routes WHERE status = 'pending' AND is_deleted_by_author = 0 ORDER BY id DESC") or []
-        raw_approved = d1.execute("SELECT * FROM community_routes WHERE status = 'approved' AND is_deleted_by_author = 0 ORDER BY id DESC") or []
-        raw_deleted = d1.execute("SELECT * FROM community_routes WHERE is_deleted_by_author = 1 OR status IN ('rejected', 'deleted_by_user') ORDER BY id DESC") or []
+        raw_pending = d1.execute("SELECT * FROM community_routes WHERE status = 'pending' AND COALESCE(is_deleted_by_author, 0) = 0 ORDER BY id DESC") or []
+        raw_approved = d1.execute("SELECT * FROM community_routes WHERE status = 'approved' AND COALESCE(is_deleted_by_author, 0) = 0 ORDER BY id DESC") or []
+        raw_deleted = d1.execute("SELECT * FROM community_routes WHERE COALESCE(is_deleted_by_author, 0) = 1 OR status IN ('rejected', 'deleted_by_user') ORDER BY id DESC") or []
 
         def _enrich_routes(route_list):
             enriched = [_enrich_community_route_row(r) for r in route_list]
@@ -11466,7 +11468,7 @@ def api_community_routes_list():
         tag = request.args.get('tag', '').strip()
         search = request.args.get('search', '').strip()
 
-        sql = "SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, COALESCE(trips_json, '[]') as trips_json, COALESCE(general_sounds_json, '{}') as general_sounds_json, audio_package_url, created_at, system_tag, status, is_deleted_by_author, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes WHERE (status = 'approved' OR is_deleted_by_author = 1)"
+        sql = "SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, COALESCE(trips_json, '[]') as trips_json, COALESCE(general_sounds_json, '{}') as general_sounds_json, audio_package_url, created_at, system_tag, status, is_deleted_by_author, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes WHERE (status = 'approved' OR COALESCE(is_deleted_by_author, 0) = 1)"
         params = []
 
         if tag and tag.upper() not in ('ALL', 'VŠECHNY', 'VSECHNY', ''):
@@ -11485,7 +11487,7 @@ def api_community_routes_list():
             routes = []
         if not routes:
             try:
-                sql_fb = "SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, audio_package_url, created_at, system_tag, status, is_deleted_by_author, COALESCE(version, 'V1') as version, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes WHERE (status = 'approved' OR is_deleted_by_author = 1) ORDER BY id DESC"
+                sql_fb = "SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, audio_package_url, created_at, system_tag, status, is_deleted_by_author, COALESCE(version, 'V1') as version, COALESCE(download_count, 0) as download_count, COALESCE(downloads_enabled, 1) as downloads_enabled FROM community_routes WHERE (status = 'approved' OR COALESCE(is_deleted_by_author, 0) = 1) ORDER BY id DESC"
                 routes = d1.execute(sql_fb) or []
             except Exception:
                 pass
@@ -11753,7 +11755,7 @@ def api_community_routes_pending():
         from cloudflare_d1 import get_d1_client
         d1 = get_d1_client()
         _ensure_community_route_columns(d1)
-        raw_pending = d1.execute("SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, COALESCE(trips_json, '[]') as trips_json, COALESCE(general_sounds_json, '{}') as general_sounds_json, audio_package_url, system_tag, created_at, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type FROM community_routes WHERE status = 'pending' AND is_deleted_by_author = 0 ORDER BY CASE WHEN system_tag LIKE '%bez zvuku%' THEN 1 ELSE 0 END ASC, id DESC") or []
+        raw_pending = d1.execute("SELECT id, route_number, route_name, route_type, description, author_id, author_name, stops_json, COALESCE(trips_json, '[]') as trips_json, COALESCE(general_sounds_json, '{}') as general_sounds_json, audio_package_url, system_tag, created_at, COALESCE(version, 'V1') as version, COALESCE(voice_type, 'synt') as voice_type FROM community_routes WHERE status = 'pending' AND COALESCE(is_deleted_by_author, 0) = 0 ORDER BY CASE WHEN system_tag LIKE '%bez zvuku%' THEN 1 ELSE 0 END ASC, id DESC") or []
         enriched = [_enrich_community_route_row(r) for r in raw_pending]
         _attach_existing_approved_info(d1, enriched)
         return _cors_jsonify({"success": True, "queue": enriched})
@@ -12065,8 +12067,8 @@ def api_community_routes_submit():
         d1.execute(
             """INSERT INTO community_routes (
                 route_number, route_name, route_type, description, author_id, author_name,
-                stops_json, trips_json, general_sounds_json, audio_package_url, audio_files_json, status, created_at, updated_at, system_tag, version, voice_type
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?)""",
+                stops_json, trips_json, general_sounds_json, audio_package_url, audio_files_json, status, created_at, updated_at, system_tag, version, voice_type, is_deleted_by_author
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?, 0)""",
             [
                 route_number, route_name, route_type, description, str(author_id), str(author_name),
                 json.dumps(stops_list, ensure_ascii=False), json.dumps(trips_list, ensure_ascii=False),
