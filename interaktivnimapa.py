@@ -11242,19 +11242,16 @@ def background_map_worker():
                             c["status"] = "Manipulační jízda (Arriva)"
                     else:
                         # 1. Kontrola zda čeká na spoj (nový spoj / odjezd v budoucnu)
-                        # PVVD vrací záporné delay = minuty do odjezdu, color #87cefa = čeká na odjezd
+                        # Primární signál: porovnání aktuálního času s first_dep_time z JŘ (čas odjezdu z první zastávky)
+                        # Pokud aktuální čas < first_dep_time -> autobus čeká na odjezd
                         is_before_departure = False
                         time_to_dep = 0
                         first_dep = c.get("first_dep_time")
                         pvvd_delay = c.get("delay", 0)
                         pvvd_color = c.get("color", "")
 
-                        # Primární signál z PVVD: záporné zpoždění (čas do odjezdu) nebo světle modrá barva
-                        if pvvd_delay <= -5 or (pvvd_color and pvvd_color.lower() == "#87cefa"):
-                            is_before_departure = True
-                            time_to_dep = abs(int(pvvd_delay)) if pvvd_delay < 0 else 0
-                        # Fallback: kontrola podle first_dep_time z JŘ (pouze pokud PVVD nedává signál)
-                        elif first_dep and not c.get("actual_start_time"):
+                        # Primární: first_dep_time z jízdního řádu (nejspolehlivější)
+                        if first_dep and not c.get("actual_start_time"):
                             try:
                                 fh, fm = map(int, first_dep.split(':'))
                                 first_total = fh * 60 + fm
@@ -11262,14 +11259,21 @@ def background_map_worker():
                                 diff = first_total - cur_total
                                 if diff < -720: diff += 1440
                                 elif diff > 720: diff -= 1440
+                                # Čeká na odjezd: aktuální čas je PŘED časem odjezdu z první zastávky (0-360 min)
                                 if 0 <= diff <= 360:
                                     is_before_departure = True
                                     time_to_dep = int(diff)
                             except Exception:
                                 pass
 
-                        # actual_start_time nastavíme POUZE když už vlak/spoj skutečně odjel (delay >= 0)
-                        # Pokud čeká na odjezd (is_before_departure), actual_start_time nesmí být nastaven
+                        # Fallback: PVVD delay/color (pokud nemáme first_dep_time)
+                        if not is_before_departure:
+                            if pvvd_delay <= -5 or (pvvd_color and pvvd_color.lower() == "#87cefa"):
+                                is_before_departure = True
+                                time_to_dep = abs(int(pvvd_delay)) if pvvd_delay < 0 else 0
+
+                        # actual_start_time nastavíme POUZE když autobus skutečně odjel
+                        # Tedy: NENÍ před odjezdem (is_before_departure=False) A jede se (is_moving nebo dm >= 25)
                         if not is_before_departure and (is_moving or dm >= 25.0):
                             if not c.get("actual_start_time"):
                                 c["actual_start_time"] = now.strftime('%H:%M')
