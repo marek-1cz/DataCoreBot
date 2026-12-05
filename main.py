@@ -11794,7 +11794,7 @@ def api_community_routes_decision():
         if not row:
             route_num_candidate = data.get('num') or data.get('route_number')
             if route_num_candidate:
-                row = d1.execute("SELECT * FROM community_routes WHERE route_number = ? AND status = 'pending' ORDER BY id DESC LIMIT 1", [str(route_num_candidate)])
+                row = d1.execute("SELECT * FROM community_routes WHERE route_number = ? AND status = 'pending' AND COALESCE(is_deleted_by_author, 0) = 0 ORDER BY id DESC LIMIT 1", [str(route_num_candidate)])
 
         if not row:
             return _cors_jsonify({"success": False, "error": "Linka nenalezena"}), 404
