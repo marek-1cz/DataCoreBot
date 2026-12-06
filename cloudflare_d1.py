@@ -46,6 +46,8 @@ ESSENTIAL_D1_TABLES = frozenset({
     "software_versions",
     "supporters",
     "spz_registry",
+    "community_routes",
+    "community_audio",
 })
 
 _last_alerts = {

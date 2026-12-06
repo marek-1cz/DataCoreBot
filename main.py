@@ -12076,6 +12076,14 @@ def api_community_routes_submit():
                 route_status, system_tag, route_version, voice_type
             ]
         )
+        
+        # Verify insert succeeded (D1 may silently drop writes in budget tier 1/2 for non-essential tables)
+        new_row = d1.execute("SELECT id FROM community_routes WHERE route_number = ? AND author_id = ? ORDER BY id DESC LIMIT 1", [route_number, str(author_id)])
+        if not new_row:
+            print(f"[COMMUNITY_SUBMIT] ERROR: Insert appeared to succeed but row not found for route {route_number}")
+            return _cors_jsonify({"success": False, "error": "Chyba při ukládání linky do databáze (budget limit?). Zkuste to prosím později."}), 500
+        
+        new_id = new_row[0]['id']
         invalidate_pending_community_cache()
 
         send_log(
@@ -12089,9 +12097,6 @@ def api_community_routes_submit():
             f"**Dashboard:** https://datacorebot.koyeb.app/dashboard/community_routes",
             color=0xf59e0b
         )
-
-        new_row = d1.execute("SELECT id FROM community_routes WHERE route_number = ? AND (author_id = ? OR author_name = ?) ORDER BY id DESC LIMIT 1", [route_number, str(author_id), str(author_name)])
-        new_id = new_row[0]['id'] if new_row else None
 
         msg = f"Linka {route_number} ({route_version}) byla úspěšně odeslána ke schválení. Jakmile ji administrátor zkontroluje v dashboardu nebo launcheru, bude zveřejněna v komunitních linkách."
 
