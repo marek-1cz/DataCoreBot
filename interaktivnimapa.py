@@ -2669,19 +2669,74 @@ window.focusDisappearedBusOnMap = function(lat, lng, busId) {
   }
 };
 
+// === SPOLÉHLIVÁ BATCH ANIMACE MARKERŮ (optimalizováno pro mobil) ===
+let _animationQueue = [];
+let _animationFrameId = null;
+let _animationStartTime = 0;
+
+function _processAnimationQueue(nowTime) {
+  if (!_animationQueue.length) {
+    _animationFrameId = null;
+    return;
+  }
+  const elapsed = nowTime - _animationStartTime;
+  let remaining = [];
+  for (const item of _animationQueue) {
+    if (!item) continue; // Skip cancelled animations
+    const { marker, startLat, startLng, targetLat, targetLng, duration, isTrain } = item;
+    const progress = Math.min(elapsed / duration, 1.0);
+    const ease = progress < 0.5 ? 2 * progress * progress : -1 + (4 - 2 * progress) * progress;
+    const curLat = startLat + (targetLat - startLat) * ease;
+    const curLng = startLng + (targetLng - startLng) * ease;
+    marker.setLatLng([curLat, curLng]);
+    if (progress < 1.0) {
+      remaining.push(item);
+    }
+  }
+  _animationQueue = remaining;
+  if (_animationQueue.length) {
+    _animationFrameId = requestAnimationFrame(_processAnimationQueue);
+  } else {
+    _animationFrameId = null;
+  }
+}
+
+function _scheduleAnimation() {
+  if (!_animationFrameId) {
+    _animationStartTime = performance.now();
+    _animationFrameId = requestAnimationFrame(_processAnimationQueue);
+  }
+}
+
 function animateMarkerTo(marker, targetLat, targetLng, durationMs = 800) {
   if (!marker) return;
   let curPos = marker.getLatLng();
   let startLat = curPos.lat;
   let startLng = curPos.lng;
-  if (Math.abs(startLat - targetLat) < 0.000005 && Math.abs(startLng - targetLng) < 0.000005) {
+  
+  // Skip animation for tiny movements (< ~11 meters) - just jump
+  if (Math.abs(startLat - targetLat) < 0.0001 && Math.abs(startLng - targetLng) < 0.0001) {
+    marker.setLatLng([targetLat, targetLng]);
     return;
   }
+  
   let dLat = Math.abs(startLat - targetLat);
   let dLng = Math.abs(startLng - targetLng);
   
   // Vypočítat přibližnou vzdálenost v km (1 deg ≈ 111 km)
   let distanceKm = Math.sqrt(dLat * dLat + dLng * dLng) * 111;
+  
+  // Detekce vlaku: marker._busId -> najít bus data
+  let isTrain = false;
+  let busId = marker._busId;
+  if (busId && window.busDataById) {
+    let busData = window.busDataById.get(busId);
+    if (busData && busData.is_train) isTrain = true;
+  }
+  // Fallback: detekce podle ikony (vlaky mají square marker)
+  if (!isTrain && marker._lastIconHtml && marker._lastIconHtml.includes('rx="3"')) {
+    isTrain = true;
+  }
   
   // Grafický režim: 1=low, 2=medium, 3=high, 4=ultra
   let gfxLevel = 3;
@@ -2696,48 +2751,55 @@ function animateMarkerTo(marker, targetLat, targetLng, durationMs = 800) {
     return;
   }
   
+  // VLAKY: Pokud je to nevraživý skok (> 50km) -> okamžitý skok bez animace
+  // Vlaky nemohou skákat přes půlku kraje za 10 sekund - to je chyba dat
+  if (isTrain && distanceKm > 50) {
+    marker.setLatLng([targetLat, targetLng]);
+    return;
+  }
+  
+  // Detekce mobilního zařízení
+  const isMobile = window.innerWidth < 768 || /Mobi|Android/i.test(navigator.userAgent);
+  
   // Pro velkou vzdálenost (teleportace > 5km): animace pomalejší podle vzdálenosti
   // Medium: max 1.5s, High/Ultra: max 3s
   let maxTeleportDuration = (gfxLevel >= 3) ? 3000 : 1500;
-  let teleportDuration = Math.min(500 + distanceKm * 80, maxTeleportDuration); // ~500ms base + 80ms/km
+  // Na mobilu s medium grafikou: zkrátit teleportaci na max 1s
+  if (isMobile && gfxLevel === 2) maxTeleportDuration = 1000;
+  let teleportDuration = Math.min(500 + distanceKm * 80, maxTeleportDuration);
   
   // Pokud je to velký skok (> 8km) - teleportace s animací podle vzdálenosti
   if (dLat > 0.08 || dLng > 0.08) {
-    // Teleportace s animací
     durationMs = teleportDuration;
   }
   
   // Normální pohyb: používat předanou durationMs (default 800ms)
-  // Ale u medium graphics zkrátit na 500ms
-  if (dLat <= 0.08 && dLng <= 0.08 && gfxLevel === 2) {
-    durationMs = Math.min(durationMs, 500);
-  }
-
-  if (marker._animFrame) {
-    cancelAnimationFrame(marker._animFrame);
-    marker._animFrame = null;
-  }
-
-  let startTime = performance.now();
-  function easeInOutQuad(t) {
-    return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
-  }
-
-  function animStep(nowTime) {
-    let elapsed = nowTime - startTime;
-    let progress = Math.min(elapsed / durationMs, 1.0);
-    let ease = easeInOutQuad(progress);
-    let curLat = startLat + (targetLat - startLat) * ease;
-    let curLng = startLng + (targetLng - startLng) * ease;
-    marker.setLatLng([curLat, curLng]);
-    if (progress < 1.0) {
-      marker._animFrame = requestAnimationFrame(animStep);
-    } else {
-      marker._animFrame = null;
-      marker.setLatLng([targetLat, targetLng]);
+  // Medium graphics: zkrátit na 500ms (na mobilu na 300ms)
+  if (dLat <= 0.08 && dLng <= 0.08) {
+    if (gfxLevel === 2) {
+      durationMs = Math.min(durationMs, isMobile ? 300 : 500);
     }
   }
-  marker._animFrame = requestAnimationFrame(animStep);
+  
+  // Zrušit předchozí animaci tohoto markeru (pokud běží)
+  if (marker._animQueueIdx !== undefined) {
+    _animationQueue[marker._animQueueIdx] = null;
+  }
+  
+  // Přidat do fronty batch animace
+  const queueItem = {
+    marker,
+    startLat,
+    startLng,
+    targetLat,
+    targetLng,
+    duration: durationMs,
+    isTrain
+  };
+  marker._animQueueIdx = _animationQueue.push(queueItem) - 1;
+  
+  // Spustit batch animaci pokud neběží
+  _scheduleAnimation();
 }
 
 function swNext(step) {
@@ -4149,7 +4211,7 @@ function isTrainVehicle(bus) {
 
 // === SVG MARKER ===
 function buildMarkerSvg(mc,bearing,lineText,isTrain,busId,isWithdrawn=false,ageText='',badgeCol='#34d399'){
-  const cM={'bg-green':'#10b981','bg-red':'#ef4444','bg-blue':'#3b82f6','bg-darkblue':'#1e3a8a','bg-gray':'#64748b','bg-purple':'#a855f7','bg-orange':'#f59e0b','bg-yellow':'#facc15','bg-bug':'#374151','bg-lastpos':'#1a1820','bg-delay-moderate':'#fb923c','bg-delay-heavy':'#dc2626'};
+  const cM={'bg-green':'#10b981','bg-red':'#ef4444','bg-blue':'#3b82f6','bg-darkblue':'#1e3a8a','bg-gray':'#64748b','bg-purple':'#a855f7','bg-orange':'#f59e0b','bg-yellow':'#facc15','bg-bug':'#374151','bg-lastpos':'#1a1820','bg-delay-moderate':'#fb923c','bg-delay-heavy':'#dc2626','bg-delay-extreme':'#991b1b'};
   let bgC=cM[mc]||'#64748b';
   const cx=18,cy=18;
   const h=ageText ? 44 : 36;
@@ -5359,6 +5421,12 @@ async function fetchBuses(){
     if(typeof data.worker_uptime_seconds==='number')checkSW(data.worker_uptime_seconds);
     if(data.status!=='success')return;
     lastArr=data.buses;
+    // Vytvořit Map pro rychlé vyhledávání vlaku/vozu podle ID
+    if (!window.busDataById) window.busDataById = new Map();
+    window.busDataById.clear();
+    for (let b of data.buses) {
+      if (b && b.id) window.busDataById.set(b.id, b);
+    }
     if(followId){
       let fb=data.buses.find(b=>b.id===followId);
       if(fb&&fb.lat){
@@ -11378,8 +11446,14 @@ def background_map_worker():
                         elif has_route:
                             if not c.get("actual_start_time"):
                                 c["actual_start_time"] = now.strftime('%H:%M')
-                            if delay >= 10:
+                            if delay >= 30:
+                                c["color_class"] = "bg-delay-extreme"
+                                c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
+                            elif delay >= 20:
                                 c["color_class"] = "bg-delay-heavy"
+                                c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
+                            elif delay >= 10:
+                                c["color_class"] = "bg-delay-moderate"
                                 c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
                             elif delay >= 5:
                                 c["color_class"] = "bg-delay-moderate"
@@ -11550,8 +11624,14 @@ def background_map_worker():
                         elif has_route:
                             if not c.get("actual_start_time"):
                                 c["actual_start_time"] = now.strftime('%H:%M')
-                            if delay >= 10:
+                            if delay >= 30:
+                                c["color_class"] = "bg-delay-extreme"
+                                c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
+                            elif delay >= 20:
                                 c["color_class"] = "bg-delay-heavy"
+                                c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
+                            elif delay >= 10:
+                                c["color_class"] = "bg-delay-moderate"
                                 c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
                             elif delay >= 5:
                                 c["color_class"] = "bg-delay-moderate"
@@ -11622,7 +11702,7 @@ def background_map_worker():
                             if a_bus_out.get("finalStopName"):
                                 dest = a_bus_out["finalStopName"]
                                 c["destination"] = dest
-                            c["color_class"] = "bg-delay-heavy" if delay >= 10 else ("bg-delay-moderate" if delay >= 5 else ("bg-darkblue" if delay <= -1 else "bg-green"))
+                            c["color_class"] = "bg-delay-extreme" if delay >= 30 else ("bg-delay-heavy" if delay >= 20 else ("bg-delay-moderate" if delay >= 10 else ("bg-delay-moderate" if delay >= 5 else ("bg-darkblue" if delay <= -1 else "bg-green"))))
                             c["status"] = f"Jízda (+{delay} min)" if delay > 0 else (f"Jízda (Náskok {abs(delay)} min)" if delay <= -1 else "Jízda (Načas)")
                         else:
                             display_line = normalize_line(c.get("line")) or c.get("line") or ""
@@ -11844,14 +11924,17 @@ def background_map_worker():
                         c_cached["color_class"] = "bg-yellow"
                         c_cached["status"] = f"Vozovna: {depot_zone_name}"
                         _process_depot_tracking(bid_cached, c_cached, now)
-                    elif a_delay >= 10:
+                    elif a_delay >= 30:
+                        c_cached["color_class"] = "bg-delay-extreme"
+                        c_cached["status"] = f"Jízda (+{a_delay} min)"
+                    elif a_delay >= 20:
                         c_cached["color_class"] = "bg-delay-heavy"
+                        c_cached["status"] = f"Jízda (+{a_delay} min)"
+                    elif a_delay >= 10:
+                        c_cached["color_class"] = "bg-delay-moderate"
                         c_cached["status"] = f"Jízda (+{a_delay} min)"
                     elif a_delay >= 5:
                         c_cached["color_class"] = "bg-delay-moderate"
-                        c_cached["status"] = f"Jízda (+{a_delay} min)"
-                    elif a_delay > 0:
-                        c_cached["color_class"] = "bg-green"
                         c_cached["status"] = f"Jízda (+{a_delay} min)"
                     elif a_delay <= -1:
                         c_cached["color_class"] = "bg-darkblue"
@@ -12066,7 +12149,7 @@ def background_map_worker():
                     "spz_verified": False,
                     "is_train": True,
                     "status": f"Jízda (+{t_delay} min)" if t_delay > 0 else "Jízda (Načas)",
-                    "color_class": "bg-green" if t_delay <= 0 else ("bg-delay-heavy" if t_delay >= 10 else ("bg-delay-moderate" if t_delay >= 5 else "bg-green")),
+                    "color_class": "bg-green" if t_delay <= 0 else ("bg-delay-extreme" if t_delay >= 30 else ("bg-delay-heavy" if t_delay >= 20 else ("bg-delay-moderate" if t_delay >= 10 else ("bg-delay-moderate" if t_delay >= 5 else "bg-green")))),
                     "inactive_minutes": 0,
                     "last_updated": now.strftime("%H:%M:%S"),
                     "last_seen": now.strftime("%H:%M:%S"),
