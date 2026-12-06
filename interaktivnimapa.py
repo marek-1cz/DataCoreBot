@@ -5139,9 +5139,6 @@ async function loadLinesOverlay(){
     });
   }catch(e){if(status)status.textContent='Chyba: '+e;appLog('Linky: '+e,'error');}
 }
-    });
-  }catch(e){if(status)status.textContent='Chyba: '+e;appLog('Linky: '+e,'error');}
-}
 let _activeLine=null;
 let _linePolylines={};
 let _legendRows={};
@@ -7706,9 +7703,12 @@ class BusFusionEngine:
 
         pvvd_buses = self.filter_pvvd_buses(raw_pvvd)
         arriva_buses = self.filter_arriva_buses(raw_arriva)
+        arriva_spz_set = set()
         for a in arriva_buses:
             a["_norm_spz"] = normalize_spz_key(a.get("spz"))
             a["_norm_line"] = normalize_line(a.get("line", ""))
+            if a["_norm_spz"]:
+                arriva_spz_set.add(a["_norm_spz"])
 
         candidates = []
 
@@ -7720,26 +7720,74 @@ class BusFusionEngine:
             p_lat = float(p.get("lat") or 0)
             p_lng = float(p.get("lng") or 0)
             p_delay = p.get("delay")
+            in_depot_now = bool(_check_depot_zones(p_lat, p_lng)[0]) if (p_lat and p_lng) else False
 
-            # Pokud má admin zámek, NIKDY nepřepisujeme SPZ a zkontrolujeme případný 3x nesoulad s Arrivou
+            # Pokud má admin zámek, NIKDY nepřepisujeme SPZ naslepo a zkontrolujeme případný nesoulad / výměnu SPZ na Arrivě
             if p_id in admin_locks:
                 lk = admin_locks[p_id]
                 lk_spz = lk.get("spz") if isinstance(lk, dict) else str(lk)
-                if lk_spz and p_lat and p_lng:
+                lk_spz_norm = normalize_spz_key(lk_spz) if lk_spz else ""
+                if lk_spz and p_lat and p_lng and not in_depot_now:
                     found_arr = None
                     for a in arriva_buses:
                         a_lat = float(a.get("lat") or 0)
                         a_lng = float(a.get("lng") or 0)
                         if a_lat and a_lng and haversine_m(p_lat, p_lng, a_lat, a_lng) <= 350.0:
-                            found_arr = a
-                            break
+                            if p_line and a.get("_norm_line") and a.get("_norm_line") == p_line:
+                                found_arr = a
+                                break
+                            if found_arr is None:
+                                found_arr = a
                     if found_arr:
                         a_spz = found_arr.get("spz")
-                        if a_spz and normalize_spz_key(a_spz) != normalize_spz_key(lk_spz):
+                        a_spz_norm = found_arr.get("_norm_spz") or normalize_spz_key(a_spz)
+                        if a_spz and a_spz_norm and a_spz_norm != lk_spz_norm:
                             tr = SPZ_MISMATCH_TRACKER.setdefault(p_id, {"diff_spz": a_spz, "count": 0, "alerted": False})
                             if tr["diff_spz"] == a_spz:
                                 tr["count"] += 1
-                                if tr["count"] >= 3 and not tr.get("alerted"):
+                                old_spz_absent = bool(lk_spz_norm and lk_spz_norm not in arriva_spz_set)
+                                same_active_line = bool(p_line and found_arr.get("_norm_line") and p_line == found_arr.get("_norm_line"))
+                                not_locked_elsewhere = (a_spz_norm not in admin_locked_spz_map or admin_locked_spz_map[a_spz_norm] == p_id)
+
+                                # Bezpečná automatická výměna SPZ, pokud stará SPZ úplně zmizela z Arrivy a nová jede 5× po sobě přímo na stejném voze a lince
+                                if old_spz_absent and same_active_line and not_locked_elsewhere and tr["count"] >= 5:
+                                    old_lk_spz = lk_spz
+                                    if isinstance(lk, dict):
+                                        lk["spz"] = a_spz
+                                    else:
+                                        admin_locks[p_id] = {"spz": a_spz, "is_locked_by_admin": True}
+                                    if p_id in ADMIN_SPZ_LOCKS and isinstance(ADMIN_SPZ_LOCKS[p_id], dict):
+                                        ADMIN_SPZ_LOCKS[p_id]["spz"] = a_spz
+                                    if lk_spz_norm in admin_locked_spz_map and admin_locked_spz_map[lk_spz_norm] == p_id:
+                                        del admin_locked_spz_map[lk_spz_norm]
+                                    admin_locked_spz_map[a_spz_norm] = p_id
+                                    self.registry_by_pvvd.setdefault(p_id, {})["locked_spz"] = a_spz
+                                    self.registry_by_pvvd[p_id]["spz"] = a_spz
+                                    SPZ_MISMATCH_TRACKER[p_id] = {"diff_spz": a_spz, "count": 0, "alerted": False}
+                                    try:
+                                        from cloudflare_d1 import get_d1_client as get_d1
+                                        get_d1().execute(
+                                            "UPDATE spz_registry SET spz = ?, spz_display = ?, conflict_detected = 0, conflict_spz = '', updated_at = ? WHERE bus_id = ?",
+                                            [a_spz, format_spz_display(a_spz), datetime.now(ZoneInfo("Europe/Prague")).isoformat(), str(p_id)]
+                                        )
+                                    except Exception:
+                                        pass
+                                    try:
+                                        _save_spz_settings()
+                                    except Exception:
+                                        pass
+                                    try:
+                                        log_spz_change(p_id, old_lk_spz, a_spz, reason="arriva_spz_replaced", admin_note="Automatická aktualizace po výměně SPZ na Arriva mapě")
+                                    except Exception:
+                                        pass
+                                    try:
+                                        from main import send_log
+                                        send_log("🔄 Automatická výměna SPZ z Arrivy",
+                                                 f"**Vůz ID:** `{p_id}`\n**Linka:** {p_line or '?'}\n**Původní SPZ:** `{old_lk_spz}` (zmizela z Arrivy)\n**Nová SPZ:** `{a_spz}` (5× po sobě ověřeno na trase)",
+                                                 0x10b981)
+                                    except Exception:
+                                        pass
+                                elif tr["count"] >= 3 and not tr.get("alerted"):
                                     tr["alerted"] = True
                                     try:
                                         from cloudflare_d1 import get_d1_client as get_d1
@@ -7761,6 +7809,10 @@ class BusFusionEngine:
                             if p_id in SPZ_MISMATCH_TRACKER:
                                 SPZ_MISMATCH_TRACKER[p_id]["count"] = 0
                                 SPZ_MISMATCH_TRACKER[p_id]["alerted"] = False
+                continue
+
+            # Vůz stojící ve vozovně bez aktivní linky NIKDY nepárujeme podle GPS blízkosti (zabraňuje prohození SPZ vedle stojících busů)
+            if in_depot_now and not p_line:
                 continue
 
             prev_record = self.registry_by_pvvd.get(p_id, {})
@@ -7820,6 +7872,7 @@ class BusFusionEngine:
         candidates.sort(key=lambda x: x[0], reverse=True)
         assigned_pvvd = {}
         used_spz = set()
+        used_spz_norm = set()
 
         # Admin zámky mají absolutní přednost
         for lk_bid, lk in admin_locks.items():
@@ -7833,9 +7886,13 @@ class BusFusionEngine:
                     "a_bus": None
                 }
                 used_spz.add(lk_spz)
+                nk = normalize_spz_key(lk_spz)
+                if nk:
+                    used_spz_norm.add(nk)
 
         for score, dist, p_id, a_spz, a_bus in candidates:
-            if p_id not in assigned_pvvd and a_spz not in used_spz:
+            a_norm = normalize_spz_key(a_spz)
+            if p_id not in assigned_pvvd and a_spz not in used_spz and (not a_norm or a_norm not in used_spz_norm):
                 assigned_pvvd[p_id] = {
                     "spz": a_spz,
                     "score": round(score, 1),
@@ -7844,6 +7901,8 @@ class BusFusionEngine:
                     "a_bus": a_bus
                 }
                 used_spz.add(a_spz)
+                if a_norm:
+                    used_spz_norm.add(a_norm)
 
         # 3. Aktualizace aktivních vozidel z PVVD
         current_pvvd_ids = set()
@@ -7852,6 +7911,10 @@ class BusFusionEngine:
             current_pvvd_ids.add(p_id)
             prev = self.registry_by_pvvd.get(p_id, {})
 
+            p_lat = float(p.get("lat") or 0)
+            p_lng = float(p.get("lng") or 0)
+            in_depot_now = bool(_check_depot_zones(p_lat, p_lng)[0]) if (p_lat and p_lng) else False
+
             matched = assigned_pvvd.get(p_id)
             spz = None
             spz_verified = False
@@ -7859,37 +7922,53 @@ class BusFusionEngine:
 
             if matched:
                 spz = matched["spz"]
-                if matched.get("admin") or matched.get("score", 0) >= 110.0:
+                if matched.get("admin") or (matched.get("score", 0) >= 110.0 and not in_depot_now):
                     spz_verified = True
                     prev["locked_spz"] = spz
                 else:
                     prev["spz"] = spz
             else:
-                # Trvalá paměť vazeb (Sticky SPZ)
-                spz = prev.get("locked_spz") or prev.get("spz")
-                if not spz:
+                # Trvalá paměť vazeb (Sticky SPZ) - nikdy nepřiděluj duplicitní nebo cizí zamčenou SPZ!
+                cand_prev = prev.get("locked_spz") or prev.get("spz")
+                if not cand_prev:
                     if p_id in admin_locks and normalize_spz_key(admin_locks[p_id].get("spz")):
-                        spz = admin_locks[p_id].get("spz")
+                        cand_prev = admin_locks[p_id].get("spz")
                     elif p_id in GLOBAL_BUS_CACHE and normalize_spz_key(GLOBAL_BUS_CACHE[p_id].get("spz")):
-                        spz = GLOBAL_BUS_CACHE[p_id].get("spz")
-                    if spz:
-                        prev["locked_spz"] = spz
-                if spz:
-                    spz_verified = prev.get("spz_verified", False)
+                        cand_prev = GLOBAL_BUS_CACHE[p_id].get("spz")
+                if cand_prev:
+                    cand_norm = normalize_spz_key(cand_prev)
+                    is_taken = bool(cand_norm and (cand_norm in used_spz_norm or (cand_norm in admin_locked_spz_map and admin_locked_spz_map[cand_norm] != p_id)))
+                    if is_taken:
+                        prev.pop("locked_spz", None)
+                        prev.pop("spz", None)
+                        spz = None
+                        spz_verified = False
+                    else:
+                        spz = cand_prev
+                        used_spz.add(spz)
+                        if cand_norm:
+                            used_spz_norm.add(cand_norm)
+                        if not prev.get("locked_spz"):
+                            prev["locked_spz"] = spz
+                        spz_verified = prev.get("spz_verified", False)
 
-            p_lat = float(p.get("lat") or 0)
-            p_lng = float(p.get("lng") or 0)
-
-            # Ranní dědění SPZ z místa parkování, pokud ještě nemá SPZ a není na Arrivě
+            # Ranní dědění SPZ z místa parkování (pouze těsně do 45m, pokud není SPZ obsazena ani zamčena jinde)
             if not spz:
                 nearby_parked = [
                     pk for pk_spz, pk in self.parked_by_spz.items()
-                    if pk_spz not in used_spz and haversine_m(p_lat, p_lng, pk["lat"], pk["lng"]) <= 150.0
+                    if pk_spz not in used_spz
+                    and normalize_spz_key(pk_spz) not in used_spz_norm
+                    and normalize_spz_key(pk_spz) not in admin_locked_spz_map
+                    and str(pk.get("pvvd_id") or "") not in current_pvvd_ids
+                    and haversine_m(p_lat, p_lng, pk["lat"], pk["lng"]) <= 45.0
                 ]
                 if len(nearby_parked) == 1:
                     spz = nearby_parked[0]["spz"]
                     spz_inherited = True
                     used_spz.add(spz)
+                    nk_inh = normalize_spz_key(spz)
+                    if nk_inh:
+                        used_spz_norm.add(nk_inh)
 
             raw_line = str(p.get("text") or p.get("line") or "").strip()
             has_active_line = bool(raw_line and raw_line not in ("0", "-1", "None"))
@@ -9871,12 +9950,17 @@ def analyze_spz_anomalies_and_conflicts(auto_resolve=False):
                 t_bearing = thief_c.get("bearing")
                 t_inact = safe_diff_seconds(now, thief_c.get("last_inflow_seen"), default=99.0 * 60.0) / 60.0
 
-                # SPZ obsazené jinými ověřenými vozy
+                # SPZ obsazené jinými vozy nebo admin zámky (normovaný klíč)
                 taken_spzs = {
-                    str(c_other.get("spz")).strip().upper()
+                    normalize_spz_key(c_other.get("spz"))
                     for bid_other, c_other in safe_bus_cache_items()
-                    if bid_other != thief_bid and c_other.get("spz") and c_other.get("spz_verified")
+                    if str(bid_other) != str(thief_bid) and c_other.get("spz") and normalize_spz_key(c_other.get("spz"))
                 }
+                for lk_bid_o, lk_o in safe_admin_locks_items():
+                    if str(lk_bid_o) != str(thief_bid) and isinstance(lk_o, dict) and lk_o.get("spz"):
+                        nk_o = normalize_spz_key(lk_o.get("spz"))
+                        if nk_o:
+                            taken_spzs.add(nk_o)
 
                 if t_lat and t_lng and t_line and t_inact <= 2.5 and LATEST_ARRIVA_DATA:
                     candidates = []
@@ -9884,7 +9968,8 @@ def analyze_spz_anomalies_and_conflicts(auto_resolve=False):
                         a_spz = (b_a.get("spz") or "").strip()
                         if not a_spz or a_spz == spz_val or a_spz.upper() in ("NEZNÁMÁ", "NEZNAMA", "NEZNAMY", "?", "NONE", "AKTIVNÍ HLEDÁNÍ", "AKTIVNI HLEDANI"):
                             continue
-                        if a_spz.upper() in taken_spzs:
+                        a_norm = normalize_spz_key(a_spz)
+                        if not a_norm or a_norm in taken_spzs:
                             continue
 
                         ok_m, score, detail, d_cand = check_arriva_candidate_match(thief_c, b_a, max_dist=850)
@@ -9954,6 +10039,13 @@ def analyze_spz_anomalies_and_conflicts(auto_resolve=False):
                     thief_c["manual_spz"] = False
                     thief_c["admin_spz_verified"] = False
                     thief_c["admin_flag"] = False
+                    try:
+                        FUSION_ENGINE.registry_by_pvvd.setdefault(str(thief_bid), {})["spz"] = proposed_spz
+                        FUSION_ENGINE.registry_by_pvvd[str(thief_bid)]["spz_verified"] = bool(is_reliable and best_cand_spz)
+                        if is_reliable and best_cand_spz:
+                            FUSION_ENGINE.registry_by_pvvd[str(thief_bid)]["locked_spz"] = proposed_spz
+                    except Exception:
+                        pass
                     proposal["status"] = "auto_resolved"
                     proposal["resolution_note"] = (f"Automode vyřešil duplicitu: SPZ '{spz_val}' ponechána vozu #{legit_bid}. "
                                                    f"Vůz #{thief_bid} spolehlivě přepnut na SPZ '{best_cand_spz}' nalezenou na Arriva mapě ({best_cand_dist:.0f}m na lince {best_cand_line}).")
@@ -11160,12 +11252,29 @@ def background_map_worker():
                         c["admin_driver"] = lock["admin_driver"]
                 else:
                     # POJISTKA: Pokud v c již existuje platná SPZ a nová hodnota z telemetrie je None / neznámá,
-                    # NIKDY nepřemazávej platnou SPZ na None! Vůz si zachová svoji SPZ.
+                    # ponecháme ji POUZE pokud nepatří jinému aktivnímu vozu nebo admin zámku.
                     existing_spz = c.get("spz")
-                    if not spz and existing_spz and normalize_spz_key(existing_spz):
-                        spz = existing_spz
+                    ex_norm = normalize_spz_key(existing_spz) if existing_spz else ""
+                    if not spz and ex_norm:
+                        claimed_elsewhere = any(
+                            str(obid) != str(bid) and normalize_spz_key(oc.get("spz")) == ex_norm
+                            for obid, oc in safe_admin_locks_items()
+                            if isinstance(oc, dict) and oc.get("spz")
+                        ) or any(
+                            str(opid) != str(bid) and normalize_spz_key(orec.get("spz")) == ex_norm
+                            for opid, orec in FUSION_ENGINE.registry_by_pvvd.items()
+                            if isinstance(orec, dict) and orec.get("spz")
+                        )
+                        if not claimed_elsewhere:
+                            spz = existing_spz
+                        else:
+                            c["spz_verified"] = False
+                            c["spz_locked"] = False
                     c["spz"] = spz
-                    c["spz_verified"] = spz_verified or bool(c.get("spz_verified"))
+                    if spz:
+                        c["spz_verified"] = spz_verified or bool(c.get("spz_verified"))
+                    else:
+                        c["spz_verified"] = False
                     c["spz_inherited"] = spz_inherited
 
                 bind_bus_to_spz_metadata(c, spz)
@@ -13875,9 +13984,35 @@ def api_admin_map_action():
             c["spz_frozen"] = True
             
             try:
+                new_norm = normalize_spz_key(new_spz)
+                if new_norm:
+                    # Uvolnit případné neuzamčené duplicity této SPZ u jiných vozů, aby se nevrátila po restartu
+                    for obid, oc in safe_bus_cache_items():
+                        if str(obid) != str(bus_id) and normalize_spz_key(oc.get("spz")) == new_norm:
+                            if not (oc.get("admin_spz_verified") or oc.get("is_locked_by_admin") or str(obid) in ADMIN_SPZ_LOCKS):
+                                oc["spz"] = "Aktivní hledání"
+                                oc["spz_verified"] = False
+                                oc["spz_locked"] = False
+                    for rpid, rrec in list(FUSION_ENGINE.registry_by_pvvd.items()):
+                        if str(rpid) != str(bus_id) and isinstance(rrec, dict) and normalize_spz_key(rrec.get("spz")) == new_norm:
+                            if str(rpid) not in ADMIN_SPZ_LOCKS:
+                                rrec.pop("locked_spz", None)
+                                rrec["spz"] = None
+                                rrec["spz_verified"] = False
+                    for ppid, prec in list(FUSION_ENGINE.parked_by_pvvd.items()):
+                        if str(ppid) != str(bus_id) and isinstance(prec, dict) and normalize_spz_key(prec.get("spz")) == new_norm:
+                            if str(ppid) not in ADMIN_SPZ_LOCKS:
+                                prec.pop("locked_spz", None)
+                                prec["spz"] = None
+                    for p_key in list(FUSION_ENGINE.parked_by_spz.keys()):
+                        if normalize_spz_key(p_key) == new_norm:
+                            pk_rec = FUSION_ENGINE.parked_by_spz[p_key]
+                            if str(pk_rec.get("pvvd_id", "")) != str(bus_id) and str(pk_rec.get("pvvd_id", "")) not in ADMIN_SPZ_LOCKS:
+                                del FUSION_ENGINE.parked_by_spz[p_key]
                 FUSION_ENGINE.registry_by_pvvd.setdefault(str(bus_id), {})["locked_spz"] = new_spz
                 FUSION_ENGINE.registry_by_pvvd[str(bus_id)]["spz"] = new_spz
-                FUSION_ENGINE.save_state()
+                FUSION_ENGINE.registry_by_pvvd[str(bus_id)]["spz_verified"] = True
+                FUSION_ENGINE.save_state(force_db=True)
             except Exception:
                 pass
             lock_obj = {
@@ -13888,7 +14023,7 @@ def api_admin_map_action():
             }
             ADMIN_SPZ_LOCKS[str(bus_id)] = lock_obj
             ADMIN_SPZ_LOCKS[bus_id] = lock_obj
-            _save_spz_settings()
+            _persist_bus_admin_state(bus_id, c)
             try:
                 from cloudflare_d1 import get_d1_client as get_d1
                 _d1 = get_d1()
