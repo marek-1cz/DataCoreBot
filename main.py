@@ -361,6 +361,23 @@ def render_error_page(code: int, title: str, summary: str, icon: str = "fa-trian
 
 @app.errorhandler(Exception)
 def handle_exception(e):
+    # Handle D1 Budget Exceeded specifically
+    from cloudflare_d1 import D1BudgetExceeded
+    if isinstance(e, D1BudgetExceeded):
+        code = 503
+        err_str = str(e)
+        tb = traceback.format_exc()
+        print(f'[D1 BUDGET EXCEEDED] {err_str}', flush=True)
+        
+        # Zalogovat na discord do kanálu 📲・error-app (a záložně do logs)
+        try:
+            send_log("💾 D1 BUDGET EXCEEDED", f"**Operace:** `{e.operation}`\n**Tier:** `{e.tier}`\n**Zpráva:** `{err_str}`", 0xf59e0b, channel_name="📲・error-app")
+        except Exception:
+            pass
+        
+        summary = f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat váš požadavek. Zkuste to prosím později."
+        return render_error_page(503, "Databáze přetížená", summary, "fa-database"), 503
+    
     if isinstance(e, HTTPException):
         code = e.code or 404
         title = "Stránka nenalezena" if code == 404 else f"Chyba {code}"
@@ -2815,6 +2832,17 @@ def api_d1_status():
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
+
+@app.route('/api/d1/tier-message', methods=['GET'])
+def api_d1_tier_message():
+    """Vrátí čitelnou zprávu o stavu D1 pro frontend banner."""
+    try:
+        from cloudflare_d1 import get_d1_tier_message
+        return jsonify({"ok": True, **get_d1_tier_message()})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 async def async_send_discord_update_announcement(version_name, current_build, changelog="", target_role="User", patch_url="", update_type="patch", file_url=""):
     if not bot.is_ready():
         print("[ANNOUNCEMENT ERR] Discord bot neni online!", flush=True)
@@ -3379,7 +3407,8 @@ class DynamicDownloadView(discord.ui.View):
                                             eol_dt = datetime.strptime(eol_str, "%d.%m.%Y")
                                             if (eol_dt - now).days <= 14: is_dl = False
                                             else: desc = f"Končí podpora: {eol_str}"
-                                        except: pass
+                                        except:
+                                            pass
                                     if is_dl:
                                         opts.append(discord.SelectOption(label=v['version_name'], description=desc or "Dostupné pro vaši roli", value=str(v['id']), emoji="📦"))
                             if not opts: opts.append(discord.SelectOption(label="Žádná verze nenalezena", description="Pro vaše oprávnění aktuálně není nic ke stažení.", value="none"))
@@ -4943,42 +4972,46 @@ def claim_role():
             from cloudflare_d1 import get_d1_client
             d1 = get_d1_client()
             ensure_d1_supporters_table(d1)
-        except Exception:
-            flash('Chyba připojení k databázi.', 'error')
-            return redirect(url_for('claim_role'))
-        all_records = d1.execute("SELECT * FROM supporters WHERE LOWER(name) = LOWER(?)", [bmac_name]) or []
-        if any(r.get('status') in ('completed', 'active') for r in all_records):
-            flash('Chyba: Platba pod tímto jménem již byla spárována!', 'error')
-            return redirect(url_for('claim_role'))
-        valid_records = []
-        now = get_prague_time().replace(tzinfo=None)
-        for r in all_records:
-            if r.get('status') == 'pending': valid_records.append(r)
-            elif r.get('status') == 'manual_review':
-                try:
-                    c_time = datetime.strptime(r.get('created_at', ''), "%d.%m.%Y %H:%M")
-                    if (now - c_time).total_seconds() <= 86400: valid_records.append(r)
-                except: valid_records.append(r)
-        if valid_records:
-            record = valid_records[0]
-            discord_roles, db_role_string = calculate_roles_for_supporter(record.get('amount', '0'))
-            if user_exists_sync(discord_nick):
-                if bot.loop and bot.loop.is_running() and bot.is_ready():
-                    asyncio.run_coroutine_threadsafe(assign_supporter_role(discord_nick, discord_roles), bot.loop)
-                    asyncio.run_coroutine_threadsafe(announce_new_supporter(discord_nick, record.get('amount', '0'), record.get('message', ''), discord_roles), bot.loop)
-                d1.execute("UPDATE supporters SET status = 'completed', discord_nick = ?, sys_note = 'Spárováno včas' WHERE id = ?", [discord_nick, record['id']])
-                _invalidate_supporters_cache()
-                flash('Úspěch! Role přidělena.', 'success')
+            all_records = d1.execute("SELECT * FROM supporters WHERE LOWER(name) = LOWER(?)", [bmac_name]) or []
+            if any(r.get('status') in ('completed', 'active') for r in all_records):
+                flash('Chyba: Platba pod tímto jménem již byla spárována!', 'error')
+                return redirect(url_for('claim_role'))
+            valid_records = []
+            now = get_prague_time().replace(tzinfo=None)
+            for r in all_records:
+                if r.get('status') == 'pending': valid_records.append(r)
+                elif r.get('status') == 'manual_review':
+                    try:
+                        c_time = datetime.strptime(r.get('created_at', ''), "%d.%m.%Y %H:%M")
+                        if (now - c_time).total_seconds() <= 86400: valid_records.append(r)
+                    except: valid_records.append(r)
+            if valid_records:
+                record = valid_records[0]
+                discord_roles, db_role_string = calculate_roles_for_supporter(record.get('amount', '0'))
+                if user_exists_sync(discord_nick):
+                    if bot.loop and bot.loop.is_running() and bot.is_ready():
+                        asyncio.run_coroutine_threadsafe(assign_supporter_role(discord_nick, discord_roles), bot.loop)
+                        asyncio.run_coroutine_threadsafe(announce_new_supporter(discord_nick, record.get('amount', '0'), record.get('message', ''), discord_roles), bot.loop)
+                    d1.execute("UPDATE supporters SET status = 'completed', discord_nick = ?, sys_note = 'Spárováno včas' WHERE id = ?", [discord_nick, record['id']])
+                    _invalidate_supporters_cache()
+                    flash('Úspěch! Role přidělena.', 'success')
+                else:
+                    d1.execute("UPDATE supporters SET status = 'manual_review', discord_nick = ?, sys_note = 'Účet nenalezen.' WHERE id = ?", [discord_nick, record['id']])
+                    flash('Discord účet nenalezen! Odesláno administrátorovi.', 'warning')
             else:
-                d1.execute("UPDATE supporters SET status = 'manual_review', discord_nick = ?, sys_note = 'Účet nenalezen.' WHERE id = ?", [discord_nick, record['id']])
-                flash('Discord účet nenalezen! Odesláno administrátorovi.', 'warning')
-        else:
-            d1.execute(
-                "INSERT INTO supporters (name, discord_nick, amount, norm_val, message, tier, sys_note, status, created_at) VALUES (?, ?, 'Neznámá', 0, '', 1, 'Nezaznamenáno z BMAC.', 'manual_review', ?)",
-                [bmac_name, discord_nick, get_prague_time().strftime("%d.%m.%Y %H:%M")]
-            )
-            flash('Platba nebyla nalezena. Žádost byla odeslána administrátorovi k ruční kontrole – po ověření platby obdržíte role a výsledek vám přijde do DM na Discordu.', 'warning')
-        return redirect(url_for('claim_role'))
+                d1.execute(
+                    "INSERT INTO supporters (name, discord_nick, amount, norm_val, message, tier, sys_note, status, created_at) VALUES (?, ?, 'Neznámá', 0, '', 1, 'Nezaznamenáno z BMAC.', 'manual_review', ?)",
+                    [bmac_name, discord_nick, get_prague_time().strftime("%d.%m.%Y %H:%M")]
+                )
+                flash('Platba nebyla nalezena. Žádost byla odeslána administrátorovi k ruční kontrole – po ověření platby obdržíte role a výsledek vám přijde do DM na Discordu.', 'warning')
+            return redirect(url_for('claim_role'))
+        except Exception as e:
+            from cloudflare_d1 import D1BudgetExceeded
+            if isinstance(e, D1BudgetExceeded):
+                flash(f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat žádost. Zkuste to prosím později.", "error")
+            else:
+                flash(f"Chyba: {e}", "error")
+            return redirect(url_for('claim_role'))
     prefill_discord = ""
     try:
         cookie_tok = request.cookies.get('web_session_token') or request.cookies.get('admin_session_token')
@@ -8836,8 +8869,13 @@ def dashboard_main():
                             for s_did in ids_to_clear:
                                 try: bg_db.table("users").update({"is_online": False}).eq("discord_id", s_did).execute()
                                 except: pass
-                    except: pass
-                Thread(target=_bg_clear_stale, args=(stale_online_ids,), daemon=True).start()
+                    except Exception as e:
+                        err_str = str(e)
+                        if "402" in err_str or "egress" in err_str:
+                            flash("Nepodařilo se načíst data z databáze (limit vyčerpán). Jste v nouzovém režimu.", "warning")
+                        else:
+                            flash(f"Chyba při načítání dat: {e}", "error")
+                    Thread(target=_bg_clear_stale, args=(stale_online_ids,), daemon=True).start()
     except Exception as e:
         err_str = str(e)
         if "402" in err_str or "egress" in err_str:
@@ -10141,7 +10179,11 @@ def add_supporter():
         else:
             flash('Podporovatel přidán na stránku (Discord uživatel nebyl nalezen automaticky).', 'success')
     except Exception as e:
-        flash(f"Chyba: {e}", "error")
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            flash(f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže uložit podporovatele. Zkuste to prosím později.", "error")
+        else:
+            flash(f"Chyba: {e}", "error")
     return redirect(url_for('dashboard_supporters'))
 
 @app.route('/dashboard/approve_claim', methods=['POST'])
@@ -10168,7 +10210,11 @@ def approve_claim():
                 asyncio.run_coroutine_threadsafe(announce_new_supporter(final_nick, final_amt, msg, discord_roles), bot.loop)
             flash('Schváleno, role přiděleny a oznámení odesláno na Discord!', 'success')
         except Exception as e:
-            flash(f"Chyba: {e}", "error")
+            from cloudflare_d1 import D1BudgetExceeded
+            if isinstance(e, D1BudgetExceeded):
+                flash(f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže schválit žádost. Zkuste to prosím později.", "error")
+            else:
+                flash(f"Chyba: {e}", "error")
     return redirect(url_for('dashboard_supporters'))
 
 @app.route('/dashboard/reject_claim', methods=['POST'])
@@ -11237,7 +11283,11 @@ def dashboard_community_routes_approve():
             flash(f"Linka {route_num} ({final_ver}) byla úspěšně schválena a publikována.", "success")
         invalidate_pending_community_cache()
     except Exception as e:
-        flash(f"Chyba při schvalování linky: {e}", "error")
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            flash(f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat schválení. Zkuste to prosím později.", "error")
+        else:
+            flash(f"Chyba při schvalování linky: {e}", "error")
     return redirect(url_for('dashboard_community_routes'))
 
 @app.route('/dashboard/community_routes/reject', methods=['POST'])
@@ -11273,7 +11323,11 @@ def dashboard_community_routes_reject():
         invalidate_pending_community_cache()
         flash(f"Linka {route_num} byla zamítnuta a autor byl informován přes Discord DM.", "info")
     except Exception as e:
-        flash(f"Chyba při zamítání linky: {e}", "error")
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            flash(f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat zamítnutí. Zkuste to prosím později.", "error")
+        else:
+            flash(f"Chyba při zamítání linky: {e}", "error")
     return redirect(url_for('dashboard_community_routes'))
 
 @app.route('/dashboard/community_routes/purge', methods=['POST'])
@@ -11290,7 +11344,11 @@ def dashboard_community_routes_purge():
             flash("Linka a veškeré audio nahrávky byly trvale smazány.", "success")
             send_log("🗑️ Komunitní linka trvale smazána", f"**Správce:** {get_current_admin_name()}\nLinka ID: {route_id}", color=0x64748b)
     except Exception as e:
-        flash(f"Chyba při mazání linky: {e}", "error")
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            flash(f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat mazání. Zkuste to prosím později.", "error")
+        else:
+            flash(f"Chyba při mazání linky: {e}", "error")
     return redirect(url_for('dashboard_community_routes'))
 
 
@@ -11324,7 +11382,11 @@ def dashboard_community_routes_toggle_download():
         )
         flash(f"Stahování linky {r.get('route_number', '')} bylo {state_txt}.", "success" if new_val == 1 else "warning")
     except Exception as e:
-        flash(f"Chyba při změně stahování linky: {e}", "error")
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            flash(f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže změnit nastavení stahování. Zkuste to prosím později.", "error")
+        else:
+            flash(f"Chyba při změně stahování linky: {e}", "error")
     return redirect(url_for('dashboard_community_routes'))
 
 
@@ -11384,6 +11446,12 @@ def api_admin_community_route_toggle_download():
         )
         return _cors_jsonify({"success": True, "route_id": rid, "downloads_enabled": new_val})
     except Exception as e:
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            return _cors_jsonify({
+                "success": False,
+                "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat požadavek. Zkuste to prosím později."
+            }), 503
         return _cors_jsonify({"success": False, "error": str(e)}), 500
 
 
@@ -11415,6 +11483,12 @@ def api_admin_community_route_export_official(route_id):
         resp.headers['Content-Disposition'] = f'attachment; filename="linka_{safe_num}_oficialni_export.zip"'
         return resp
     except Exception as e:
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            return _cors_jsonify({
+                "success": False,
+                "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat požadavek. Zkuste to prosím později."
+            }), 503
         return _cors_jsonify({"success": False, "error": str(e)}), 500
 
 
@@ -11436,6 +11510,12 @@ def api_admin_community_route_purge():
             return _cors_jsonify({"success": False, "error": "Linka nenalezena."}), 404
         return _cors_jsonify({"success": True, "message": "Linka a všechny audio soubory byly trvale smazány."})
     except Exception as e:
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            return _cors_jsonify({
+                "success": False,
+                "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže smazat linku. Zkuste to prosím později."
+            }), 503
         return _cors_jsonify({"success": False, "error": str(e)}), 500
 
 # ── API ENDPOINTY PRO HRÁČE (OIS & LAUNCHER) ───────────────────────────────────
@@ -11522,6 +11602,12 @@ def api_community_routes_list():
             r['tags'] = tags_list
         return _cors_jsonify({"success": True, "routes": routes})
     except Exception as e:
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            return _cors_jsonify({
+                "success": False,
+                "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže načíst linky. Zkuste to prosím později."
+            }), 503
         return _cors_jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/community-routes/my', methods=['GET', 'OPTIONS'], strict_slashes=False)
@@ -11581,6 +11667,12 @@ def api_community_routes_my():
                 r['reject_reason'] = ''
         return _cors_jsonify({"success": True, "routes": routes})
     except Exception as e:
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            return _cors_jsonify({
+                "success": False,
+                "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže načíst vaše linky. Zkuste to prosím později."
+            }), 503
         return _cors_jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/community-routes/download', methods=['POST', 'OPTIONS'], strict_slashes=False)
@@ -11652,6 +11744,12 @@ def api_community_routes_download():
         d1.execute("UPDATE community_routes SET download_count = ? WHERE id = ?", [new_count, route_id])
         return _cors_jsonify({"success": True, "counted": True, "download_count": new_count})
     except Exception as e:
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            return _cors_jsonify({
+                "success": False,
+                "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat stažení. Zkuste to prosím později."
+            }), 503
         return _cors_jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/community-routes/delete', methods=['POST', 'OPTIONS'], strict_slashes=False)
@@ -11737,9 +11835,15 @@ def api_community_routes_delete():
             send_log("🗑️ Linka trvale odstraněna", f"Správce `{author_label}` trvale odstranil linku {route_number or route_id} ({deleted_count} záznamů) z databáze.", color=0xef4444)
             return _cors_jsonify({"success": True, "message": "Linka byla trvale odstraněna z databáze.", "deleted_count": deleted_count})
         else:
-            send_log("🗑️ Linka smazána z komunity", f"Uživatel `{author_label}` smazal linku {route_number or route_id} ({deleted_count} záznamů) z veřejné komunity.", color=0xf59e0b)
+            send_log("🗑️ Linka smazána z komunity", f"Uživatel `{author_label}` smazal linku {route_number or route_id} ({deleted_count} záznamů) z veřejné nabídky.", color=0xf59e0b)
             return _cors_jsonify({"success": True, "message": "Linka byla smazána z veřejné nabídky.", "deleted_count": deleted_count})
     except Exception as e:
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            return _cors_jsonify({
+                "success": False,
+                "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat smazání. Zkuste to prosím později."
+            }), 503
         return _cors_jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/community-routes/pending', methods=['GET', 'OPTIONS'], strict_slashes=False)
@@ -11841,6 +11945,12 @@ def api_community_routes_decision():
             send_log("❌ Komunitní linka zamítnuta (Launcher)", f"**Linka:** {route_num} ({route_name})\n**Autor:** <@{author_id}>\n**Důvod:** {message}", color=0xef4444)
         return _cors_jsonify({"success": True, "message": "Rozhodnutí bylo úspěšně uloženo."})
     except Exception as e:
+        from cloudflare_d1 import D1BudgetExceeded
+        if isinstance(e, D1BudgetExceeded):
+            return _cors_jsonify({
+                "success": False,
+                "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže zpracovat rozhodnutí. Zkuste to prosím později."
+            }), 503
         return _cors_jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/api/community-routes/submit', methods=['POST', 'OPTIONS'], strict_slashes=False)
@@ -12064,18 +12174,28 @@ def api_community_routes_submit():
 
         route_status = 'pending'
 
-        d1.execute(
-            """INSERT INTO community_routes (
-                route_number, route_name, route_type, description, author_id, author_name,
-                stops_json, trips_json, general_sounds_json, audio_package_url, audio_files_json, status, created_at, updated_at, system_tag, version, voice_type, is_deleted_by_author
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?, 0)""",
-            [
-                route_number, route_name, route_type, description, str(author_id), str(author_name),
-                json.dumps(stops_list, ensure_ascii=False), json.dumps(trips_list, ensure_ascii=False),
-                json.dumps(general_sounds_obj, ensure_ascii=False), package_url, json.dumps(uploaded_keys),
-                route_status, system_tag, route_version, voice_type
-            ]
-        )
+        try:
+            d1.execute(
+                """INSERT INTO community_routes (
+                    route_number, route_name, route_type, description, author_id, author_name,
+                    stops_json, trips_json, general_sounds_json, audio_package_url, audio_files_json, status, created_at, updated_at, system_tag, version, voice_type, is_deleted_by_author
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?, 0)""",
+                [
+                    route_number, route_name, route_type, description, str(author_id), str(author_name),
+                    json.dumps(stops_list, ensure_ascii=False), json.dumps(trips_list, ensure_ascii=False),
+                    json.dumps(general_sounds_obj, ensure_ascii=False), package_url, json.dumps(uploaded_keys),
+                    route_status, system_tag, route_version, voice_type
+                ]
+            )
+        except Exception as e:
+            # Handle D1 budget exceeded specifically
+            from cloudflare_d1 import D1BudgetExceeded
+            if isinstance(e, D1BudgetExceeded):
+                return _cors_jsonify({
+                    "success": False,
+                    "error": f"Databáze je momentálně v úsporném režimu (Tier {e.tier}) a nemůže přijmout novou linku. Zkuste to prosím později."
+                }), 503
+            raise
         
         # Verify insert succeeded (D1 may silently drop writes in budget tier 1/2 for non-essential tables)
         new_row = d1.execute("SELECT id FROM community_routes WHERE route_number = ? AND author_id = ? ORDER BY id DESC LIMIT 1", [route_number, str(author_id)])

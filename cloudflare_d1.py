@@ -11,6 +11,14 @@ import time
 import os
 from datetime import datetime, timezone, timedelta
 
+class D1BudgetExceeded(Exception):
+    """Výjimka vyvolaná když D1 budget protection blokuje operaci."""
+    def __init__(self, operation: str, tier: int, message: str = None):
+        self.operation = operation
+        self.tier = tier
+        self.message = message or f"Databázová operace '{operation}' zamítnuta — D1 v Tier {tier} režimu"
+        super().__init__(self.message)
+
 _CF_P1 = "cfut_ThsFwVQWEhmt"
 _CF_P2 = "XVHVkT0ShrYcYjA5"
 _CF_P3 = "ISnrzTuJcHfQ074e538a"
@@ -151,6 +159,7 @@ class D1BudgetTracker:
             "write_blocked_until": 0.0,
             "read_blocked_until": 0.0,
         }
+        self._last_tier = 0  # Track previous tier for change notifications
         self._load()
 
     def _today_utc(self) -> str:
@@ -239,39 +248,57 @@ class D1BudgetTracker:
             or now < self.data.get("write_blocked_until", 0.0)
             or now < self.data.get("read_blocked_until", 0.0)
         )
-        if is_tier2:
-            if _last_alerts.get("tier2_survival") != date_today:
-                _last_alerts["tier2_survival"] = date_today
+        current_tier = 2 if is_tier2 else (1 if (written >= TIER1_WRITE_THRESHOLD or reads >= TIER1_READ_THRESHOLD) else 0)
+        
+        # Detect tier change and notify
+        if current_tier != self._last_tier:
+            if current_tier == 2:
                 _send_budget_alert(
                     "critical",
-                    "NOUZOVÝ REŽIM D1 (úsporný režim zapnut) — omezený provoz",
+                    "🔴 NOUZOVÝ REŽIM D1 (Tier 2) — Omezený provoz",
                     (
-                        f"Dnešní využití D1 dosáhlo ochranného limitu:\n"
+                        f"Databáze překročila ochranný limit a vstoupila do **Tier 2 (nouzový režim)**.\n"
                         f"• Zápisy: **{written:,} / {D1_FREE_DAILY_WRITES:,}** ({stats['write_pct']} %)\n"
                         f"• Čtení: **{reads:,} / {D1_FREE_DAILY_READS:,}** ({stats['read_pct']} %)\n\n"
-                        f"Veškeré statistiky, logy a nekritické operace jsou do resetu (00:00 UTC) pozastaveny. "
-                        f"Běží pouze základní účty a základní mapa."
+                        f"⚠️ Nekritické operace (statistiky, logy, historie) jsou pozastaveny.\n"
+                        f"✅ Základní účty, mapa a komunitní linky běží normálně.\n"
+                        f"🔄 Obnovení očekáváno o 00:00 UTC."
                     ),
                     color=0xdc2626,
                     tier=2,
                     stats=stats,
                 )
-        elif written >= TIER1_WRITE_THRESHOLD or reads >= TIER1_READ_THRESHOLD:
-            if _last_alerts.get("tier1_warning") != date_today:
-                _last_alerts["tier1_warning"] = date_today
+            elif current_tier == 1:
                 _send_budget_alert(
                     "warning",
-                    "Blíží se denní limit D1 (60 %+ kvóty) — zpomalení intervalů",
+                    "🟡 ŠETRNÝ REŽIM D1 (Tier 1) — Zpomaleno",
                     (
-                        f"Aktivováno automatické šetření databáze Cloudflare D1:\n"
+                        f"Databáze se blíží limitům a vstoupila do **Tier 1 (šetrný režim)**.\n"
                         f"• Zápisy: **{written:,} / {D1_FREE_DAILY_WRITES:,}** ({stats['write_pct']} %)\n"
                         f"• Čtení: **{reads:,} / {D1_FREE_DAILY_READS:,}** ({stats['read_pct']} %)\n\n"
-                        f"Prodlužuji intervaly zápisů (pingy, vozovny, parked state) a omezuju statistiky."
+                        f"📉 Prodlužovány intervaly zápisů, omezují se statistiky.\n"
+                        f"✅ Všechny uživatelské operace (linky, mapy, notifikace) fungují."
                     ),
                     color=0xf59e0b,
                     tier=1,
                     stats=stats,
                 )
+            elif current_tier == 0 and self._last_tier > 0:
+                _send_budget_alert(
+                    "info",
+                    "🟢 DATABÁZE D1 ZPĚT V NORMÁLNÍM REŽIMU (Tier 0)",
+                    (
+                        f"Využití databáze kleslo pod varovné hranice. Systém je zpět v plném režimu.\n"
+                        f"• Zápisy: **{written:,} / {D1_FREE_DAILY_WRITES:,}** ({stats['write_pct']} %)\n"
+                        f"• Čtení: **{reads:,} / {D1_FREE_DAILY_READS:,}** ({stats['read_pct']} %)\n\n"
+                        f"✅ Všechny operace běží bez omezení.\n"
+                        f"📊 Statistiky a logování obnoveno."
+                    ),
+                    color=0x10b981,
+                    tier=0,
+                    stats=stats,
+                )
+            self._last_tier = current_tier
 
     def can_read(self, essential: bool = False) -> bool:
         self.check_reset()
@@ -823,6 +850,9 @@ class D1Client:
                 if now - self._last_read_block_log > 600:
                     self._last_read_block_log = now
                     print(f"[D1] Čtení z D1 je pozastaveno (šetří se limit kvóty). Dotaz přeskakuji.", flush=True)
+                if is_ess:
+                    tier_now = self.budget.get_protection_tier()
+                    raise D1BudgetExceeded("read", tier_now, f"Čtení zamítnut — D1 budget vyčerpan (Tier {tier_now}), operace nelze provést")
                 return []
 
             payload = {"sql": sql_clean, "params": p_list}
@@ -857,13 +887,13 @@ class D1Client:
             # Zápisový příkaz (INSERT, UPDATE, DELETE)
             tier_now = self.budget.get_protection_tier()
             if (tier_now >= 2 and not is_ess) or (tier_now >= 1 and not is_ess and is_heavy_defer_d1_sql(sql_clean)):
-                return []
+                raise D1BudgetExceeded("write", tier_now, f"Zápis zamítnut — D1 v Tier {tier_now} režimu, nekritické operace pozastaveny")
             self._invalidate_cache(sql_clean)
             if not self.budget.can_write(essential=is_ess):
                 # V nouzovém režimu (Tier 2) nefrontujeme nekritické tabulky (statistiky/logy/historii), ať nezahlcují zítřejší kvótu
                 if tier_now < 2 or is_ess:
                     self._enqueue_write("", "execute", {"sql": sql_clean, "params": p_list})
-                return []
+                raise D1BudgetExceeded("write", tier_now, f"Zápis zamítnut — D1 budget vyčerpan (Tier {tier_now}), operace zařazena do fronty")
 
             payload = {"sql": sql_clean, "params": p_list}
             with self._lock:
@@ -1132,6 +1162,55 @@ def get_d1_protection_tier() -> int:
         return get_d1_client().budget.get_protection_tier()
     except Exception:
         return 0
+
+
+def get_d1_tier_message() -> dict:
+    """Vrátí čitelnou zprávu o aktuálním stavu D1 pro frontend."""
+    try:
+        client = get_d1_client()
+        tier = client.budget.get_protection_tier()
+        stats = client.budget.get_stats()
+        written = stats.get("rows_written", 0)
+        reads = stats.get("rows_read", 0)
+        write_pct = round((written / D1_FREE_DAILY_WRITES) * 100, 1)
+        read_pct = round((reads / D1_FREE_DAILY_READS) * 100, 1)
+        
+        if tier == 2:
+            return {
+                "tier": 2,
+                "status": "critical",
+                "title": "🔴 Nouzový režim (Tier 2)",
+                "message": f"Databáze překročila ochranný limit ({write_pct}% zápisů, {read_pct}% čtení). Nekritické operace jsou pozastaveny. Obnovení o 00:00 UTC.",
+                "can_write": False,
+                "can_read_essential": True,
+            }
+        elif tier == 1:
+            return {
+                "tier": 1,
+                "status": "warning",
+                "title": "🟡 Šetrný režim (Tier 1)",
+                "message": f"Databáze se blíží limitům ({write_pct}% zápisů, {read_pct}% čtení). Intervaly jsou zpomaleny, ale všechny uživatelské operace fungují.",
+                "can_write": True,
+                "can_read_essential": True,
+            }
+        else:
+            return {
+                "tier": 0,
+                "status": "ok",
+                "title": "🟢 Normální režim (Tier 0)",
+                "message": f"Databáze běží plně ({write_pct}% zápisů, {read_pct}% čtení). Všechny operace fungují bez omezení.",
+                "can_write": True,
+                "can_read_essential": True,
+            }
+    except Exception:
+        return {
+            "tier": 0,
+            "status": "unknown",
+            "title": "❓ Neznámý stav",
+            "message": "Nelze zjistit stav databáze.",
+            "can_write": True,
+            "can_read_essential": True,
+        }
 
 
 def get_d1_budget_summary() -> dict:
