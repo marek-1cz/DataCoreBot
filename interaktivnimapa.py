@@ -1893,7 +1893,7 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
     <div id="sw-cd" style="margin-top:5px;font-size:11px;opacity:.8;"></div>
   </div>
   <div id="ttm"><div id="ttb">
-    <button id="ttc-btn" onclick="document.getElementById('ttm').classList.remove('open')">X</button>
+    <button id="ttc-btn" onclick="closeTimetable()">X</button>
     <div id="ttc" style="color:white;">Načítám…</div>
   </div></div>
 
@@ -2246,8 +2246,8 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;color:#e2e8f0;font-size:12px;">
         <input type="checkbox" id="settings-smooth-anim" onchange="toggleSmoothAnim(this.checked)" style="width:16px;height:16px;cursor:pointer;accent-color:#38bdf8;">
         <div>
-          <div style="font-weight:bold;">Plynulý pohyb vozidel</div>
-          <div style="font-size:10px;color:#94a3b8;">Plynulá animace přejezdu vozů po mapě</div>
+          <div style="font-weight:bold;">Plynulý pohyb všech vozidel</div>
+          <div style="font-size:10px;color:#94a3b8;">Plynulá animace pro všechny vozy na mapě (nejen sledovaný)</div>
         </div>
       </label>
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;color:#e2e8f0;font-size:12px;">
@@ -4072,9 +4072,19 @@ function updateHud(b){
 // === JR MODAL ===
 async function showTT(busId){
   document.getElementById('ttm').classList.add('open');
+  // Skrýt ozubené kolečko (nastavení) když je JŘ otevřené
+  let setWrap = document.getElementById('settings-btn-wrap');
+  if (setWrap) setWrap.style.display = 'none';
   document.getElementById('ttc').innerHTML="<div style='text-align:center;padding:40px;color:#38bdf8;'><i class='fas fa-circle-notch fa-spin fa-2x'></i><p style='margin-top:14px;font-weight:bold;'>📋 Načítám JízdníŘád…...</p></div>";
   try{let r=await fetch('/api/bus_detail/'+busId);document.getElementById('ttc').innerHTML=await r.text();}
   catch(e){document.getElementById('ttc').innerHTML="<p style='color:#ef4444;padding:20px;text-align:center;'>Chyba pri nacitani JR.</p>";}
+}
+
+function closeTimetable() {
+  document.getElementById('ttm').classList.remove('open');
+  // Zobrazit ozubené kolečko (nastavení) zpět
+  let setWrap = document.getElementById('settings-btn-wrap');
+  if (setWrap) setWrap.style.display = '';
 }
 
 // === STARTUP WARNING ===
@@ -5981,8 +5991,9 @@ async function fetchBuses(){
       
       let existingMarker = window.busMarkersMap.get(bus.id);
       if (existingMarker) {
-          // Okamžitá live poloha shodná s PVVD bez zpoždění a bez chokingu CPU (animace pouze u aktivně sledovaného vozu)
-          if (window.isSmoothAnimActive && window.isSmoothAnimActive() && followId === bus.id) {
+          // Animace pro VŠECHNY vozy když je smooth anim zapnutý (nejen sledovaný)
+          let smoothAnimOn = window.isSmoothAnimActive && window.isSmoothAnimActive();
+          if (smoothAnimOn) {
               animateMarkerTo(existingMarker, bus.lat, bus.lng, 600);
           } else {
               let curLl = existingMarker.getLatLng();
