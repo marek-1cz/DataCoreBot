@@ -2679,10 +2679,38 @@ function animateMarkerTo(marker, targetLat, targetLng, durationMs = 800) {
   }
   let dLat = Math.abs(startLat - targetLat);
   let dLng = Math.abs(startLng - targetLng);
-  // Pokud je to velký skok (např. teleportace přes 8 km nebo inicializace), skoč bez animace
-  if (dLat > 0.08 || dLng > 0.08) {
+  
+  // Vypočítat přibližnou vzdálenost v km (1 deg ≈ 111 km)
+  let distanceKm = Math.sqrt(dLat * dLat + dLng * dLng) * 111;
+  
+  // Grafický režim: 1=low, 2=medium, 3=high, 4=ultra
+  let gfxLevel = 3;
+  try {
+    let saved = localStorage.getItem('graphics_level');
+    if (saved) gfxLevel = parseInt(saved, 10);
+  } catch(e) {}
+  
+  // Low graphics = žádná animace (okamžitý skok)
+  if (gfxLevel === 1) {
     marker.setLatLng([targetLat, targetLng]);
     return;
+  }
+  
+  // Pro velkou vzdálenost (teleportace > 5km): animace pomalejší podle vzdálenosti
+  // Medium: max 1.5s, High/Ultra: max 3s
+  let maxTeleportDuration = (gfxLevel >= 3) ? 3000 : 1500;
+  let teleportDuration = Math.min(500 + distanceKm * 80, maxTeleportDuration); // ~500ms base + 80ms/km
+  
+  // Pokud je to velký skok (> 8km) - teleportace s animací podle vzdálenosti
+  if (dLat > 0.08 || dLng > 0.08) {
+    // Teleportace s animací
+    durationMs = teleportDuration;
+  }
+  
+  // Normální pohyb: používat předanou durationMs (default 800ms)
+  // Ale u medium graphics zkrátit na 500ms
+  if (dLat <= 0.08 && dLng <= 0.08 && gfxLevel === 2) {
+    durationMs = Math.min(durationMs, 500);
   }
 
   if (marker._animFrame) {
@@ -4121,7 +4149,7 @@ function isTrainVehicle(bus) {
 
 // === SVG MARKER ===
 function buildMarkerSvg(mc,bearing,lineText,isTrain,busId,isWithdrawn=false,ageText='',badgeCol='#34d399'){
-  const cM={'bg-green':'#10b981','bg-red':'#ef4444','bg-blue':'#3b82f6','bg-darkblue':'#1e3a8a','bg-gray':'#64748b','bg-purple':'#a855f7','bg-orange':'#f59e0b','bg-yellow':'#facc15','bg-bug':'#374151','bg-lastpos':'#1a1820'};
+  const cM={'bg-green':'#10b981','bg-red':'#ef4444','bg-blue':'#3b82f6','bg-darkblue':'#1e3a8a','bg-gray':'#64748b','bg-purple':'#a855f7','bg-orange':'#f59e0b','bg-yellow':'#facc15','bg-bug':'#374151','bg-lastpos':'#1a1820','bg-delay-moderate':'#fb923c','bg-delay-heavy':'#dc2626'};
   let bgC=cM[mc]||'#64748b';
   const cx=18,cy=18;
   const h=ageText ? 44 : 36;
@@ -11351,7 +11379,10 @@ def background_map_worker():
                             if not c.get("actual_start_time"):
                                 c["actual_start_time"] = now.strftime('%H:%M')
                             if delay >= 10:
-                                c["color_class"] = "bg-red"
+                                c["color_class"] = "bg-delay-heavy"
+                                c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
+                            elif delay >= 5:
+                                c["color_class"] = "bg-delay-moderate"
                                 c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
                             elif delay > 0:
                                 c["color_class"] = "bg-green"
@@ -11515,12 +11546,15 @@ def background_map_worker():
                             dest_clean = re.sub(r',+', ', ', dest_clean).strip()
                             c["status"] = f"Konečná: {dest_clean}"
                             c["color_class"] = "bg-purple"
-                        # E) Jízda / stání s aktivní linkou (< 10 min)
+                        # E) Jízda / stání s aktivní linkou
                         elif has_route:
                             if not c.get("actual_start_time"):
                                 c["actual_start_time"] = now.strftime('%H:%M')
                             if delay >= 10:
-                                c["color_class"] = "bg-red"
+                                c["color_class"] = "bg-delay-heavy"
+                                c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
+                            elif delay >= 5:
+                                c["color_class"] = "bg-delay-moderate"
                                 c["status"] = f"Jízda (+{delay} min)" if is_moving else f"Stojí (+{delay} min)"
                             elif delay > 0:
                                 c["color_class"] = "bg-green"
@@ -11588,7 +11622,7 @@ def background_map_worker():
                             if a_bus_out.get("finalStopName"):
                                 dest = a_bus_out["finalStopName"]
                                 c["destination"] = dest
-                            c["color_class"] = "bg-red" if delay >= 10 else ("bg-darkblue" if delay <= -1 else "bg-green")
+                            c["color_class"] = "bg-delay-heavy" if delay >= 10 else ("bg-delay-moderate" if delay >= 5 else ("bg-darkblue" if delay <= -1 else "bg-green"))
                             c["status"] = f"Jízda (+{delay} min)" if delay > 0 else (f"Jízda (Náskok {abs(delay)} min)" if delay <= -1 else "Jízda (Načas)")
                         else:
                             display_line = normalize_line(c.get("line")) or c.get("line") or ""
@@ -11811,7 +11845,10 @@ def background_map_worker():
                         c_cached["status"] = f"Vozovna: {depot_zone_name}"
                         _process_depot_tracking(bid_cached, c_cached, now)
                     elif a_delay >= 10:
-                        c_cached["color_class"] = "bg-red"
+                        c_cached["color_class"] = "bg-delay-heavy"
+                        c_cached["status"] = f"Jízda (+{a_delay} min)"
+                    elif a_delay >= 5:
+                        c_cached["color_class"] = "bg-delay-moderate"
                         c_cached["status"] = f"Jízda (+{a_delay} min)"
                     elif a_delay > 0:
                         c_cached["color_class"] = "bg-green"
@@ -12029,7 +12066,7 @@ def background_map_worker():
                     "spz_verified": False,
                     "is_train": True,
                     "status": f"Jízda (+{t_delay} min)" if t_delay > 0 else "Jízda (Načas)",
-                    "color_class": "bg-green" if t_delay <= 0 else ("bg-red" if t_delay >= 10 else "bg-green"),
+                    "color_class": "bg-green" if t_delay <= 0 else ("bg-delay-heavy" if t_delay >= 10 else ("bg-delay-moderate" if t_delay >= 5 else "bg-green")),
                     "inactive_minutes": 0,
                     "last_updated": now.strftime("%H:%M:%S"),
                     "last_seen": now.strftime("%H:%M:%S"),
