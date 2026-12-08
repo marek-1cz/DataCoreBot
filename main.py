@@ -6352,13 +6352,15 @@ def redirect_register_page():
 
 @app.route('/login')
 def auth_pages():
+    next_url = (request.args.get('next') or '').strip()
+    safe_next = next_url if (next_url.startswith('/') and not next_url.startswith('//')) else '/ucet'
     if session.get('logged_in'):
-        return redirect('/ucet')
+        return redirect(safe_next)
     cookie_token = request.cookies.get('web_session_token') or request.cookies.get('admin_session_token')
     if cookie_token:
         user = get_cached_session_user(cookie_token)
         if user:
-            return redirect('/ucet')
+            return redirect(safe_next)
     try:
         curr_dir = os.path.dirname(os.path.abspath(__file__))
         path = os.path.join(curr_dir, "login.html")

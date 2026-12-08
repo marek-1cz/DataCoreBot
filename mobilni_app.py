@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from flask import Blueprint, Response, redirect, request, send_file
+from flask import Blueprint, Response, redirect, request, send_file, session
 
 mobilni_app_bp = Blueprint("mobilni_app", __name__)
 
@@ -35,8 +35,10 @@ def stranka_mobilni_app():
         render_err = _deps["render_error_page"]
         bypass_bar = _deps["admin_bypass_bar"]
 
-        cookie_token = request.cookies.get("web_session_token")
+        cookie_token = request.cookies.get("web_session_token") or request.cookies.get("admin_session_token")
         user = get_user(cookie_token) if (get_user and cookie_token) else None
+        if not user and session.get("logged_in"):
+            user = {"role": session.get("role") or "User", "is_banned": False, "is_deleted": False}
         if not user:
             return redirect("/login?next=/mobilni-app", code=302)
 
