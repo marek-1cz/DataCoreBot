@@ -4344,6 +4344,15 @@ def stranka_jizdni_rad():
         print(f"[JIZDNI RAD ERROR] {e}", flush=True)
         return redirect('/old/jizdni-rad', code=302)
 
+from mobilni_app import init_mobilni_app
+init_mobilni_app(
+    app,
+    get_cached_session_user=get_cached_session_user,
+    is_admin_bypass_active=is_admin_bypass_active,
+    admin_bypass_bar=ADMIN_BYPASS_BAR,
+    render_error_page=render_error_page,
+)
+
 @app.route('/pomoc')
 def stranka_pomoc():
     try:
