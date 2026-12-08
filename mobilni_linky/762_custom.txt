@@ -1,0 +1,27 @@
+GTFS-DATA
+Linka: user_762_5
+Zdroj: VLASTNÍ
+Směr: Lesná, Stará Knížecí Huť
+Zastávky:
+Planá, aut. st. = Plan_aut_st.wav | Display: Planá, aut. st. | Tarifní zona: 125 | Čas:  |
+Planá, Sadová = Planá, Sadová | Display: Planá, Sadová | Tarifní zona: 125 | Čas:  |
+Planá, žel. st. = Plan_Zel_st.wav | Display: Planá, žel. st. | Tarifní zona: 125 | Čas:  |
+Chodský Újezd, Neblažov, rozc. = Chod_U_Neb_rozc.wav | Display: Chodský Újezd, Neblažov, rozc. | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Chodský Újezd, Nahý Újezdec, rozc. 0.3 = Chod_U_N_U_03.wav | Display: Chodský Újezd, Nahý Újezdec, rozc. 0.3 | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Tachov, Vítkov = Tc_Vitkov.wav | Display: Tachov, Vítkov | Tarifní zona: 126 | Čas:  |
+Tachov, aut. nádr. = Tc_aut_nadr.wav | Display: Tachov, aut. nádr. | Tarifní zona: 126 | Čas:  |
+Tachov, u Rybeny = tach_u_ryb.wav | Display: Tachov, u Rybeny | Tarifní zona: 126 | Čas:  |
+Tachov, Americká = Tc_americka.wav | Display: Tachov, Americká | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Studánka = Studanka.wav | Display: Studánka | Tarifní zona: 126 | Čas:  |
+Studánka, náves = Studanka_naves.wav | Display: Studánka, náves | Tarifní zona: 126 | Čas:  |
+Lesná, rozc. Mýto = Les_rozc_Myto.wav | Display: Lesná, rozc. Mýto | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Lesná, Písařova Vesce = Les_pisar.wav | Display: Lesná, Písařova Vesce | Tarifní zona: 127 | Čas:  | Další znaky: ZZ
+Lesná = Lesna.wav | Display: Lesná | Tarifní zona: 127 | Čas:  |
+Lešná, Jedlina, hájenka = Lešná, Jedlina, hájenka | Display: Lešná, Jedlina, hájenka | Tarifní zona: 127 | Čas:  | Další znaky: ZZ
+Lesná, Stará Knížecí Huť = Les_S_K_Hut.wav | Display: Lesná, Stará Knížecí Huť | Tarifní zona: 127 | Čas:  |
+Spoje:
+1 | Lesná, Stará Knížecí Huť | Planá, aut. st.@09:03; Planá, Sadová@09:06; Planá, žel. st.@09:08; Chodský Újezd, Neblažov, rozc.@09:18; Chodský Újezd, Nahý Újezdec, rozc. 0.3@09:20; Tachov, Vítkov@09:23; Tachov, aut. nádr.@09:28; Tachov, u Rybeny@09:31; Tachov, Americká@09:33; Studánka@09:35; Studánka, náves@09:37; Lesná, rozc. Mýto@09:40; Lesná, Písařova Vesce@09:42; Lesná@09:48; Lešná, Jedlina, hájenka@09:54; Lesná, Stará Knížecí Huť@09:58
+2 | Tachov, aut. nádr. | Lesná, Stará Knížecí Huť@10:00; Lešná, Jedlina, hájenka@10:04; Lesná@10:10; Lesná, Písařova Vesce@10:16; Lesná, rozc. Mýto@10:18; Studánka, náves@10:22; Tachov, Americká@10:24; Tachov, u Rybeny@10:26; Tachov, aut. nádr.@10:29
+3 | Lesná, Stará Knížecí Huť | Tachov, aut. nádr.@17:25; Tachov, u Rybeny@17:28; Tachov, Americká@17:30; Studánka@17:32; Studánka, náves@17:34; Lesná, rozc. Mýto@17:37; Lesná, Písařova Vesce@17:39; Lesná@17:45; Lešná, Jedlina, hájenka@17:51; Lesná, Stará Knížecí Huť@17:55
+4 | Tachov, aut. nádr. | Lesná, Stará Knížecí Huť@17:56; Lešná, Jedlina, hájenka@18:00; Lesná@18:06; Lesná, Písařova Vesce@18:12; Lesná, rozc. Mýto@18:14; Studánka, náves@18:18; Tachov, Americká@18:20; Tachov, u Rybeny@18:22; Tachov, aut. nádr.@18:24
+6 | Planá, aut. st. | Tachov, aut. nádr.@18:50; Tachov, Vítkov@18:53; Chodský Újezd, Nahý Újezdec, rozc. 0.3@18:56; Chodský Újezd, Neblažov, rozc.@18:57; Planá, žel. st.@19:07; Planá, Sadová@19:09; Planá, aut. st.@19:11

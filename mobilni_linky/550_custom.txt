@@ -1,0 +1,16 @@
+GTFS-DATA
+Linka: user_550_16
+Zdroj: VLASTNÍ
+Směr: Holýšov, u Obuvi
+Zastávky:
+Stod, žel. st. = stod_zel_st.wav | Display: Stod, žel. st. | Tarifní zona: 103 | Čas:  |
+Stod, Nádražní = stod_nadr.wav | Display: Stod, Nádražní | Tarifní zona: 103 | Čas:  |
+Stod = stod.wav | Display: Stod | Tarifní zona: 103 | Čas:  |
+Holýšov, žel. st. = hol_zel_st.wav | Display: Holýšov, žel. st. | Tarifní zona: 104 | Čas:  |
+Holýšov, u Obuvi = hol_u_obu.wav | Display: Holýšov, u Obuvi | Tarifní zona: 104 | Čas:  |
+Spoje:
+1 | Holýšov, žel. st. | Stod, žel. st.@15:05; Stod, Nádražní@15:06; Stod@15:07; Holýšov, žel. st.@15:15
+3 | Holýšov, žel. st. | Stod, žel. st.@15:50; Stod, Nádražní@15:51; Stod@15:52; Holýšov, žel. st.@16:00
+4 | Stod, žel. st. | Holýšov, u Obuvi@16:50; Stod@16:57; Stod, Nádražní@16:58; Stod, žel. st.@16:59
+5 | Holýšov, žel. st. | Stod, žel. st.@16:50; Stod, Nádražní@16:51; Stod@16:52; Holýšov, žel. st.@17:00
+6 | Stod, žel. st. | Holýšov, u Obuvi@17:45; Stod@17:52; Stod, Nádražní@17:53; Stod, žel. st.@17:54

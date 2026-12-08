@@ -1,0 +1,18 @@
+GTFS-DATA
+Linka: user_732_4
+Zdroj: VLASTNÍ
+Směr: Stříbro, Lhota
+Zastávky:
+Stříbro, aut. st. = str_aut_st.wav | Display: Stříbro, aut. st. | Tarifní zona: 123 | Čas:  |
+Stříbro, Západní předm. = Str_Zap_pred.wav | Display: Stříbro, Západní předm. | Tarifní zona: 123 | Čas:  |
+Stříbro, Milíkov, rozc. = Str_Mil_rozc.wav | Display: Stříbro, Milíkov, rozc. | Tarifní zona: 123 | Čas:  | Další znaky: ZZ
+Stříbro, Milíkov = Str_Mil.wav | Display: Stříbro, Milíkov | Tarifní zona: 123 | Čas:  |
+Stříbro, rozc. k nádr. = str_rozc_nadr.wav | Display: Stříbro, rozc. k nádr. | Tarifní zona: 123 | Čas:  | Další znaky: ZZ
+Stříbro, Lhota = str_lhota.wav | Display: Stříbro, Lhota | Tarifní zona: 123 | Čas:  |
+Spoje:
+1 | Stříbro, Lhota | Stříbro, aut. st.@07:10; Stříbro, rozc. k nádr.@07:13; Stříbro, Lhota@07:20
+2 | Stříbro, Milíkov | Stříbro, aut. st.@07:26; Stříbro, Západní předm.@07:27; Stříbro, Milíkov, rozc.@07:30; Stříbro, Milíkov@07:35
+3 | Stříbro, aut. st. | Stříbro, Milíkov@07:36; Stříbro, Západní předm.@07:40; Stříbro, aut. st.@07:42
+4 | Stříbro, aut. st. | Stříbro, Lhota@07:21; Stříbro, rozc. k nádr.@07:28; Stříbro, aut. st.@07:31
+5 | Stříbro, Lhota | Stříbro, aut. st.@13:00; Stříbro, rozc. k nádr.@13:03; Stříbro, Lhota@13:10
+8 | Stříbro, aut. st. | Stříbro, Lhota@13:11; Stříbro, rozc. k nádr.@13:18; Stříbro, aut. st.@13:21

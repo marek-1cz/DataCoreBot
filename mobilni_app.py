@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from flask import Blueprint, Response, redirect, request, send_file, session
+from flask import Blueprint, Response, jsonify, redirect, request, send_file, send_from_directory, session
 
 mobilni_app_bp = Blueprint("mobilni_app", __name__)
 
@@ -26,24 +26,152 @@ def _user_can_access_mobile_app(user: dict) -> bool:
     return bool(role_tokens & ALLOWED_MOBILE_ROLES)
 
 
+def _get_current_mobile_user():
+    get_user = _deps["get_cached_session_user"]
+    cookie_token = request.cookies.get("web_session_token") or request.cookies.get("admin_session_token")
+    user = get_user(cookie_token) if (get_user and cookie_token) else None
+    if not user and session.get("logged_in"):
+        user = {
+            "nick": session.get("nick") or session.get("username") or "Uživatel",
+            "role": session.get("role") or "User",
+            "is_banned": False,
+            "is_deleted": False,
+        }
+    return user
+
+
+def _check_mobile_auth():
+    is_bypass = _deps["is_admin_bypass_active"]
+    user = _get_current_mobile_user()
+    if not user:
+        if is_bypass():
+            return {"nick": "Admin Bypass", "role": "SA"}, None
+        return None, ("unauth", 401)
+    if not _user_can_access_mobile_app(user) and not is_bypass():
+        return None, ("forbidden", 403)
+    return user, None
+
+
+def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
+    with open(filepath, "r", encoding="utf-8", errors="replace") as f:
+        lines = [ln.strip() for ln in f.read().splitlines()]
+
+    line_raw = ""
+    smer = ""
+    zdroj = ""
+    stops = []
+    trips = []
+    section = None
+
+    for ln in lines:
+        if not ln:
+            continue
+        low = ln.lower()
+        if low.startswith("linka:"):
+            line_raw = ln.split(":", 1)[1].strip()
+            continue
+        if low.startswith("směr:") or low.startswith("smer:"):
+            smer = ln.split(":", 1)[1].strip()
+            continue
+        if low.startswith("zdroj:"):
+            zdroj = ln.split(":", 1)[1].strip()
+            continue
+        if low.startswith("zastávky:") or low.startswith("zastavky:"):
+            section = "stops"
+            continue
+        if low.startswith("spoje:"):
+            section = "spoje"
+            continue
+
+        if section == "stops" and "=" in ln:
+            left, right = ln.split("=", 1)
+            name = left.strip()
+            parts = [p.strip() for p in right.split("|")]
+            audio = parts[0].strip() if parts else ""
+            if audio and not audio.lower().endswith(".wav"):
+                audio = audio + ".wav"
+            display = name
+            zone = ""
+            zz = False
+            for p in parts[1:]:
+                pl = p.lower()
+                if pl.startswith("display:"):
+                    val = p.split(":", 1)[1].strip()
+                    if val:
+                        display = val
+                elif pl.startswith("tarifní zona:") or pl.startswith("tarifni zona:") or pl.startswith("zóna:") or pl.startswith("zona:"):
+                    zone = p.split(":", 1)[1].strip()
+                elif pl.startswith("další znaky:") or pl.startswith("dalsi znaky:"):
+                    flags = p.split(":", 1)[1].strip().upper()
+                    if "ZZ" in flags:
+                        zz = True
+            stops.append({
+                "name": name,
+                "display": display,
+                "audio": audio,
+                "zone": zone,
+                "type": "z" if zz else "n",
+            })
+        elif section == "spoje" and "|" in ln:
+            parts = [p.strip() for p in ln.split("|")]
+            if len(parts) >= 3:
+                trip_id = parts[0]
+                dest = parts[1]
+                trip_stops = []
+                for item in parts[2].split(";"):
+                    item = item.strip()
+                    if not item:
+                        continue
+                    if "@" in item:
+                        sname, stime = item.rsplit("@", 1)
+                        trip_stops.append({"name": sname.strip(), "time": stime.strip()})
+                    else:
+                        trip_stops.append({"name": item, "time": ""})
+                if trip_stops:
+                    trips.append({
+                        "id": trip_id,
+                        "dest": dest,
+                        "first_stop": trip_stops[0]["name"],
+                        "last_stop": trip_stops[-1]["name"],
+                        "dep_time": trip_stops[0]["time"],
+                        "arr_time": trip_stops[-1]["time"],
+                        "stops": trip_stops,
+                    })
+
+    # Odvodit krátké číslo linky pro zobrazení (např. 440336 -> 336, user_531_19 -> 531)
+    short = filename.split("_", 1)[0]
+    if short == "comm" and "_" in filename:
+        short = filename.split("_")[1]
+    m_num = re.search(r"(\d{1,4})$", line_raw) if line_raw else None
+    if line_raw and line_raw.isdigit() and len(line_raw) >= 4:
+        short = str(int(line_raw[-3:]))
+    elif line_raw and not line_raw.startswith("user_") and len(line_raw) <= 5:
+        short = line_raw
+
+    return {
+        "file": filename,
+        "id": line_raw or filename,
+        "short": short,
+        "smer": smer or (stops[-1]["name"] if stops else ""),
+        "zdroj": zdroj or ("VLASTNÍ" if "custom" in filename else "ORIGINÁL"),
+        "stops_count": len(stops),
+        "trips_count": len(trips),
+        "stops": stops,
+        "trips": trips,
+    }
+
+
 @mobilni_app_bp.route("/mobilni-app")
 @mobilni_app_bp.route("/mobilni_app")
 def stranka_mobilni_app():
     try:
-        get_user = _deps["get_cached_session_user"]
-        is_bypass = _deps["is_admin_bypass_active"]
-        render_err = _deps["render_error_page"]
-        bypass_bar = _deps["admin_bypass_bar"]
-
-        cookie_token = request.cookies.get("web_session_token") or request.cookies.get("admin_session_token")
-        user = get_user(cookie_token) if (get_user and cookie_token) else None
-        if not user and session.get("logged_in"):
-            user = {"role": session.get("role") or "User", "is_banned": False, "is_deleted": False}
-        if not user:
-            return redirect("/login?next=/mobilni-app", code=302)
-
-        if not _user_can_access_mobile_app(user) and not is_bypass():
+        user, err = _check_mobile_auth()
+        if err:
+            kind, code = err
+            if kind == "unauth":
+                return redirect("/login?next=/mobilni-app", code=302)
             msg = "Mobilní aplikace je zatím dostupná pouze pro roli BT (Beta Tester) a vyšší (DEV, SA)."
+            render_err = _deps["render_error_page"]
             if render_err:
                 return render_err(403, "Přístup odepřen", msg), 403
             return Response(msg, status=403, mimetype="text/plain; charset=utf-8")
@@ -53,8 +181,8 @@ def stranka_mobilni_app():
         with open(path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        if is_bypass() and bypass_bar and "</body>" in content:
-            content = content.replace("</body>", f"{bypass_bar}\n</body>")
+        if _deps["is_admin_bypass_active"]() and _deps["admin_bypass_bar"] and "</body>" in content:
+            content = content.replace("</body>", f"{_deps['admin_bypass_bar']}\n</body>")
 
         return Response(content, mimetype="text/html; charset=utf-8")
     except Exception as e:
@@ -63,6 +191,76 @@ def stranka_mobilni_app():
         if render_err:
             return render_err(500, "Chyba mobilní aplikace", str(e)), 500
         return Response(f"Chyba mobilní aplikace: {e}", status=500, mimetype="text/plain; charset=utf-8")
+
+
+@mobilni_app_bp.route("/api/mobilni/me")
+def api_mobilni_me():
+    user, err = _check_mobile_auth()
+    if err:
+        return jsonify({"error": err[0]}), err[1]
+    return jsonify({
+        "nick": user.get("nick") or user.get("email") or "Uživatel",
+        "role": user.get("role") or "BT",
+        "discord_id": user.get("discord_id") or "",
+    })
+
+
+@mobilni_app_bp.route("/api/mobilni/desktop-lines")
+def api_mobilni_desktop_lines():
+    user, err = _check_mobile_auth()
+    if err:
+        return jsonify({"error": err[0]}), err[1]
+
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    linky_dir = os.path.join(curr_dir, "mobilni_linky")
+    items = []
+    if os.path.isdir(linky_dir):
+        for fname in sorted(os.listdir(linky_dir)):
+            if not fname.endswith(".txt"):
+                continue
+            try:
+                parsed = _parse_desktop_line_file(os.path.join(linky_dir, fname), fname)
+                if parsed["stops"]:
+                    items.append({
+                        "file": parsed["file"],
+                        "id": parsed["id"],
+                        "short": parsed["short"],
+                        "smer": parsed["smer"],
+                        "zdroj": parsed["zdroj"],
+                        "stops_count": parsed["stops_count"],
+                        "trips_count": parsed["trips_count"],
+                    })
+            except Exception as ex:
+                print(f"[MOBILNI LINKY PARSE ERROR] {fname}: {ex}", flush=True)
+
+    items.sort(key=lambda x: (int(re.sub(r"\D", "", x["short"]) or 99999), x["file"]))
+    return jsonify({"lines": items})
+
+
+@mobilni_app_bp.route("/api/mobilni/desktop-line")
+def api_mobilni_desktop_line():
+    user, err = _check_mobile_auth()
+    if err:
+        return jsonify({"error": err[0]}), err[1]
+
+    fname = os.path.basename((request.args.get("file") or "").strip())
+    if not fname or not fname.endswith(".txt"):
+        return jsonify({"error": "Neplatný název souboru linky."}), 400
+
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    fpath = os.path.join(curr_dir, "mobilni_linky", fname)
+    if not os.path.isfile(fpath):
+        return jsonify({"error": "Linka nebyla nalezena."}), 404
+
+    return jsonify(_parse_desktop_line_file(fpath, fname))
+
+
+@mobilni_app_bp.route("/zvuky/<path:filename>")
+@mobilni_app_bp.route("/mobilni-app/zvuky/<path:filename>")
+def mobilni_app_zvuky(filename):
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    zvuky_dir = os.path.join(curr_dir, "static", "zvuky")
+    return send_from_directory(zvuky_dir, filename)
 
 
 @mobilni_app_bp.route("/mobilni-app/manifest.webmanifest")
@@ -113,7 +311,7 @@ def mobilni_app_icon_512():
 
 @mobilni_app_bp.route("/mobilni-app/sw.js")
 def mobilni_app_sw():
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v1';
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

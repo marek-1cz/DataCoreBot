@@ -1,0 +1,52 @@
+GTFS-DATA
+Linka: user_767_20
+Zdroj: VLASTNÍ
+Směr: Irchenrieth, Post
+Zvuk_Pristi_Zastavka: 767_next.wav
+Zvuk_Zastavka_Na_Znameni: 767_zz.wav
+Zvuk_Konecna_Zastavka: 767_kz.wav
+Zastávky:
+Plzeň, Terminál Hlavní Nádraží = Plz_terminal.wav | Display: Plzeň, Terminál Hlavní Nádraží | Tarifní zona: 001 | Čas:  |
+Plzeň, Mrakodrap = plz_mrak.wav | Display: Plzeň, Mrakodrap | Tarifní zona: 001 | Čas:  |
+Plzeň, CAN Tylova = Plzen_CAN_Tylova.wav | Display: Plzeň, CAN Tylova | Tarifní zona: 001 | Čas:  |
+Plzeň, Domažlická Rondel = plz_dom_ron.wav | Display: Plzeň, Domažlická Rondel | Tarifní zona: 001 | Čas:  | Další znaky: ZZ
+Plzeň, Nová Hospoda = plz_no_hosp.wav | Display: Plzeň, Nová Hospoda | Tarifní zona: 001 | Čas:  |
+Kostelec, Ostrov, prům.zóna II = kos_ost_prum_zon_2.wav | Display: Kostelec, Ostrov, prům.zóna II | Tarifní zona: 102,123 | Čas:  | Další znaky: ZZ
+Stříbro, rozc.k nádr. = str_rozc_nadr.wav | Display: Stříbro, rozc.k nádr. | Tarifní zona: 123 | Čas:  | Další znaky: ZZ
+Stříbro, aut. st. = str_aut_st.wav | Display: Stříbro, aut. st. | Tarifní zona: 123 | Čas:  |
+Stříbro, Západní předměstí = Str_Zap_pred.wav | Display: Stříbro, Západní předměstí | Tarifní zona: 123 | Čas:  |
+Stříbro, Milíkov, rozc. = Str_Mil_rozc.wav | Display: Stříbro, Milíkov, rozc. | Tarifní zona: 123 | Čas:  | Další znaky: ZZ
+Benešovice = Benesovice.wav | Display: Benešovice | Tarifní zona: 123,141 | Čas:  |
+Bor, Nová Hospoda, rozc.I = bor_no_ho_rozc_1.wav | Display: Bor, Nová Hospoda, rozc.I | Tarifní zona: 141 | Čas:  |
+Bor, Nová Hospoda, restaurace = bor_no_ho_rozc_rest.wav | Display: Bor, Nová Hospoda, restaurace | Tarifní zona: 141 | Čas:  |
+Vohenstrauß, Krankenkasse = voh_krank.wav | Display: Vohenstrauß, Krankenkasse | Tarifní zona: 192 | Čas:  |
+Vohenstrauß, Marktplatz = voh_markt.wav | Display: Vohenstrauß, Marktplatz | Tarifní zona: 192 | Čas:  |
+Vohenstrauß, Bahnhof Abzw = voh_bahn_abzw.wav | Display: Vohenstrauß, Bahnhof Abzw | Tarifní zona: 192 | Čas:  |
+Altenstadt bei Vohenstrauß, Alte Schule = alt_voh_alte_schu.wav | Display: Altenstadt bei Vohenstrauß, Alte Schule | Tarifní zona: 192 | Čas:  |
+Waldau, Weiher = wal_wei.wav | Display: Waldau, Weiher | Tarifní zona: 192 | Čas:  | Další znaky: ZZ
+Erpetshof, Abzw = erp_abzw.wav | Display: Erpetshof, Abzw | Tarifní zona: 192 | Čas:  | Další znaky: ZZ
+Zeßmannsrieth, Abzw = zess_abzw.wav | Display: Zeßmannsrieth, Abzw | Tarifní zona: 192 | Čas:  | Další znaky: ZZ
+Sparrerwirtshaus = sparr.wav | Display: Sparrerwirtshaus | Tarifní zona: 192 | Čas:  | Další znaky: ZZ
+Letzau, Abzw = let_abzw.wav | Display: Letzau, Abzw | Tarifní zona: 192 | Čas:  | Další znaky: ZZ
+Letzau, Waldcafe = let_wdcf.wav | Display: Letzau, Waldcafe | Tarifní zona: 192 | Čas:  | Další znaky: ZZ
+Theisseil, Abzw = thei_abzw.wav | Display: Theisseil, Abzw | Tarifní zona: 192,193 | Čas:  | Další znaky: ZZ
+Blockhütte, Abzw = block_abzw.wav | Display: Blockhütte, Abzw | Tarifní zona: 193 | Čas:  | Další znaky: ZZ
+Tröglersricht, Abzw = tro_abzw.wav | Display: Tröglersricht, Abzw | Tarifní zona: 193 | Čas:  | Další znaky: ZZ
+Weiden, Fischerbergsiedlung = wei_fisch.wav | Display: Weiden, Fischerbergsiedlung | Tarifní zona: 193 | Čas:  |
+Weiden, Abzw Krumpes = wei_abzw_krum.wav | Display: Weiden, Abzw Krumpes | Tarifní zona: 193 | Čas:  | Další znaky: ZZ
+Weiden, Kepler-Gymnasium = wei_kep_gym.wav | Display: Weiden, Kepler-Gymnasium | Tarifní zona: 193 | Čas:  |
+Weiden, Finanzamt = wei_finan.wav | Display: Weiden, Finanzamt | Tarifní zona: 193 | Čas:  |
+Weiden, Josefskirche = wei_josefk.wav | Display: Weiden, Josefskirche | Tarifní zona: 193 | Čas:  |
+Weiden, ZOB = wei_zob.wav | Display: Weiden, ZOB | Tarifní zona: 193 | Čas:  |
+Weiden, Naabwiesen = wei_naab.wav | Display: Weiden, Naabwiesen | Tarifní zona: 193 | Čas:  |
+Weiden, BAHNHOF = wei_bahn.wav | Display: Weiden, BAHNHOF | Tarifní zona: 193 | Čas:  |
+Vohenstrauß, Hauptschule = voh_sch.wav | Display: Vohenstrauß, Hauptschule | Tarifní zona: 192 | Čas:  |
+Leuchtenberg, B 22 = leu_b22.wav | Display: Leuchtenberg, B 22 | Tarifní zona: 192 | Čas:  | Další znaky: ZZ
+Irchenrieth, Spielplatz = irch_spie.wav | Display: Irchenrieth, Spielplatz | Tarifní zona: 193 | Čas:  | Další znaky: ZZ
+Irchenrieth, Kirche = irch_kir.wav | Display: Irchenrieth, Kirche | Tarifní zona: 193 | Čas:  |
+Irchenrieth, Post = irch_post.wav | Display: Irchenrieth, Post | Tarifní zona: 193 | Čas:  |
+Spoje:
+1 | Weiden, BAHNHOF | Plzeň, Terminál Hlavní Nádraží@08:00; Plzeň, CAN Tylova@08:08; Plzeň, Domažlická Rondel@08:16; Plzeň, Nová Hospoda@08:18; Kostelec, Ostrov, prům.zóna II@08:36; Stříbro, rozc.k nádr.@08:42; Stříbro, aut. st.@08:50; Stříbro, Západní předměstí@08:51; Stříbro, Milíkov, rozc.@08:54; Benešovice@08:57; Bor, Nová Hospoda, rozc.I@09:04; Vohenstrauß, Krankenkasse@09:34; Vohenstrauß, Marktplatz@09:36; Vohenstrauß, Bahnhof Abzw@09:37; Altenstadt bei Vohenstrauß, Alte Schule@09:39; Waldau, Weiher@09:42; Erpetshof, Abzw@09:44; Zeßmannsrieth, Abzw@09:45; Sparrerwirtshaus@09:46; Letzau, Abzw@09:47; Letzau, Waldcafe@09:48; Theisseil, Abzw@09:49; Blockhütte, Abzw@09:50; Tröglersricht, Abzw@09:51; Weiden, Fischerbergsiedlung@09:52; Weiden, Abzw Krumpes@09:53; Weiden, Kepler-Gymnasium@09:55; Weiden, Finanzamt@09:56; Weiden, Josefskirche@09:57; Weiden, ZOB@10:00; Weiden, Naabwiesen@10:02; Weiden, BAHNHOF@10:04
+2 | Plzeň, Terminál Hlavní Nádraží | Weiden, BAHNHOF@11:00; Weiden, Naabwiesen@11:02; Weiden, ZOB@11:05; Weiden, Josefskirche@11:07; Weiden, Finanzamt@11:08; Weiden, Kepler-Gymnasium@11:09; Weiden, Abzw Krumpes@11:10; Weiden, Fischerbergsiedlung@11:11; Tröglersricht, Abzw@11:12; Blockhütte, Abzw@11:13; Theisseil, Abzw@11:14; Letzau, Waldcafe@11:15; Letzau, Abzw@11:16; Sparrerwirtshaus@11:17; Zeßmannsrieth, Abzw@11:19; Erpetshof, Abzw@11:20; Waldau, Weiher@11:22; Altenstadt bei Vohenstrauß, Alte Schule@11:24; Vohenstrauß, Bahnhof Abzw@11:26; Vohenstrauß, Marktplatz@11:27; Vohenstrauß, Krankenkasse@11:28; Bor, Nová Hospoda, rozc.I@11:52; Benešovice@12:00; Stříbro, Milíkov, rozc.@12:03; Stříbro, Západní předměstí@12:06; Stříbro, aut. st.@12:12; Stříbro, rozc.k nádr.@12:15; Kostelec, Ostrov, prům.zóna II@12:20; Plzeň, Domažlická Rondel@12:42; Plzeň, CAN Tylova@12:45; Plzeň, Mrakodrap@12:55; Plzeň, Terminál Hlavní Nádraží@13:00
+51 | Weiden, BAHNHOF | Plzeň, Terminál Hlavní Nádraží@14:00; Plzeň, CAN Tylova@14:10; Plzeň, Domažlická Rondel@14:18; Plzeň, Nová Hospoda@14:20; Vohenstrauß, Krankenkasse@15:10; Vohenstrauß, Hauptschule@15:14; Leuchtenberg, B 22@15:21; Irchenrieth, Spielplatz@15:26; Irchenrieth, Kirche@15:28; Irchenrieth, Post@15:29; Weiden, Naabwiesen@15:39; Weiden, ZOB@15:41; Weiden, Naabwiesen@15:43; Weiden, BAHNHOF@15:45
+4 | Plzeň, Terminál Hlavní Nádraží | Weiden, BAHNHOF@17:30; Weiden, Naabwiesen@17:32; Weiden, ZOB@17:37; Weiden, Josefskirche@17:39; Weiden, Finanzamt@17:41; Weiden, Kepler-Gymnasium@17:42; Weiden, Abzw Krumpes@17:43; Weiden, Fischerbergsiedlung@17:44; Tröglersricht, Abzw@17:45; Blockhütte, Abzw@17:46; Theisseil, Abzw@17:47; Letzau, Waldcafe@17:48; Letzau, Abzw@17:49; Sparrerwirtshaus@17:50; Zeßmannsrieth, Abzw@17:52; Erpetshof, Abzw@17:53; Waldau, Weiher@17:55; Altenstadt bei Vohenstrauß, Alte Schule@17:57; Vohenstrauß, Bahnhof Abzw@17:59; Vohenstrauß, Marktplatz@18:00; Vohenstrauß, Hauptschule@18:04; Vohenstrauß, Krankenkasse@18:06; Bor, Nová Hospoda, rozc.I@18:30; Benešovice@18:38; Stříbro, Milíkov, rozc.@18:41; Stříbro, Západní předměstí@19:44; Stříbro, aut. st.@19:50; Stříbro, rozc.k nádr.@19:53; Kostelec, Ostrov, prům.zóna II@19:58; Plzeň, Domažlická Rondel@20:18; Plzeň, CAN Tylova@20:26; Plzeň, Mrakodrap@20:30; Plzeň, Terminál Hlavní Nádraží@20:35
