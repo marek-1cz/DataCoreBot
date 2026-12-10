@@ -209,10 +209,6 @@ def api_mobilni_me():
 
 @mobilni_app_bp.route("/api/mobilni/desktop-lines")
 def api_mobilni_desktop_lines():
-    user, err = _check_mobile_auth()
-    if err:
-        return jsonify({"error": err[0]}), err[1]
-
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     linky_dir = os.path.join(curr_dir, "mobilni_linky")
     items = []
