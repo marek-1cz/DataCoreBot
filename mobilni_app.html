@@ -856,7 +856,7 @@ async function doSearch(q, list) {
   const hl = txt => { txt = String(txt || ''); const i = qq ? txt.toLowerCase().indexOf(qq) : -1; return i < 0 ? [txt] : [txt.slice(0, i), el('span', { class: 'lsi-match' }, txt.slice(i, i + qq.length)), txt.slice(i + qq.length)]; };
   try {
     if (qq) {
-      const [deskRes, gtfsRes] = await Promise.allSettled([api('/api/mobilni/desktop-lines'), api('/api/jr/search?q=' + encodeURIComponent(q.trim()))]);
+      const [deskRes, gtfsRes] = await Promise.allSettled([api('/api/mobilni/desktop-lines'), api('/api/mobilni/desktop-lines')]);
       if (my !== searchSeq) return;
       setChip('chip-srv', 'ok', '● Server online');
       const dLines = (deskRes.status === 'fulfilled' ? (deskRes.value.lines || []) : []).filter(l => (l.short + ' ' + (l.smer || '')).toLowerCase().includes(qq));
