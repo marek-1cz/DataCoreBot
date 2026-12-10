@@ -161,21 +161,20 @@ def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
     }
 
 
+def _is_mobile_request():
+    ua = (request.headers.get("User-Agent") or "").lower()
+    return any(k in ua for k in ("android", "iphone", "ipad", "ipod", "mobile", "opera mini", "windows phone"))
+
 @mobilni_app_bp.route("/mobilni-app")
 @mobilni_app_bp.route("/mobilni_app")
 def stranka_mobilni_app():
+    if not _is_mobile_request():
+        msg = "Tato funkce je podporována pouze pro Android, iOS (mobilní zařízení)."
+        render_err = _deps["render_error_page"]
+        if render_err:
+            return render_err(403, "Nepodporované zařízení", msg), 403
+        return Response(msg, status=403, mimetype="text/plain; charset=utf-8")
     try:
-        user, err = _check_mobile_auth()
-        if err:
-            kind, code = err
-            if kind == "unauth":
-                return redirect("/login?next=/mobilni-app", code=302)
-            msg = "Mobilní aplikace je zatím dostupná pouze pro roli BT (Beta Tester) a vyšší (DEV, SA)."
-            render_err = _deps["render_error_page"]
-            if render_err:
-                return render_err(403, "Přístup odepřen", msg), 403
-            return Response(msg, status=403, mimetype="text/plain; charset=utf-8")
-
         curr_dir = os.path.dirname(os.path.abspath(__file__))
         path = os.path.join(curr_dir, "mobilni_app.html")
         with open(path, "r", encoding="utf-8") as f:
@@ -196,12 +195,15 @@ def stranka_mobilni_app():
 @mobilni_app_bp.route("/api/mobilni/me")
 def api_mobilni_me():
     user, err = _check_mobile_auth()
+    if err and err[0] == "unauth":
+        return jsonify({"error": "unauth", "allowed": False}), 401
     if err:
-        return jsonify({"error": err[0]}), err[1]
+        return jsonify({"error": err[0], "allowed": False, "role": (user or {}).get("role")}), 200
     return jsonify({
         "nick": user.get("nick") or user.get("email") or "Uživatel",
         "role": user.get("role") or "BT",
         "discord_id": user.get("discord_id") or "",
+        "allowed": _user_can_access_mobile_app(user),
     })
 
 
