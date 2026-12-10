@@ -812,7 +812,7 @@ function addRecent(o) {
 }
 function setChip(id, cls, text) { const c = $(id); if (c) { c.className = 'chip ' + cls; c.textContent = text; } }
 function goFullscreen() { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); }
-function testSound() { unlockAudio(); playQueue([sys('gong')]); }
+
 function tile(ico, title, subtitle, cls, fn) {
   return el('button', { class: 'glass-btn tile ' + cls, onclick: fn }, el('span', { class: 'tile-ico' }, ico), el('span', { class: 'tile-txt' }, el('b', {}, title), el('small', {}, subtitle)));
 }
@@ -839,7 +839,7 @@ function showLineSearch() {
   left.push(el('div', { class: 'tile-grid' },
     tile('🚌', showAllGtfs ? 'ORIGINÁL LINKY' : 'VŠECHNY LINKY', showAllGtfs ? 'desktop s hlášením' : 'rozkliknout GTFS', 'gb-green', () => { showAllGtfs = !showAllGtfs; showLineSearch(); }),
     tile('⛶', 'CELÁ OBRAZOVKA', 'skrýt lišty', 'gb-emerald', goFullscreen),
-    tile('♪', 'TEST ZVUKU', 'gong', 'gb-yellow', testSound),
+    
     tile('⚙', 'NASTAVENÍ', 'tlačítka a zobrazení', '', showSettings)));
   const right = [], rec = loadRecent();
   if (rec.length) right.push(el('div', { class: 'sec-title' }, 'NAPOSLEDY POUŽITÉ'),
