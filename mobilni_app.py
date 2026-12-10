@@ -237,10 +237,6 @@ def api_mobilni_desktop_lines():
 
 @mobilni_app_bp.route("/api/mobilni/desktop-line")
 def api_mobilni_desktop_line():
-    user, err = _check_mobile_auth()
-    if err:
-        return jsonify({"error": err[0]}), err[1]
-
     fname = os.path.basename((request.args.get("file") or "").strip())
     if not fname or not fname.endswith(".txt"):
         return jsonify({"error": "Neplatný název souboru linky."}), 400
