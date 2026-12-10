@@ -3639,8 +3639,12 @@ window.openNotifModal = function(busId) {
     stopInp.onblur = () => { setTimeout(() => { stopAc.style.display = 'none'; }, 200); };
   }
   // Načti info o doručení (discord/email) z API
-  fetch('/api/notifications/delivery_info').then(r=>r.json()).then(d=>{
-    window._deliveryInfo = d;
+fetch('/api/notifications/delivery_info').then(r=>{
+  if(r.status===401){let w=document.getElementById('notif-login-btn-wrap');if(w)w.style.display='block';return null;}
+  return r.json();
+}).then(d=>{
+  if(!d) return;
+  window._deliveryInfo = d;
     let dd = document.getElementById('notif-delivery-discord');
     let de = document.getElementById('notif-delivery-email');
     let dn = document.getElementById('notif-delivery-none');
