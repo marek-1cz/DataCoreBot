@@ -1915,6 +1915,7 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
 
       <!-- Bus Info Badge -->
       <div id="notif-bus-info" style="background:rgba(124,58,237,0.12);border:1px solid rgba(124,58,237,0.35);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:#c4b5fd;"></div>
+<div id="notif-login-btn-wrap" style="display:none;margin-bottom:16px;text-align:center;"><a href="/login?next=/interaktivnimapa" style="display:inline-block;padding:10px 20px;background:#38bdf8;color:#0f172a;font-weight:bold;border-radius:8px;text-decoration:none;">Přihlásit se a založit notifikaci</a></div>
 
       <!-- Navigation Tabs -->
       <div style="display:flex;gap:8px;margin-bottom:18px;background:#0f172a;padding:4px;border-radius:10px;border:1px solid #334155;">
