@@ -714,7 +714,7 @@ function onStop() {
 }
 function onTerminate() {
   if (!ride) return;
-  if (terminateArmed > Date.now()) { log('jízda', 'ukončena'); ride = null; terminateArmed = 0; clearStop(); clearTimeout(classicT); saveRide(); render(); return; }
+  if (terminateArmed > Date.now()) { log('jízda', 'ukončena'); ride = null; terminateArmed = 0; clearStop(); clearTimeout(classicT); saveRide(); showLineSearch(); return; }
   terminateArmed = Date.now() + 3000; render(); setTimeout(render, 3050);
 }
 
