@@ -134,7 +134,7 @@ input{font-family:inherit}
 .dir-name{font-weight:900;font-size:15px;padding:6px 2px 0}
 
 
-.clock-text{left:89.5cqw;top:15.5cqh;font-size:8cqh;font-weight:bold;color:#035689;text-shadow:none;line-height:1}
+.clock-text{right:1.5cqw;top:15.5cqh;font-size:8cqh;font-weight:bold;color:#035689;text-shadow:none;line-height:1}
 #ah-indicator{display:none;background:var(--idpk-green);color:#fff;font-weight:900;font-size:12px;border-radius:5px;padding:2px 6px;letter-spacing:1px;animation:blinkAnim 1s infinite alternate}
 .big-drive-btn.sec{height:clamp(46px,11cqh,62px);font-size:15px}
 #btn-random-continue{display:none;background:#5ec8ff;color:#022;box-shadow:0 4px 0 #2b8fbf}
@@ -534,28 +534,6 @@ function unlockAudio() {
   try { AC = new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {}
   try { player.src = SILENT; const p = player.play(); if (p) p.then(() => player.pause()).catch(() => {}); } catch (e) {}
 }
-function synthChime() {
-  return new Promise(res => {
-    if (!AC) return res();
-    try {
-      const t = AC.currentTime;
-      [[880, 0], [660, .32]].forEach(([f, d]) => {
-        const o = AC.createOscillator(), g = AC.createGain();
-        o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(AC.destination);
-        g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.35, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + .6);
-        o.start(t + d); o.stop(t + d + .65);
-      });
-    } catch (e) {}
-    setTimeout(res, 950);
-  });
-}
-function speak(text) {
-  return new Promise(res => {
-    if (!CFG.tts || !('speechSynthesis' in window) || !text) return res();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'cs-CZ';
-    u.onend = u.onerror = () => res(); speechSynthesis.speak(u);
-  });
-}
 function playFile(url) {
   return new Promise((res, rej) => {
     const done = ok => { player.onended = player.onerror = null; ok ? res() : rej(); };
@@ -566,7 +544,7 @@ function playFile(url) {
 }
 async function playItem(it) {
   try { await playFile(it.url); }
-  catch (e) { log('zvuk', 'soubor nenalezen: ' + it.url); if (it.fallback === 'chime') await synthChime(); else if (it.fallback === 'tts') await speak(it.say); }
+  catch (e) { log('zvuk', 'soubor nenalezen: ' + it.url); }
 }
 function muted() { return !!(ride && ride.muted); }
 function setPlaying(v) { playing = v; $('audio-status-indicator').classList.toggle('on', v); }
@@ -640,6 +618,7 @@ function render() {
   const r = ride, main = $('smart-btn-main'), sub = $('smart-btn-sub'), btn = $('btn-announce'), ended = !!(r && r.phase === 'ended');
   btn.classList.toggle('announce-cooldown', busy());
   $('btn-manual-continue').style.display = ended ? 'flex' : 'none';
+  const bc = $('btn-ctrl'); if (bc) bc.style.display = r ? 'none' : '';
   btn.style.display = ended ? 'none' : 'flex';
   $('drive-stop-indicator').classList.toggle('on', !!(r && r.stopPressed));
   $('btn-stop').classList.toggle('armed', !!(r && r.stopPressed));
@@ -677,8 +656,16 @@ function renderMini() {
 function queueDoneSoon() { setTimeout(onQueueDone, 400); }
 function onQueueDone() { autoCd = false; if (aClassic && ride && ride.phase !== 'ended' && !startupWait) scheduleClassic(); render(); }
 
+function preloadRideSounds(stops) {
+  try {
+    const urls = new Set([sys('gong').url, sys('pz').url, sys('zz').url, sys('kz').url, sys('stop').url]);
+    (stops || []).forEach(st => urls.add(CFG.audioStops + (st.audio || CFG.audioTpl.replace('{slug}', slug(st.name)))));
+    urls.forEach(u => { const a = new Audio(); a.preload = 'auto'; a.src = u; a.load(); });
+  } catch (e) {}
+}
 function startRide(o) {
   ride = Object.assign({ idx: 0, phase: 'driving', stopPressed: false, muted: false }, o); addRecent(o); log('jízda', 'start: linka ' + o.line + ' → ' + o.dest + ' (' + (o.stops || []).length + ' zastávek)');
+  if (!muted()) preloadRideSounds(ride.stops);
   clearStop(); debounce = 0; startupWait = true; lastPanelKey = '';
   setTimeout(() => { startupWait = false; if (aClassic && ride) scheduleClassic(); }, 10000);
   saveRide(); render(); enterDrive();
@@ -988,7 +975,7 @@ function showDirs(line) {
 async function pickTrip(line, di, v) {
   openSheet('Spoj', el('div', { class: 'hint' }, 'Načítám spoje…'), { back: () => showDirs(line) });
   const wd = new Date().getDay(), day = wd === 0 ? 'sunday' : wd === 6 ? 'saturday' : 'weekday';
-  const noTimes = el('button', { class: 'glass-btn gb-yellow', onclick: () => startRide({ line: line.short, lineId: line.id, dest: v.to, stops: v.stops.map(s => ({ name: s.name, type: s.request ? 'z' : 'n', zone: '', time: '' })) }) }, 'Bez časů – jen zastávky trasy');
+  const noTimes = el('button', { class: 'glass-btn gb-yellow', onclick: () => startRide({ line: line.short, lineId: line.id, dest: v.to, muted: true, stops: v.stops.map(s => ({ name: s.name, type: s.request ? 'z' : 'n', zone: s.zone || '', time: '' })) }) }, 'Bez časů – jen zastávky trasy');
   try {
     const r = await api(`/api/jr/trips?line=${encodeURIComponent(line.id)}&dir=${di}&day=${day}&variant=${encodeURIComponent(v.id)}`);
     const trips = (r.trips || []).filter(t => t.stops && t.stops.length);
@@ -1009,7 +996,7 @@ async function pickTrip(line, di, v) {
       let focus = null;
       const cnodes = [el('div', { class: 'dir-name' }, formatStopName(start) + ' → ' + formatStopName(dst))];
       items.forEach(it => {
-        const b = el('button', { class: 'link-suggestion-item', onclick: () => startRide({ line: line.short, lineId: line.id, dest: dst, stops: it.segStops }) },
+        const b = el('button', { class: 'link-suggestion-item', onclick: () => startRide({ line: line.short, lineId: line.id, dest: dst, muted: true, stops: it.segStops }) },
           el('span', { class: 'lsi-badge' }, it.dep || it.t.dep_time),
           el('span', { class: 'lsi-meta' }, el('span', {}, 'odjezd ' + formatStopName(start)), el('small', {}, 'příj. ' + it.arr + (it.t.today ? '' : ' · dnes nejede') + (it.t.note ? ' · ' + it.t.note : ''))));
         if (!focus && it.dep >= hhmm) focus = b;
