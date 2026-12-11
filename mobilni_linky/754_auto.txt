@@ -2,16 +2,53 @@ GTSF-DATA
 Linka: 490754
 
 Zastávky:
-Tachov, Urbanity Campus = Tc_Urb_Cam | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, ČSAD = Tc_CSAD | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Tachov, mlékárna = tach_mlek | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Tachov, Urbanity Campus = Tc_Urb_Cam | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Tachov, ČSAD = Tc_CSAD | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Tachov, mlékárna = tach_mlek | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
 Tachov, aut.nádr = Tc_aut_nadr | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, BHS = Tc_BHS | Display: Tachov, BHS | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Ctiboř = Ctibor | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Halže, u školy = Halz_skol | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Halže = Halze | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Halže, Horní Výšina = Halz_H_Vys | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Tachov, BHS = Tc_BHS | Display: Tachov, BHS | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Ctiboř = Ctibor | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Halže, u školy = Halz_skol | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Halže = Halze | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Halže, Horní Výšina = Halz_H_Vys | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
 Obora, Dolní Výšina, rozc. = Halz_D_V_rozc | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Halže, Branka = Hal_Branka | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, poliklinika = Tc_pol | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Halže, Branka = Hal_Branka | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Tachov, poliklinika = Tc_pol | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Spoje:
+1 | Halže | Tachov, autobusové nádraží@05:26; Tachov, BHS@05:28; Halže, u školy@05:33; Halže@05:35
+2 | Tachov, Urbanity Campus | Halže@05:05; Halže, u školy@05:07; Ctiboř@05:11; Tachov, BHS@05:15; Tachov, autobusové nádraží@05:17; Tachov, u Rybeny@05:20; Tachov, mlékárna@05:23; Tachov, ČSAD@05:24; Tachov, Urbanity Campus@05:26
+3 | Halže, Branka | Tachov, Urbanity Campus@06:08; Tachov, ČSAD@06:09; Tachov, mlékárna@06:10; Tachov, u Rybeny@06:12; Tachov, autobusové nádraží@06:14; Tachov, BHS@06:16; Ctiboř@06:21; Halže, u školy@06:24; Halže@06:26; Halže, Horní Výšina@06:30; Obora, Dolní Výšina, rozcestí@06:33; Halže, Branka@06:35
+4 | Tachov, u Rybeny | Halže@05:37; Halže, u školy@05:39; Ctiboř@05:43; Tachov, BHS@05:47; Tachov, autobusové nádraží@05:49; Tachov, poliklinika@05:51; Tachov, u Rybeny@05:53
+5 | Halže | Tachov, autobusové nádraží@06:05; Tachov, BHS@06:07; Halže, u školy@06:12; Halže@06:14
+6 | Tachov, u Rybeny | Halže@06:20; Halže, u školy@06:22; Ctiboř@06:26; Tachov, BHS@06:30; Tachov, autobusové nádraží@06:32; Tachov, poliklinika@06:34; Tachov, u Rybeny@06:36
+7 | Halže | Tachov, autobusové nádraží@07:06; Tachov, BHS@07:07; Ctiboř@07:12; Halže, u školy@07:18; Halže@07:20
+8 | Tachov, autobusové nádraží | Halže, Branka@06:40; Obora, Dolní Výšina, rozcestí@06:41; Halže, Horní Výšina@06:43; Halže@06:48; Halže, u školy@06:50; Ctiboř@06:55; Tachov, BHS@06:59; Tachov, autobusové nádraží@07:01
+9 | Halže | Tachov, u Rybeny@13:05; Tachov, poliklinika@13:06; Tachov, autobusové nádraží@13:10; Tachov, BHS@13:12; Ctiboř@13:16; Halže, u školy@13:20; Halže@13:23
+10 | Tachov, u Rybeny | Halže@07:22; Halže, u školy@07:27; Ctiboř@07:33; Tachov, BHS@07:38; Tachov, autobusové nádraží@07:40; Tachov, poliklinika@07:41; Tachov, u Rybeny@07:43
+11 | Halže, Branka | Tachov, Urbanity Campus@14:06; Tachov, ČSAD@14:07; Tachov, mlékárna@14:08; Tachov, u Rybeny@14:10; Tachov, poliklinika@14:12; Tachov, autobusové nádraží@14:17; Tachov, BHS@14:19; Ctiboř@14:23; Halže, u školy@14:28; Halže@14:30; Halže, Horní Výšina@14:34; Obora, Dolní Výšina, rozcestí@14:37; Halže, Branka@14:40
+12 | Tachov, Urbanity Campus | Halže@13:30; Halže, u školy@13:32; Ctiboř@13:36; Tachov, BHS@13:40; Tachov, autobusové nádraží@13:42; Tachov, u Rybeny@13:45; Tachov, mlékárna@13:48; Tachov, ČSAD@13:49; Tachov, Urbanity Campus@13:51
+13 | Halže | Tachov, u Rybeny@15:05; Tachov, poliklinika@15:06; Tachov, autobusové nádraží@15:10; Tachov, BHS@15:12; Ctiboř@15:16; Halže, u školy@15:20; Halže@15:23
+14 | Tachov, autobusové nádraží | Halže, Branka@14:43; Obora, Dolní Výšina, rozcestí@14:44; Halže, Horní Výšina@14:46; Halže@14:51; Halže, u školy@14:53; Ctiboř@14:57; Tachov, BHS@15:01; Tachov, autobusové nádraží@15:03
+15 | Halže, Branka | Tachov, u Rybeny@16:08; Tachov, poliklinika@16:09; Tachov, autobusové nádraží@16:13; Tachov, BHS@16:15; Ctiboř@16:19; Halže, u školy@16:23; Halže@16:25; Halže, Horní Výšina@16:29; Obora, Dolní Výšina, rozcestí@16:32; Halže, Branka@16:34
+16 | Tachov, u Rybeny | Halže@15:40; Halže, u školy@15:42; Ctiboř@15:46; Tachov, BHS@15:50; Tachov, autobusové nádraží@15:52; Tachov, u Rybeny@15:56
+17 | Halže | Tachov, u Rybeny@17:05; Tachov, poliklinika@17:06; Tachov, autobusové nádraží@17:10; Tachov, BHS@17:12; Ctiboř@17:16; Halže, u školy@17:20; Halže@17:23
+18 | Tachov, u Rybeny | Halže, Branka@16:36; Obora, Dolní Výšina, rozcestí@16:37; Halže, Horní Výšina@16:39; Halže@16:44; Halže, u školy@16:46; Ctiboř@16:50; Tachov, BHS@16:54; Tachov, autobusové nádraží@16:56; Tachov, u Rybeny@16:59
+19 | Halže | Tachov, Urbanity Campus@18:06; Tachov, ČSAD@18:07; Tachov, mlékárna@18:08; Tachov, u Rybeny@18:10; Tachov, poliklinika@18:12; Tachov, autobusové nádraží@18:16; Tachov, BHS@18:18; Ctiboř@18:22; Halže, u školy@18:26; Halže@18:29
+20 | Tachov, Urbanity Campus | Halže@17:25; Halže, u školy@17:27; Ctiboř@17:31; Tachov, BHS@17:35; Tachov, autobusové nádraží@17:37; Tachov, u Rybeny@17:40; Tachov, mlékárna@17:43; Tachov, ČSAD@17:44; Tachov, Urbanity Campus@17:46
+21 | Halže | Tachov, u Rybeny@10:10; Tachov, poliklinika@10:11; Tachov, autobusové nádraží@10:14; Tachov, BHS@10:16; Ctiboř@10:20; Halže, u školy@10:24; Halže@10:27
+22 | Tachov, u Rybeny | Halže@10:40; Halže, u školy@10:42; Ctiboř@10:46; Tachov, BHS@10:50; Tachov, autobusové nádraží@10:52; Tachov, poliklinika@10:54; Tachov, u Rybeny@10:57
+23 | Halže | Tachov, autobusové nádraží@22:42; Tachov, BHS@22:44; Ctiboř@22:48; Halže, u školy@22:52; Halže@22:54
+24 | Tachov, autobusové nádraží | Halže@22:55; Halže, u školy@22:57; Tachov, BHS@23:02; Tachov, autobusové nádraží@23:04
+101 | Halže | Tachov, autobusové nádraží@10:15; Tachov, BHS@10:17; Ctiboř@10:21; Halže, u školy@10:25; Halže@10:27
+102 | Tachov, autobusové nádraží | Halže@06:20; Halže, u školy@06:22; Ctiboř@06:26; Tachov, BHS@06:30; Tachov, autobusové nádraží@06:32
+103 | Halže | Tachov, autobusové nádraží@16:15; Tachov, BHS@16:17; Ctiboř@16:21; Halže, u školy@16:25; Halže@16:27
+104 | Tachov, autobusové nádraží | Halže@12:28; Halže, u školy@12:30; Tachov, BHS@12:35; Tachov, autobusové nádraží@12:37
+105 | Halže | Tachov, autobusové nádraží@18:25; Tachov, BHS@18:27; Ctiboř@18:31; Halže, u školy@18:35; Halže@18:37
+106 | Tachov, autobusové nádraží | Halže@16:28; Halže, u školy@16:30; Tachov, BHS@16:35; Tachov, autobusové nádraží@16:37
+107 | Halže | Tachov, autobusové nádraží@08:15; Tachov, BHS@08:17; Ctiboř@08:21; Halže, u školy@08:25; Halže@08:27
+108 | Tachov, autobusové nádraží | Halže@08:28; Halže, u školy@08:30; Tachov, BHS@08:35; Tachov, autobusové nádraží@08:37
+109 | Halže | Tachov, autobusové nádraží@12:15; Tachov, BHS@12:17; Ctiboř@12:21; Halže, u školy@12:25; Halže@12:27
+110 | Tachov, autobusové nádraží | Halže@10:28; Halže, u školy@10:30; Tachov, BHS@10:35; Tachov, autobusové nádraží@10:37
+111 | Halže | Tachov, autobusové nádraží@06:10; Tachov, BHS@06:12; Halže, u školy@06:17; Halže@06:19
+112 | Tachov, autobusové nádraží | Halže@18:38; Halže, u školy@18:40; Tachov, BHS@18:45; Tachov, autobusové nádraží@18:47

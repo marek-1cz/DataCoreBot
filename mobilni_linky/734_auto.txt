@@ -7,6 +7,19 @@ Stříbro,,pošta = str_pos | Display:  | Tarifní zona:  | Čas:  | Další zna
 Stříbro,žel.st. = str_zel_st | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
 Stříbro,aut.st. = str_aut_st | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Stříbro,záv. = str_zav | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Stříbro, Těchlovice = str_tech | Display:  | Tarifní zona:  | Čas:  | Další znaky:
+Stříbro, Těchlovice = str_tech | Display:  | Tarifní zona: 123 | Čas:  | Další znaky:
 Stříbro,Otročín = str_otr | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Svojšín = svoj | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Svojšín = svoj | Display:  | Tarifní zona: 124 | Čas:  | Další znaky: 
+Spoje:
+1 | Svojšín | Stříbro, autobusová stanice@04:51; Stříbro, záv.@04:52; Stříbro, Těchlovice@04:55; Stříbro, Otročín@04:59; Svojšín@05:03
+2 | Stříbro, autobusová stanice | Svojšín@05:16; Stříbro, Otročín@05:20; Stříbro, Těchlovice@05:24; Stříbro, záv.@05:26; Stříbro, autobusová stanice@05:29
+3 | Svojšín | Stříbro, autobusová stanice@07:15; Stříbro, záv.@07:16; Stříbro, Těchlovice@07:19; Stříbro, Otročín@07:23; Svojšín@07:27
+4 | Stříbro, Gymnázium | Svojšín@07:30; Stříbro, Otročín@07:34; Stříbro, Těchlovice@07:38; Stříbro, záv.@07:40; Stříbro, autobusová stanice@07:45; Stříbro, pošta@07:46; Stříbro, Gymnázium@07:49
+5 | Svojšín | Stříbro, autobusová stanice@14:20; Stříbro, záv.@14:21; Stříbro, Těchlovice@14:24; Stříbro, Otročín@14:28; Svojšín@14:32
+6 | Stříbro, autobusová stanice | Svojšín@07:30; Stříbro, Otročín@07:34; Stříbro, Těchlovice@07:38; Stříbro, záv.@07:40; Stříbro, autobusová stanice@07:43
+7 | Svojšín | Stříbro, autobusová stanice@05:40; Stříbro, záv.@05:41; Stříbro, Těchlovice@05:44; Stříbro, Otročín@05:48; Svojšín@05:52
+8 | Stříbro, autobusová stanice | Svojšín@14:50; Stříbro, Otročín@14:54; Stříbro, Těchlovice@14:58; Stříbro, záv.@15:00; Stříbro, autobusová stanice@15:03
+9 | Svojšín | Stříbro, autobusová stanice@15:30; Stříbro, záv.@15:31; Stříbro, Těchlovice@15:34; Stříbro, Otročín@15:38; Svojšín@15:42
+10 | Stříbro, autobusová stanice | Svojšín@05:56; Stříbro, Otročín@06:00; Stříbro, Těchlovice@06:04; Stříbro, záv.@06:06; Stříbro, autobusová stanice@06:08
+12 | Stříbro, autobusová stanice | Svojšín@15:50; Stříbro, Otročín@15:54; Stříbro, Těchlovice@15:58; Stříbro, záv.@16:00; Stříbro, autobusová stanice@16:03
+14 | Stříbro, Gymnázium | Stříbro, autobusová stanice@07:37; Stříbro, pošta@07:40; Stříbro, Gymnázium@07:43

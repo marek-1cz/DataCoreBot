@@ -6,10 +6,10 @@ Stříbro,aut.st. = str_aut_st | Display:  | Tarifní zona:  | Čas:  | Další 
 Stříbro, rest. Plzeňka = str_res_plz | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
 Stříbro, rozc. k nádraží = Str_rozc_nadr | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Vranov, Svinná, rozc. = Vran_Svinn_rozc | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Stříbro, Siemens = Str_Siemens | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Sytno = Sytno | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Sulislav, U parčíku = sul_u_par | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Hněvnice = hnev | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Stříbro, Siemens = Str_Siemens | Display:  | Tarifní zona: 123 | Čas:  | Další znaky: ZZ
+Sytno = Sytno | Display:  | Tarifní zona: 123 | Čas:  | Další znaky:
+Sulislav, U parčíku = sul_u_par | Display:  | Tarifní zona: 123 | Čas:  | Další znaky:
+Hněvnice = hnev | Display:  | Tarifní zona: 102 | Čas:  | Další znaky: 
 Heřmanova Huť,Vlkýš = her_h_vlk | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Stříbro,zel.st. = str_zel_st | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
 Kladruby,Vrbice,rozc. = kla_vrb_rozc | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
@@ -21,15 +21,24 @@ Kostelec,Ostrov,prům.zóna II = kos_ost_prum_zon_2 | Display:  | Tarifní zona:
 Kostelec,Popov,rozc. = kos_pop_rozc | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Heřmanova Huť,Horní Sekyřany = her_h_h_sek | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Heřmanova Huť,Dolní Sekyřany = her_h_d_sek | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Přehýšov = prehysov | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Heřmanova Huť = her_h | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Přehýšov = prehysov | Display:  | Tarifní zona: 102 | Čas:  | Další znaky: 
+Heřmanova Huť = her_h | Display:  | Tarifní zona: 102 | Čas:  | Další znaky: 
 Kotovice,Nový = koto_novy | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Kotovice = koto | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Kotovice, u rybníka = koto | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Stod, u hliniště = stod__hlin | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Stod, Kotovická = stod_koto | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
+Kotovice = koto | Display:  | Tarifní zona: 103 | Čas:  | Další znaky: 
+Kotovice, u rybníka = koto | Display:  | Tarifní zona: 103 | Čas:  | Další znaky: 
+Stod, u hliniště = stod__hlin | Display:  | Tarifní zona: 103 | Čas:  | Další znaky: ZZ
+Stod, Kotovická = stod_koto | Display:  | Tarifní zona: 103 | Čas:  | Další znaky: ZZ
 Stod, žel.st. = stod_zel_st | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Stod, Nádražní = stod_nadr | Display:  | Tarifní zona:  | Čas:  | Další znaky:  
+Stod, Nádražní = stod_nadr | Display:  | Tarifní zona: 103 | Čas:  | Další znaky:  
 Stod, u nem. = stod_u_nem | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-
-
+Spoje:
+1 | Stod, železniční stanice | Stříbro, autobusová stanice@07:40; Stříbro, restaurace Plzeňka@07:44; Stříbro, železniční stanice@07:45; Kladruby, Vrbice, rozcestí@; Kladruby, mlýn@; Kladruby, Zadní@07:51; Kladruby, u školy@07:53; Kladruby, Žďár@07:56; Kostelec, Ostrov, průmyslová zóna II@07:58; Kostelec, Popov, rozcestí@08:00; Heřmanova Huť, Horní Sekyřany@08:01; Heřmanova Huť@08:03; Heřmanova Huť, Horní Sekyřany@08:05; Heřmanova Huť, Dolní Sekyřany@08:07; Přehýšov@08:09; Kotovice, Nový@08:12; Kotovice@08:13; Kotovice, u rybníka@08:14; Stod, u hliniště@08:16; Stod, Kotovická@08:18; Stod, železniční stanice@08:20
+2 | Stříbro, autobusová stanice | Stod, železniční stanice@11:57; Stod, Kotovická@11:59; Stod, u hliniště@12:01; Kotovice, u rybníka@12:04; Kotovice@12:05; Kotovice, Nový@12:07; Přehýšov@12:10; Heřmanova Huť, Dolní Sekyřany@12:12; Heřmanova Huť, Horní Sekyřany@12:14; Heřmanova Huť@12:16; Heřmanova Huť, Horní Sekyřany@12:18; Kostelec, Popov, rozcestí@12:19; Kostelec, Ostrov, průmyslová zóna II@12:21; Kladruby, Žďár@; Kladruby, u školy@12:25; Kladruby, Zadní@12:27; Kladruby, mlýn@; Kladruby, Vrbice, rozcestí@; Stříbro, restaurace Plzeňka@12:32; Stříbro, autobusová stanice@12:36
+3 | Stod, železniční stanice | Stříbro, autobusová stanice@15:10; Vranov, Svinná, rozcestí@15:16; Stříbro, Siemens@15:18; Sytno@15:20; Sulislav, U parčíku@15:23; Hněvnice@15:29; Heřmanova Huť, Vlkýš@15:31; Heřmanova Huť@15:34; Heřmanova Huť, Horní Sekyřany@15:36; Heřmanova Huť, Dolní Sekyřany@15:38; Přehýšov@15:40; Kotovice, Nový@15:43; Kotovice@15:44; Kotovice, u rybníka@15:45; Stod, u hliniště@15:47; Stod, Kotovická@15:49; Stod, železniční stanice@15:51
+4 | Stříbro, autobusová stanice | Stod, železniční stanice@17:57; Stod, Kotovická@17:59; Stod, u hliniště@18:01; Kotovice, u rybníka@18:04; Kotovice@18:05; Kotovice, Nový@18:07; Přehýšov@18:10; Heřmanova Huť, Dolní Sekyřany@18:12; Heřmanova Huť, Horní Sekyřany@18:14; Heřmanova Huť@18:16; Heřmanova Huť, Horní Sekyřany@18:18; Kostelec, Popov, rozcestí@18:19; Kostelec, Ostrov, průmyslová zóna II@18:21; Kladruby, Žďár@; Kladruby, u školy@18:25; Kladruby, Zadní@18:27; Kladruby, mlýn@; Kladruby, Vrbice, rozcestí@; Stříbro, restaurace Plzeňka@18:32; Stříbro, autobusová stanice@18:36
+5 | Heřmanova Huť | Stříbro, autobusová stanice@16:15; Stříbro, restaurace Plzeňka@16:19; Kladruby, Vrbice, rozcestí@16:22; Kladruby, mlýn@16:23; Kladruby, Zadní@16:26; Kladruby, u školy@16:28; Kladruby, Žďár@16:31; Kostelec, Ostrov, průmyslová zóna II@16:33; Kostelec, Popov, rozcestí@16:35; Heřmanova Huť, Horní Sekyřany@16:36; Heřmanova Huť@16:38
+6 | Stříbro, autobusová stanice | Heřmanova Huť@05:00; Heřmanova Huť, Vlkýš@05:02; Hněvnice@05:05; Sulislav, U parčíku@05:10; Sytno@05:13; Stříbro, Siemens@05:15; Stříbro, rozcestí k nádr.@05:17; Stříbro, autobusová stanice@05:20
+7 | Heřmanova Huť | Stříbro, autobusová stanice@18:40; Stříbro, restaurace Plzeňka@18:44; Stříbro, železniční stanice@18:45; Kladruby, Vrbice, rozcestí@18:48; Kladruby, mlýn@18:49; Kladruby, Zadní@18:52; Kladruby, u školy@18:54; Kladruby, Žďár@18:57; Kostelec, Ostrov, průmyslová zóna II@18:59; Kostelec, Popov, rozcestí@19:01; Heřmanova Huť, Horní Sekyřany@19:02; Heřmanova Huť@19:04
+8 | Stříbro, autobusová stanice | Heřmanova Huť@16:40; Heřmanova Huť, Vlkýš@16:42; Hněvnice@16:45; Sulislav, U parčíku@16:50; Sytno@16:53; Stříbro, Siemens@16:55; Stříbro, rozcestí k nádr.@16:57; Stříbro, autobusová stanice@17:00
+1 | Stod, u nemocnice | Stříbro, autobusová stanice@07:40; Stříbro, restaurace Plzeňka@07:44; Stříbro, železniční stanice@07:45; Kladruby, Vrbice, rozcestí@; Kladruby, mlýn@; Kladruby, Zadní@07:51; Kladruby, u školy@07:53; Kladruby, Žďár@07:56; Kostelec, Ostrov, průmyslová zóna II@07:58; Kostelec, Popov, rozcestí@08:00; Heřmanova Huť, Horní Sekyřany@08:01; Heřmanova Huť@08:03; Heřmanova Huť, Horní Sekyřany@08:05; Heřmanova Huť, Dolní Sekyřany@08:07; Přehýšov@08:09; Kotovice, Nový@08:12; Kotovice@08:13; Kotovice, u rybníka@08:14; Stod, u hliniště@08:16; Stod, Kotovická@08:18; Stod, železniční stanice@08:20; Stod, Nádražní@08:21; Stod, u nemocnice@08:23
+2 | Stříbro, autobusová stanice | Stod, u nemocnice@11:55; Stod, Nádražní@11:56; Stod, železniční stanice@11:57; Stod, Kotovická@11:59; Stod, u hliniště@12:01; Kotovice, u rybníka@12:04; Kotovice@12:05; Kotovice, Nový@12:07; Přehýšov@12:10; Heřmanova Huť, Dolní Sekyřany@12:12; Heřmanova Huť, Horní Sekyřany@12:14; Heřmanova Huť@12:16; Heřmanova Huť, Horní Sekyřany@12:18; Kostelec, Popov, rozcestí@12:19; Kostelec, Ostrov, průmyslová zóna II@12:21; Kladruby, Žďár@; Kladruby, u školy@12:25; Kladruby, Zadní@12:27; Kladruby, mlýn@; Kladruby, Vrbice, rozcestí@; Stříbro, restaurace Plzeňka@12:32; Stříbro, autobusová stanice@12:36

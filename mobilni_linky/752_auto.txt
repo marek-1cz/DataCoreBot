@@ -2,23 +2,44 @@ GTSF-DATA
 Linka: 490752
 
 Zastávky:
-Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
 Tachov, aut.nádr = Tc_aut_nadr | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, poliklinika = Tc_Pol | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, Prokopa Velikého = Tc_Prokop | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Tachov, Světce, lesní správa = Tc_Sv_les | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Tachov, Světce = Tc_Sv | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Halže, Svobodka, úpravna vody = Halz_Svo_upr | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Halže, Svobodka = Halz_Svobodka | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Tachov, poliklinika = Tc_Pol | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Tachov, Prokopa Velikého = Tc_Prokop | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Tachov, Světce, lesní správa = Tc_Sv_les | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Tachov, Světce = Tc_Sv | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Halže, Svobodka, úpravna vody = Halz_Svo_upr | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Halže, Svobodka = Halz_Svobodka | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
 Obora, Dolní Výšina, v.n.Lučina = Obor_D_V_Luc | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Obora, samoty = Obor_samoty | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Obora = Obora | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Obora, škola = Obor_skola | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Obora, mlýn = Obor_Mlyn | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Milíře = Milire | Display:  | Tarifní zona:  | Čas:  | Další znaky:
+Obora, samoty = Obor_samoty | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Obora = Obora | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Obora, škola = Obor_skola | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
+Obora, mlýn = Obor_Mlyn | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Milíře = Milire | Display:  | Tarifní zona: 127 | Čas:  | Další znaky:
 Milíře, háj = Milir_haj | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Milíře, Zadní Milíře = Milir_Z_M | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, BHS = Tc_BHS | Display: Tachov, BHS  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Ctiboř = Ctibor | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Halže, u školy = Halz_skol | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Halže = Halze | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Milíře, Zadní Milíře = Milir_Z_M | Display:  | Tarifní zona: 127 | Čas:  | Další znaky: 
+Tachov, BHS = Tc_BHS | Display: Tachov, BHS  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Ctiboř = Ctibor | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Halže, u školy = Halz_skol | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Halže = Halze | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Spoje:
+1 | Milíře, Zadní Milíře | Tachov, autobusové nádraží@04:30; Tachov, u Rybeny@04:32; Tachov, Mýto@04:37; Milíře@04:41; Milíře, hájenka@04:43; Milíře, Zadní Milíře@04:45
+2 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@04:50; Milíře, hájenka@04:51; Milíře@04:54; Obora, mlýn@04:57; Obora, škola@; Obora@04:59; Obora, škola@05:00; Obora, samoty@05:01; Obora, Dolní Výšina, v. n. Lučina@05:03; Halže, Svobodka@05:06; Halže, Svobodka, úpravna vody@05:08; Tachov, Světce@05:10; Tachov, Světce, lesní správa@05:12; Tachov, Prokopa Velikého@05:14; Tachov, u Rybeny@05:16; Tachov, poliklinika@05:17; Tachov, autobusové nádraží@05:19
+3 | Milíře, Zadní Milíře | Tachov, autobusové nádraží@06:45; Tachov, u Rybeny@06:47; Tachov, Mýto@06:52; Milíře@06:56; Milíře, hájenka@06:58; Milíře, Zadní Milíře@07:00
+4 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@07:05; Milíře, hájenka@07:06; Milíře@07:09; Obora, mlýn@07:14; Obora, škola@; Obora@07:18; Obora, škola@07:19; Obora, samoty@07:20; Obora, Dolní Výšina, v. n. Lučina@07:22; Halže, Svobodka@07:27; Halže, Svobodka, úpravna vody@07:29; Tachov, Světce@07:32; Tachov, Světce, lesní správa@07:34; Tachov, Prokopa Velikého@07:36; Tachov, u Rybeny@07:38; Tachov, poliklinika@07:39; Tachov, autobusové nádraží@07:41
+5 | Halže, Svobodka | Tachov, autobusové nádraží@07:48; Tachov, u Rybeny@07:51; Tachov, Prokopa Velikého@07:54; Tachov, Světce, lesní správa@07:56; Tachov, Světce@07:58; Halže, Svobodka, úpravna vody@08:01; Halže, Svobodka@08:03
+6 | Tachov, autobusové nádraží | Halže, Svobodka@08:05; Halže@08:10; Halže, u školy@08:12; Ctiboř@08:18; Tachov, BHS@08:22; Tachov, autobusové nádraží@08:24
+7 | Tachov, Světce | Tachov, autobusové nádraží@07:35; Tachov, u Rybeny@07:38; Tachov, Prokopa Velikého@07:41; Tachov, Světce, lesní správa@07:43; Tachov, Světce@07:45
+8 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@10:38; Milíře, hájenka@10:39; Milíře@10:41; Obora, mlýn@10:44; Obora, samoty@10:45; Obora, Dolní Výšina, v. n. Lučina@10:47; Halže, Svobodka@10:50; Halže, Svobodka, úpravna vody@10:52; Tachov, Světce@10:55; Tachov, Světce, lesní správa@10:57; Tachov, Prokopa Velikého@10:59; Tachov, u Rybeny@11:01; Tachov, autobusové nádraží@11:04
+9 | Milíře, Zadní Milíře | Tachov, autobusové nádraží@10:07; Tachov, u Rybeny@10:10; Tachov, Prokopa Velikého@10:13; Tachov, Světce, lesní správa@10:15; Tachov, Světce@10:16; Halže, Svobodka, úpravna vody@10:19; Halže, Svobodka@10:20; Obora, Dolní Výšina, v. n. Lučina@10:23; Obora, samoty@10:24; Obora, škola@; Obora@10:26; Obora, škola@10:27; Obora, mlýn@10:29; Milíře@10:33; Milíře, hájenka@10:35; Milíře, Zadní Milíře@10:37
+10 | Tachov, autobusové nádraží | Tachov, Světce@07:47; Tachov, Světce, lesní správa@07:48; Tachov, Prokopa Velikého@07:50; Tachov, poliklinika@07:52; Tachov, autobusové nádraží@07:54
+11 | Milíře, Zadní Milíře | Tachov, autobusové nádraží@14:07; Tachov, u Rybeny@14:10; Tachov, Prokopa Velikého@14:13; Tachov, Světce, lesní správa@14:15; Tachov, Světce@14:16; Halže, Svobodka, úpravna vody@14:19; Halže, Svobodka@14:20; Obora, Dolní Výšina, v. n. Lučina@14:23; Obora, samoty@14:24; Obora, škola@; Obora@14:26; Obora, škola@14:27; Obora, mlýn@14:29; Milíře@14:33; Milíře, hájenka@14:35; Milíře, Zadní Milíře@14:37
+12 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@14:38; Milíře, hájenka@14:39; Milíře@14:41; Obora, mlýn@14:44; Obora, samoty@14:45; Obora, Dolní Výšina, v. n. Lučina@14:47; Halže, Svobodka@14:50; Halže, Svobodka, úpravna vody@14:52; Tachov, Světce@14:55; Tachov, Světce, lesní správa@14:57; Tachov, Prokopa Velikého@14:59; Tachov, u Rybeny@15:01; Tachov, autobusové nádraží@15:04
+13 | Milíře, Zadní Milíře | Tachov, autobusové nádraží@12:07; Tachov, u Rybeny@12:10; Tachov, Prokopa Velikého@12:13; Tachov, Světce, lesní správa@12:15; Tachov, Světce@12:16; Halže, Svobodka, úpravna vody@12:19; Halže, Svobodka@12:20; Obora, Dolní Výšina, v. n. Lučina@12:23; Obora, samoty@12:24; Obora, škola@; Obora@12:26; Obora, škola@12:27; Obora, mlýn@12:29; Milíře@12:33; Milíře, hájenka@12:35; Milíře, Zadní Milíře@12:37
+14 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@12:38; Milíře, hájenka@12:39; Milíře@12:41; Tachov, Mýto@12:45; Tachov, u Rybeny@12:50; Tachov, poliklinika@12:51; Tachov, autobusové nádraží@12:53
+15 | Milíře, Zadní Milíře | Tachov, autobusové nádraží@15:10; Tachov, u Rybeny@15:13; Tachov, Prokopa Velikého@15:16; Tachov, Světce, lesní správa@15:18; Tachov, Světce@15:19; Halže, Svobodka, úpravna vody@15:22; Halže, Svobodka@15:23; Obora, Dolní Výšina, v. n. Lučina@15:26; Obora, samoty@15:27; Obora, škola@; Obora@15:29; Obora, škola@15:30; Obora, mlýn@15:32; Milíře@15:36; Milíře, hájenka@15:38; Milíře, Zadní Milíře@15:40
+16 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@15:41; Milíře, hájenka@15:42; Milíře@15:44; Obora, mlýn@15:47; Obora, samoty@15:48; Obora, Dolní Výšina, v. n. Lučina@15:50; Halže, Svobodka@15:53; Halže, Svobodka, úpravna vody@15:55; Tachov, Světce@15:58; Tachov, Světce, lesní správa@16:00; Tachov, Prokopa Velikého@16:02; Tachov, u Rybeny@16:04; Tachov, autobusové nádraží@16:07
+17 | Milíře, Zadní Milíře | Tachov, autobusové nádraží@17:40; Tachov, u Rybeny@17:42; Tachov, Prokopa Velikého@17:44; Tachov, Světce, lesní správa@17:46; Tachov, Světce@17:47; Halže, Svobodka, úpravna vody@17:50; Halže, Svobodka@17:51; Obora, Dolní Výšina, v. n. Lučina@17:54; Obora, samoty@17:55; Obora, škola@; Obora@17:57; Obora, škola@17:58; Obora, mlýn@18:00; Milíře@18:04; Milíře, hájenka@18:06; Milíře, Zadní Milíře@18:08
+18 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@18:10; Milíře, hájenka@18:11; Milíře@18:14; Obora, mlýn@18:17; Obora, samoty@18:18; Obora, Dolní Výšina, v. n. Lučina@18:20; Halže, Svobodka@18:23; Halže@18:28; Halže, u školy@18:30; Ctiboř@18:36; Tachov, BHS@18:40; Tachov, autobusové nádraží@18:42
+8 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@10:38; Milíře, hájenka@10:39; Milíře@10:41; Obora, mlýn@10:44; Obora, samoty@10:45; Obora, Dolní Výšina, v. n. Lučina@10:47; Halže, Svobodka@10:50; Halže, Svobodka, úpravna vody@10:52; Tachov, Světce@10:54; Tachov, Světce, lesní správa@10:56; Tachov, Prokopa Velikého@10:58; Tachov, u Rybeny@11:00; Tachov, autobusové nádraží@11:03
+16 | Tachov, autobusové nádraží | Milíře, Zadní Milíře@15:41; Milíře, hájenka@15:42; Milíře@15:44; Obora, mlýn@15:47; Obora, samoty@15:48; Obora, Dolní Výšina, v. n. Lučina@15:50; Halže, Svobodka@15:53; Halže, Svobodka, úpravna vody@15:55; Tachov, Světce@15:57; Tachov, Světce, lesní správa@15:59; Tachov, Prokopa Velikého@16:01; Tachov, u Rybeny@16:03; Tachov, autobusové nádraží@16:06

@@ -2,8 +2,35 @@ GTSF-DATA
 Linka: 490749
 
 Zastávky:
-Tachov, u letiště = Tc_letiste | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Dlouhý Újezd = Dlou_U | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, poliklinika = Tc_pol | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Tachov, u letiště = Tc_letiste | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Dlouhý Újezd = Dlou_U | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
+Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Tachov, poliklinika = Tc_pol | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
 Tachov, aut.nádr = Tc_aut_nadr | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Spoje:
+1 | Dlouhý Újezd | Tachov, autobusové nádraží@07:10; Tachov, u Rybeny@07:12; Tachov, u letiště@07:15; Dlouhý Újezd@07:18
+1 | Dlouhý Újezd | Tachov, autobusové nádraží@07:10; Tachov, u Rybeny@07:12; Dlouhý Újezd@07:18
+2 | Tachov, autobusové nádraží | Dlouhý Újezd@05:05; Tachov, u letiště@05:08; Tachov, u Rybeny@05:11; Tachov, poliklinika@05:13; Tachov, autobusové nádraží@05:15
+2 | Tachov, autobusové nádraží | Dlouhý Újezd@05:05; Tachov, u Rybeny@05:11; Tachov, poliklinika@05:13; Tachov, autobusové nádraží@05:15
+3 | Dlouhý Újezd | Tachov, autobusové nádraží@10:10; Tachov, u Rybeny@10:12; Tachov, u letiště@10:15; Dlouhý Újezd@10:18
+3 | Dlouhý Újezd | Tachov, autobusové nádraží@10:10; Tachov, u Rybeny@10:12; Dlouhý Újezd@10:18
+4 | Tachov, autobusové nádraží | Dlouhý Újezd@07:23; Tachov, u letiště@07:26; Tachov, u Rybeny@07:29; Tachov, poliklinika@07:31; Tachov, autobusové nádraží@07:33
+4 | Tachov, autobusové nádraží | Dlouhý Újezd@07:23; Tachov, u Rybeny@07:29; Tachov, poliklinika@07:31; Tachov, autobusové nádraží@07:33
+5 | Dlouhý Újezd | Tachov, autobusové nádraží@13:10; Tachov, u Rybeny@13:14; Tachov, u letiště@13:17; Dlouhý Újezd@13:20
+5 | Dlouhý Újezd | Tachov, autobusové nádraží@13:10; Tachov, u Rybeny@13:14; Dlouhý Újezd@13:20
+6 | Tachov, autobusové nádraží | Dlouhý Újezd@10:21; Tachov, u letiště@10:24; Tachov, u Rybeny@10:27; Tachov, poliklinika@10:29; Tachov, autobusové nádraží@10:31
+6 | Tachov, autobusové nádraží | Dlouhý Újezd@10:21; Tachov, u Rybeny@10:27; Tachov, poliklinika@10:29; Tachov, autobusové nádraží@10:31
+7 | Dlouhý Újezd | Tachov, autobusové nádraží@15:20; Tachov, u Rybeny@15:24; Tachov, u letiště@15:27; Dlouhý Újezd@15:30
+7 | Dlouhý Újezd | Tachov, autobusové nádraží@15:20; Tachov, u Rybeny@15:24; Dlouhý Újezd@15:30
+8 | Tachov, autobusové nádraží | Dlouhý Újezd@13:21; Tachov, u letiště@13:24; Tachov, u Rybeny@13:27; Tachov, poliklinika@13:29; Tachov, autobusové nádraží@13:31
+8 | Tachov, autobusové nádraží | Dlouhý Újezd@13:21; Tachov, u Rybeny@13:27; Tachov, poliklinika@13:29; Tachov, autobusové nádraží@13:31
+9 | Dlouhý Újezd | Tachov, autobusové nádraží@17:10; Tachov, u Rybeny@17:12; Tachov, u letiště@17:15; Dlouhý Újezd@17:18
+9 | Dlouhý Újezd | Tachov, autobusové nádraží@17:10; Tachov, u Rybeny@17:12; Dlouhý Újezd@17:18
+10 | Tachov, autobusové nádraží | Dlouhý Újezd@15:31; Tachov, u letiště@15:34; Tachov, u Rybeny@15:37; Tachov, poliklinika@15:39; Tachov, autobusové nádraží@15:41
+10 | Tachov, autobusové nádraží | Dlouhý Újezd@15:31; Tachov, u Rybeny@15:37; Tachov, poliklinika@15:39; Tachov, autobusové nádraží@15:41
+11 | Dlouhý Újezd | Tachov, autobusové nádraží@04:55; Tachov, u Rybeny@04:57; Tachov, u letiště@05:00; Dlouhý Újezd@05:03
+11 | Dlouhý Újezd | Tachov, autobusové nádraží@04:55; Tachov, u Rybeny@04:57; Dlouhý Újezd@05:03
+12 | Tachov, autobusové nádraží | Dlouhý Újezd@17:21; Tachov, u letiště@17:24; Tachov, u Rybeny@17:27; Tachov, poliklinika@17:29; Tachov, autobusové nádraží@17:31
+12 | Tachov, autobusové nádraží | Dlouhý Újezd@17:21; Tachov, u Rybeny@17:27; Tachov, poliklinika@17:29; Tachov, autobusové nádraží@17:31
+13 | Dlouhý Újezd | Tachov, autobusové nádraží@13:54; Tachov, u Rybeny@13:56; Tachov, u letiště@13:59; Dlouhý Újezd@14:02
+14 | Tachov, u Rybeny | Dlouhý Újezd@14:03; Tachov, u letiště@14:06; Tachov, u Rybeny@14:09

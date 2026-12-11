@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import sqlite3
 from flask import Blueprint, Response, jsonify, redirect, request, send_file, send_from_directory, session
 
 mobilni_app_bp = Blueprint("mobilni_app", __name__)
@@ -50,6 +51,71 @@ def _check_mobile_auth():
     if not _user_can_access_mobile_app(user) and not is_bypass():
         return None, ("forbidden", 403)
     return user, None
+
+
+_GTFS_ZONE_MAP = None
+
+
+def _interp_trip_times(trip_stops):
+    def to_min(t):
+        p = str(t or "").split(":")
+        if len(p) < 2:
+            return None
+        try:
+            return int(p[0]) * 60 + int(float(p[1]))
+        except Exception:
+            return None
+
+    mins = {}
+    for i, s in enumerate(trip_stops):
+        m = to_min(s.get("time"))
+        if m is not None:
+            mins[i] = m
+    if not mins:
+        return
+    for i, s in enumerate(trip_stops):
+        if i in mins:
+            continue
+        prev = max([k for k in mins if k < i], default=None)
+        nxt = min([k for k in mins if k > i], default=None)
+        if prev is not None and nxt is not None:
+            v = mins[prev] + (mins[nxt] - mins[prev]) * (i - prev) / (nxt - prev)
+        elif prev is not None:
+            v = mins[prev]
+        elif nxt is not None:
+            v = mins[nxt]
+        else:
+            continue
+        m = int(round(v))
+        s["time"] = f"{(m // 60) % 24:02d}:{m % 60:02d}"
+
+
+def _gtfs_zone_map():
+    global _GTFS_ZONE_MAP
+    if _GTFS_ZONE_MAP is not None:
+        return _GTFS_ZONE_MAP
+    _GTFS_ZONE_MAP = {}
+    try:
+        db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gtfs_stops_idpk.db")
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            for name, zone in conn.execute("SELECT name, zone_id FROM stops"):
+                if not name or not zone:
+                    continue
+                parts = []
+                for chunk in str(zone).replace(";", ",").split(","):
+                    p = chunk.strip()
+                    if p[:1] in ("P", "p"):
+                        p = p[1:]
+                    if p:
+                        parts.append(p)
+                if parts and name not in _GTFS_ZONE_MAP:
+                    _GTFS_ZONE_MAP[name] = ",".join(parts)
+        finally:
+            conn.close()
+    except Exception:
+        _GTFS_ZONE_MAP = {}
+    return _GTFS_ZONE_MAP
 
 
 def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
@@ -128,6 +194,7 @@ def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
                     else:
                         trip_stops.append({"name": item, "time": ""})
                 if trip_stops:
+                    _interp_trip_times(trip_stops)
                     trips.append({
                         "id": trip_id,
                         "dest": dest,
@@ -246,7 +313,16 @@ def api_mobilni_desktop_line():
     if not os.path.isfile(fpath):
         return jsonify({"error": "Linka nebyla nalezena."}), 404
 
-    return jsonify(_parse_desktop_line_file(fpath, fname))
+    data = _parse_desktop_line_file(fpath, fname)
+    zm = _gtfs_zone_map()
+    if zm:
+        for s in data.get("stops", []):
+            if not s.get("zone"):
+                s["zone"] = zm.get(s.get("name", ""), "") or zm.get(s.get("display", ""), "")
+        for t in data.get("trips", []):
+            for ts in t.get("stops", []):
+                ts["zone"] = zm.get(ts.get("name", ""), "")
+    return jsonify(data)
 
 
 @mobilni_app_bp.route("/zvuky/<path:filename>")

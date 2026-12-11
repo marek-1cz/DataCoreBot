@@ -903,24 +903,67 @@ async function pickDesktopLine(l) {
     if (!stops.length) return openSheet('Linka ' + d.short, el('div', { class: 'hint err' }, 'Linka neobsahuje zastávky.'), { back: showLineSearch });
     const stopByName = new Map(stops.map(s => [s.name.toLowerCase(), s]));
     const mkStop = (s, time = '') => ({ name: s.display || s.name, type: s.type || 'n', zone: s.zone || '', time, audio: s.audio || '' });
+    function showTimes(start, dst) {
+      const items = [];
+      (d.trips || []).filter(t => t.first_stop === start && t.last_stop === dst).forEach(t => {
+        const seg = t.stops || [];
+        const i0 = seg.findIndex(ts => ts.name.toLowerCase() === start.toLowerCase());
+        let i1 = -1; seg.forEach((ts, i) => { if (ts.name.toLowerCase() === dst.toLowerCase()) i1 = i; });
+        if (i0 < 0 || i1 < i0) return;
+        const tStops = seg.slice(i0, i1 + 1).map(ts => { const b = stopByName.get(ts.name.toLowerCase()); return b ? mkStop(b, ts.time) : { name: ts.name, type: 'n', zone: ts.zone || '', time: ts.time, audio: '' }; });
+        items.push({ t, tStops, dep: (seg[i0] && seg[i0].time) || t.dep_time || '', arr: (seg[i1] && seg[i1].time) || t.arr_time || '' });
+      });
+      items.sort((a, b) => String(a.dep).localeCompare(String(b.dep)));
+      const now = new Date(), hhmm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+      let focus = null;
+      const cnodes = [el('div', { class: 'dir-name' }, formatStopName(start) + ' → ' + formatStopName(dst))];
+      items.forEach(it => {
+        const b = el('button', { class: 'link-suggestion-item', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: dst, stops: it.tStops }) },
+          el('span', { class: 'lsi-badge' }, it.dep || it.t.id),
+          el('span', { class: 'lsi-meta' }, el('span', {}, 'odjezd ' + formatStopName(start)), el('small', {}, 'spoj ' + it.t.id + (it.arr ? ' · příj. ' + it.arr : ''))));
+        if (!focus && it.dep >= hhmm) focus = b;
+        cnodes.push(b);
+      });
+      if (!items.length) cnodes.push(el('div', { class: 'hint err' }, 'Žádné spoje nenalezeny.'));
+      openSheet('Čas – ' + d.short, cnodes, { back: () => showDests(start) });
+      if (focus) focus.scrollIntoView({ block: 'center' });
+    }
+    function showDests(start) {
+      const dests = [...new Set((d.trips || []).filter(t => t.first_stop === start).map(t => t.last_stop).filter(Boolean))];
+      const cnodes = [el('div', { class: 'dir-name' }, 'Z: ' + formatStopName(start)), el('div', { class: 'link-select-section-title' }, 'KAM CHCI')];
+      if (!dests.length) cnodes.push(el('div', { class: 'hint err' }, 'Žádné cílové zastávky.'));
+      dests.forEach(dst => cnodes.push(el('button', { class: 'link-suggestion-item', onclick: () => showTimes(start, dst) },
+        el('span', { class: 'lsi-badge', style: 'font-size:12px;background:rgba(231,76,60,.2);border-color:rgba(231,76,60,.6);color:#e74c3c' }, 'DO'),
+        el('span', { class: 'lsi-meta' }, el('span', {}, formatStopName(dst)), el('small', {}, 'Cílová zastávka (DO)')))));
+      openSheet('Linka ' + d.short, cnodes, { back: showStarts });
+    }
+    function showStarts() {
+      const starts = [...new Set((d.trips || []).map(t => t.first_stop).filter(Boolean))];
+      const inp = el('input', { type: 'search', placeholder: 'Hledat zastávku…', autocomplete: 'off', enterkeyhint: 'search' });
+      const clist = el('div', { class: 'list' });
+      const render = q => {
+        const qq = slug(q || '');
+        const items = starts.filter(s => !qq || slug(s).includes(qq));
+        clist.replaceChildren(...(items.length ? items.map(s => el('button', { class: 'link-suggestion-item', onclick: () => showDests(s) },
+          el('span', { class: 'lsi-badge', style: 'font-size:12px;background:rgba(4,142,86,.25);border-color:rgba(4,142,86,.6);color:#2ecc71' }, 'OD'),
+          el('span', { class: 'lsi-meta' }, el('span', {}, formatStopName(s)), el('small', {}, 'Výchozí zastávka (OD)')))) : [el('div', { class: 'hint' }, 'Žádná odpovídající zastávka')]));
+      };
+      inp.addEventListener('input', () => render(inp.value));
+      render('');
+      openSheet('Linka ' + d.short, [
+        el('div', { class: 'dir-name' }, d.short + ': ' + formatStopName(stops[0].name) + ' → ' + formatStopName(stops[stops.length - 1].name)),
+        el('div', { class: 'link-select-section-title' }, 'ODKUD CHCI LINKU'),
+        el('div', { class: 'link-search-box' }, el('span', { class: 'ls-ico' }, '⌕'), inp),
+        clist
+      ], { back: showLineSearch });
+    }
+    if (d.trips && d.trips.length) { showStarts(); return; }
     const nodes = [
       el('button', { class: 'glass-btn gb-yellow', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: stops[stops.length - 1].name, stops: stops.map(s => mkStop(s)) }) },
         '▶ Směr: ' + formatStopName(stops[0].name) + ' → ' + formatStopName(stops[stops.length - 1].name) + ' (' + stops.length + ' zast.)'),
       el('button', { class: 'glass-btn', onclick: () => { const rev = stops.slice().reverse(); startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: rev[rev.length - 1].name, stops: rev.map(s => mkStop(s)) }); } },
         '⇄ Opačný směr: ' + formatStopName(stops[stops.length - 1].name) + ' → ' + formatStopName(stops[0].name))
     ];
-    if (d.trips && d.trips.length) {
-      nodes.push(el('div', { class: 'dir-name' }, 'Spoje (' + d.trips.length + '):'));
-      d.trips.forEach(t => {
-        const tStops = t.stops.map(ts => {
-          const base = stopByName.get(ts.name.toLowerCase());
-          return base ? mkStop(base, ts.time) : { name: ts.name, type: 'n', zone: '', time: ts.time, audio: '' };
-        });
-        nodes.push(el('button', { class: 'link-suggestion-item', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: t.dest || t.last_stop, stops: tStops }) },
-          el('span', { class: 'lsi-badge' }, t.dep_time || t.id),
-          el('span', { class: 'lsi-meta' }, el('span', {}, formatStopName(t.first_stop) + ' → ' + formatStopName(t.last_stop)), el('small', {}, 'spoj ' + t.id + (t.arr_time ? ' · příj. ' + t.arr_time : '')))));
-      });
-    }
     openSheet('Linka ' + d.short + ' (hlášení)', nodes, { back: showLineSearch });
   } catch (e) { openSheet('Linka ' + l.short, errBox(e), { back: showLineSearch }); }
 }
@@ -949,17 +992,63 @@ async function pickTrip(line, di, v) {
   try {
     const r = await api(`/api/jr/trips?line=${encodeURIComponent(line.id)}&dir=${di}&day=${day}&variant=${encodeURIComponent(v.id)}`);
     const trips = (r.trips || []).filter(t => t.stops && t.stops.length);
-    const now = new Date(), hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    let focus = null;
-    const items = trips.map(t => {
-      const b = el('button', { class: 'link-suggestion-item', onclick: () => startRide({ line: line.short, lineId: line.id, dest: t.last_stop,
-        stops: t.stops.map(s => ({ name: s.name, type: s.request ? 'z' : 'n', zone: '', time: s.time })) }) },
-        el('span', { class: 'lsi-badge' }, t.dep_time),
-        el('span', { class: 'lsi-meta' }, el('span', {}, formatStopName(t.first_stop) + ' → ' + formatStopName(t.last_stop)), el('small', {}, 'příj. ' + t.arr_time + (t.today ? '' : ' · dnes nejede') + (t.note ? ' · ' + t.note : ''))));
-      if (!focus && t.dep_time >= hhmm) focus = b; return b;
-    });
-    openSheet('Spoj – ' + (day === 'weekday' ? 'pracovní den' : day === 'saturday' ? 'sobota' : 'neděle'), [noTimes, ...(items.length ? items : [el('div', { class: 'hint' }, 'Pro tento den nejsou spoje.')])], { back: () => showDirs(line) });
-    if (focus) focus.scrollIntoView({ block: 'center' });
+    const dayLabel = day === 'weekday' ? 'pracovní den' : day === 'saturday' ? 'sobota' : 'neděle';
+    if (!trips.length) { openSheet('Spoj – ' + dayLabel, [noTimes, el('div', { class: 'hint' }, 'Pro tento den nejsou spoje.')], { back: () => showDirs(line) }); return; }
+    const mkG = s => ({ name: s.name, type: s.request ? 'z' : 'n', zone: s.zone || '', time: s.time || '' });
+    function showTimesG(start, dst) {
+      const items = [];
+      trips.filter(t => t.first_stop === start && t.last_stop === dst).forEach(t => {
+        const seg = t.stops || [];
+        const i0 = seg.findIndex(s => s.name.toLowerCase() === start.toLowerCase());
+        let i1 = -1; seg.forEach((s, i) => { if (s.name.toLowerCase() === dst.toLowerCase()) i1 = i; });
+        if (i0 < 0 || i1 < i0) return;
+        items.push({ t, segStops: seg.slice(i0, i1 + 1).map(mkG), dep: (seg[i0] && seg[i0].time) || t.dep_time || '', arr: (seg[i1] && seg[i1].time) || t.arr_time || '' });
+      });
+      items.sort((a, b) => String(a.dep).localeCompare(String(b.dep)));
+      const now = new Date(), hhmm = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+      let focus = null;
+      const cnodes = [el('div', { class: 'dir-name' }, formatStopName(start) + ' → ' + formatStopName(dst))];
+      items.forEach(it => {
+        const b = el('button', { class: 'link-suggestion-item', onclick: () => startRide({ line: line.short, lineId: line.id, dest: dst, stops: it.segStops }) },
+          el('span', { class: 'lsi-badge' }, it.dep || it.t.dep_time),
+          el('span', { class: 'lsi-meta' }, el('span', {}, 'odjezd ' + formatStopName(start)), el('small', {}, 'příj. ' + it.arr + (it.t.today ? '' : ' · dnes nejede') + (it.t.note ? ' · ' + it.t.note : ''))));
+        if (!focus && it.dep >= hhmm) focus = b;
+        cnodes.push(b);
+      });
+      if (!items.length) cnodes.push(el('div', { class: 'hint err' }, 'Žádné spoje nenalezeny.'));
+      openSheet('Čas – ' + line.short, cnodes, { back: () => showDestsG(start) });
+      if (focus) focus.scrollIntoView({ block: 'center' });
+    }
+    function showDestsG(start) {
+      const dests = [...new Set(trips.filter(t => t.first_stop === start).map(t => t.last_stop).filter(Boolean))];
+      const cnodes = [el('div', { class: 'dir-name' }, 'Z: ' + formatStopName(start)), el('div', { class: 'link-select-section-title' }, 'KAM CHCI')];
+      if (!dests.length) cnodes.push(el('div', { class: 'hint err' }, 'Žádné cílové zastávky.'));
+      dests.forEach(dst => cnodes.push(el('button', { class: 'link-suggestion-item', onclick: () => showTimesG(start, dst) },
+        el('span', { class: 'lsi-badge', style: 'font-size:12px;background:rgba(231,76,60,.2);border-color:rgba(231,76,60,.6);color:#e74c3c' }, 'DO'),
+        el('span', { class: 'lsi-meta' }, el('span', {}, formatStopName(dst)), el('small', {}, 'Cílová zastávka (DO)')))));
+      openSheet('Linka ' + line.short, cnodes, { back: showStartsG });
+    }
+    function showStartsG() {
+      const starts = [...new Set(trips.map(t => t.first_stop).filter(Boolean))];
+      const inp = el('input', { type: 'search', placeholder: 'Hledat zastávku…', autocomplete: 'off', enterkeyhint: 'search' });
+      const clist = el('div', { class: 'list' });
+      const render = q => {
+        const qq = slug(q || '');
+        const items = starts.filter(s => !qq || slug(s).includes(qq));
+        clist.replaceChildren(...(items.length ? items.map(s => el('button', { class: 'link-suggestion-item', onclick: () => showDestsG(s) },
+          el('span', { class: 'lsi-badge', style: 'font-size:12px;background:rgba(4,142,86,.25);border-color:rgba(4,142,86,.6);color:#2ecc71' }, 'OD'),
+          el('span', { class: 'lsi-meta' }, el('span', {}, formatStopName(s)), el('small', {}, 'Výchozí zastávka (OD)')))) : [el('div', { class: 'hint' }, 'Žádná odpovídající zastávka')]));
+      };
+      inp.addEventListener('input', () => render(inp.value));
+      render('');
+      openSheet('Linka ' + line.short, [
+        el('div', { class: 'dir-name' }, line.short + ': ' + formatStopName(v.from) + ' → ' + formatStopName(v.to)),
+        el('div', { class: 'link-select-section-title' }, 'ODKUD CHCI LINKU'),
+        el('div', { class: 'link-search-box' }, el('span', { class: 'ls-ico' }, '⌕'), inp),
+        clist, noTimes
+      ], { back: () => showDirs(line) });
+    }
+    showStartsG();
   } catch (e) { openSheet('Spoj', [noTimes, ...errBox(e)], { back: () => showDirs(line) }); }
 }
 function showFunctions() {

@@ -10,11 +10,27 @@ Kladruby,mlýn = kla_mlyn | Display:  | Tarifní zona:  | Čas:  | Další znaky
 Kladruby,Zadní = kla_zad | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
 Kladruby,Láz = kla_laz | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
 Kladruby,Vrbice = kla_vrb | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Bdeněves = Bdeneves | Display:  | Tarifní zona:  | Čas:  | Další znaky:
+Bdeněves = Bdeneves | Display:  | Tarifní zona: 121 | Čas:  | Další znaky:
 Bor, aut. st. = Bor_aut_st | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Bor, statek = Bor_statek | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Bor, Skviřín = Bor_Skvi | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Bor, statek = Bor_statek | Display:  | Tarifní zona: 141 | Čas:  | Další znaky:
+Bor, Skviřín = Bor_Skvi | Display:  | Tarifní zona: 141 | Čas:  | Další znaky: 
 Bor, Holostřevy, rest. Kadrnožka = Bor_Holo_rest_Kadr | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Bor, Holostřevy | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-
-
+Spoje:
+1 | Bor, autobusová stanice | Stříbro, autobusová stanice@14:11; Stříbro, restaurace Plzeňka@14:14; Kladruby, Vrbice, rozcestí@14:16; Kladruby, mlýn@14:17; Kladruby, Zadní@14:21; Benešovice@14:27; Bor, Holostřevy@14:30; Bor, Holostřevy, restaurace Kadrnožka@; Bor, Skviřín@14:33; Bor, statek@14:36; Bor, autobusová stanice@14:39
+2 | Stříbro, autobusová stanice | Bor, autobusová stanice@15:03; Bor, statek@15:05; Bor, Skviřín@15:09; Bor, Holostřevy, restaurace Kadrnožka@; Bor, Holostřevy@15:12; Benešovice@15:15; Kladruby, Zadní@15:23; Kladruby, Láz@15:27; Kladruby, Vrbice@15:30; Stříbro, restaurace Plzeňka@15:31; Stříbro, autobusová stanice@15:37
+3 | Kladruby, Zadní | Stříbro, autobusová stanice@14:15; Stříbro, restaurace Plzeňka@14:18; Kladruby, Vrbice, rozcestí@14:20; Kladruby, mlýn@14:21; Kladruby, Zadní@14:25
+4 | Stříbro, autobusová stanice | Kladruby, Zadní@15:23; Kladruby, Láz@15:27; Kladruby, Vrbice@15:30; Stříbro, restaurace Plzeňka@15:31; Stříbro, autobusová stanice@15:37
+5 | Kladruby, Zadní | Stříbro, autobusová stanice@06:26; Stříbro, restaurace Plzeňka@06:29; Kladruby, Vrbice, rozcestí@; Kladruby, mlýn@; Kladruby, Zadní@06:33
+6 | Stříbro, autobusová stanice | Kladruby, Zadní@06:35; Kladruby, mlýn@; Kladruby, Vrbice, rozcestí@; Stříbro, restaurace Plzeňka@06:39; Stříbro, autobusová stanice@06:43
+7 | Kladruby, Zadní | Stříbro, autobusová stanice@11:37; Stříbro, restaurace Plzeňka@11:40; Stříbro, železniční stanice@11:41; Kladruby, Vrbice@11:46; Kladruby, Láz@11:49; Kladruby, Zadní@11:53
+8 | Kladruby, Vrbice | Kladruby, Zadní@07:06; Kladruby, Láz@07:10; Kladruby, Vrbice@07:13
+9 | Kladruby, Zadní | Kladruby, Vrbice@07:15; Kladruby, Láz@07:19; Kladruby, Zadní@07:24
+10 | Stříbro, autobusová stanice | Kladruby, Zadní@08:07; Kladruby, mlýn@08:10; Kladruby, Vrbice, rozcestí@08:11; Stříbro, železniční stanice@08:12; Stříbro, restaurace Plzeňka@08:13; Stříbro, autobusová stanice@08:17
+11 | Kladruby, Zadní | Stříbro, autobusová stanice@14:40; Stříbro, restaurace Plzeňka@14:43; Stříbro, železniční stanice@14:44; Kladruby, Vrbice, rozcestí@14:47; Kladruby, mlýn@14:48; Kladruby, Zadní@14:52
+12 | Stříbro, autobusová stanice | Kladruby, Zadní@14:25; Kladruby, Láz@14:29; Kladruby, Vrbice@14:32; Stříbro, restaurace Plzeňka@14:33; Stříbro, autobusová stanice@14:38
+13 | Kladruby, Zadní | Stříbro, autobusová stanice@15:45; Stříbro, restaurace Plzeňka@15:48; Stříbro, železniční stanice@15:49; Kladruby, Vrbice, rozcestí@15:52; Kladruby, mlýn@15:53; Kladruby, Zadní@15:57
+14 | Stříbro, autobusová stanice | Kladruby, Zadní@16:00; Kladruby, mlýn@16:03; Kladruby, Vrbice, rozcestí@16:04; Stříbro, restaurace Plzeňka@16:06; Stříbro, autobusová stanice@16:10
+16 | Stříbro, autobusová stanice | Kladruby, Zadní@13:24; Kladruby, mlýn@; Kladruby, Vrbice, rozcestí@; Stříbro, restaurace Plzeňka@13:28; Stříbro, autobusová stanice@13:32
+2 | Stříbro, autobusová stanice | Bor, autobusová stanice@15:02; Bor, statek@15:04; Bor, Skviřín@15:08; Bor, Holostřevy, restaurace Kadrnožka@; Bor, Holostřevy@15:11; Benešovice@15:14; Kladruby, Zadní@15:22; Kladruby, Láz@15:26; Kladruby, Vrbice@15:29; Stříbro, restaurace Plzeňka@15:30; Stříbro, autobusová stanice@15:38
+4 | Stříbro, autobusová stanice | Kladruby, Zadní@15:22; Kladruby, Láz@15:26; Kladruby, Vrbice@15:29; Stříbro, restaurace Plzeňka@15:30; Stříbro, autobusová stanice@15:38

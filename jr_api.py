@@ -721,7 +721,7 @@ def get_trips(line_id, dir_idx=0, day="weekday", variant_id=None):
             tids = [m[0] for m in matching_trips]
             q_marks_trips = ','.join('?' for _ in tids)
             cur.execute(f"""
-                SELECT st.trip_id, st.stop_id, s.name as stop_name, st.arrival_time, st.departure_time, st.pickup_type, st.stop_sequence
+                SELECT st.trip_id, st.stop_id, s.name as stop_name, s.zone_id, st.arrival_time, st.departure_time, st.pickup_type, st.stop_sequence
                 FROM stop_times st
                 JOIN stops s ON st.stop_id = s.stop_id
                 WHERE st.trip_id IN ({q_marks_trips})
@@ -834,6 +834,7 @@ def get_trips(line_id, dir_idx=0, day="weekday", variant_id=None):
 
                         served_stops.append({
                             "name": s_name,
+                            "zone": (r["zone_id"] or ""),
                             "time": t_str,
                             "request": r["pickup_type"] in ('2', '3'),
                             "exit_only": r["pickup_type"] == '1',
@@ -841,6 +842,32 @@ def get_trips(line_id, dir_idx=0, day="weekday", variant_id=None):
                         })
                         if s_name not in stop_time_map:
                             stop_time_map[s_name] = t_str
+
+                if served_stops:
+                    _mins = {}
+                    for _i, _s in enumerate(served_stops):
+                        _p = str(_s.get("time") or "").split(":")
+                        if len(_p) >= 2:
+                            try:
+                                _mins[_i] = int(_p[0]) * 60 + int(float(_p[1]))
+                            except Exception:
+                                pass
+                    if _mins:
+                        for _i, _s in enumerate(served_stops):
+                            if _s.get("time") or _i in _mins:
+                                continue
+                            _pv = max([k for k in _mins if k < _i], default=None)
+                            _nx = min([k for k in _mins if k > _i], default=None)
+                            if _pv is not None and _nx is not None:
+                                _v = _mins[_pv] + (_mins[_nx] - _mins[_pv]) * (_i - _pv) / (_nx - _pv)
+                            elif _pv is not None:
+                                _v = _mins[_pv]
+                            elif _nx is not None:
+                                _v = _mins[_nx]
+                            else:
+                                continue
+                            _m = int(round(_v))
+                            _s["time"] = f"{(_m // 60) % 24:02d}:{_m % 60:02d}"
 
                 if not served_stops:
                     continue

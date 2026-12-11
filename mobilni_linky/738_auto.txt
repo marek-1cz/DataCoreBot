@@ -13,7 +13,13 @@ Kladruby,Milevo,lom = kla_mile_lom | Display:  | Tarifní zona:  | Čas:  | Dal�
 Kladruby,Milevo = kla_mile | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
 Kladruby,Milevo,lesní školka = kla_mil_les_skol | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Prostiboř,Telice = prost_tel | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Zhoř = zhor | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Velký Malahov = vel_mal | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-
-
+Zhoř = zhor | Display:  | Tarifní zona: 102 | Čas:  | Další znaky: 
+Velký Malahov = vel_mal | Display:  | Tarifní zona: 144 | Čas:  | Další znaky: 
+Spoje:
+4 | Stříbro, autobusová stanice | Velký Malahov@06:40; Zhoř@06:46; Prostiboř, Telice@06:51; Kladruby, Milevo, lesní školka@06:56; Kladruby, Milevo@06:59; Kladruby, Milevo, lom@07:03; Kladruby, Zadní@07:06; Kladruby, mlýn@07:13; Kladruby, Vrbice, rozcestí@07:14; Stříbro, železniční stanice@07:17; Stříbro, restaurace Plzeňka@07:18; Stříbro, hotel Branka@07:19; Stříbro, autobusová stanice@07:24
+5 | Velký Malahov | Stříbro, autobusová stanice@12:45; Stříbro, hotel Branka@; Stříbro, restaurace Plzeňka@12:48; Kladruby, Vrbice, rozcestí@12:50; Kladruby, mlýn@12:51; Kladruby, Zadní@12:54; Kladruby, Milevo, lom@12:58; Kladruby, Milevo@13:01; Kladruby, Milevo, lesní školka@13:03; Prostiboř, Telice@13:07; Zhoř@13:11; Velký Malahov@13:16
+7 | Velký Malahov | Stříbro, autobusová stanice@15:12; Stříbro, hotel Branka@; Stříbro, restaurace Plzeňka@15:15; Kladruby, Vrbice, rozcestí@15:17; Kladruby, mlýn@15:18; Kladruby, Zadní@15:21; Kladruby, Milevo, lom@15:25; Kladruby, Milevo@15:28; Kladruby, Milevo, lesní školka@15:30; Prostiboř, Telice@15:34; Zhoř@15:38; Velký Malahov@15:43
+8 | Stříbro, autobusová stanice | Velký Malahov@13:20; Zhoř@13:25; Prostiboř, Telice@13:29; Kladruby, Milevo, lesní školka@13:34; Kladruby, Milevo@13:37; Kladruby, Milevo, lom@13:41; Kladruby, Zadní@13:44; Kladruby, mlýn@13:48; Kladruby, Vrbice, rozcestí@13:49; Stříbro, restaurace Plzeňka@13:51; Stříbro, hotel Branka@13:52; Stříbro, autobusová stanice@13:56
+9 | Velký Malahov | Stříbro, autobusová stanice@17:35; Stříbro, hotel Branka@; Stříbro, restaurace Plzeňka@17:38; Stříbro, železniční stanice@17:40; Kladruby, Vrbice, rozcestí@17:42; Kladruby, mlýn@17:43; Kladruby, Zadní@17:46; Kladruby, Milevo, lom@17:50; Kladruby, Milevo@17:53; Kladruby, Milevo, lesní školka@17:55; Prostiboř, Telice@17:59; Zhoř@18:03; Velký Malahov@18:08
+10 | Stříbro, autobusová stanice | Velký Malahov@16:50; Zhoř@16:55; Prostiboř, Telice@16:59; Kladruby, Milevo, lesní školka@17:04; Kladruby, Milevo@17:07; Kladruby, Milevo, lom@17:11; Kladruby, Zadní@17:14; Kladruby, mlýn@17:17; Kladruby, Vrbice, rozcestí@17:18; Stříbro, železniční stanice@17:21; Stříbro, restaurace Plzeňka@17:22; Stříbro, hotel Branka@17:23; Stříbro, autobusová stanice@17:27
+7 | Velký Malahov | Stříbro, autobusová stanice@15:13; Stříbro, hotel Branka@; Stříbro, restaurace Plzeňka@15:16; Kladruby, Vrbice, rozcestí@15:18; Kladruby, mlýn@15:19; Kladruby, Zadní@15:22; Kladruby, Milevo, lom@15:26; Kladruby, Milevo@15:29; Kladruby, Milevo, lesní školka@15:31; Prostiboř, Telice@15:35; Zhoř@15:39; Velký Malahov@15:44

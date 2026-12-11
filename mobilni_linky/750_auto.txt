@@ -2,15 +2,53 @@ GTSF-DATA
 Linka: 490750
 
 Zastávky:
-Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, poliklinika = Tc_pol | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Tachov, poliklinika = Tc_pol | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
 Tachov, aut.nádr = Tc_aut_nadr | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, Americká = Tc_americka | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Studánka = Studanka | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Studánka, náves = Studanka_naves | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Tachov, Americká = Tc_americka | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Studánka = Studanka | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
+Studánka, náves = Studanka_naves | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
 Lesná, rozc. Mýto = Les_rozc_Myto | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Lesná, Písařova Vesce = Les_pisar | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Lesná = Lesna | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Lesná, Písařova Vesce = Les_pisar | Display:  | Tarifní zona: 127 | Čas:  | Další znaky: ZZ
+Lesná = Lesna | Display:  | Tarifní zona: 127 | Čas:  | Další znaky: 
 Lesná, Jedlina, háj = Les_jed_haj | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Lesná, Stará Knížecí Huť = Les_S_K_Hut | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
-Tachov, Mýto = Tc_Myto | Display:  | Tarifní zona:  | Čas:  | Další znaky:
+Lesná, Stará Knížecí Huť = Les_S_K_Hut | Display:  | Tarifní zona: 127 | Čas:  | Další znaky: 
+Tachov, Mýto = Tc_Myto | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
+Spoje:
+1 | Lesná | Tachov, autobusové nádraží@13:10; Tachov, u Rybeny@13:13; Tachov, Americká@13:15; Studánka@13:17; Studánka, náves@13:19; Lesná, rozcestí Mýto@13:22; Lesná, Písařova Vesce@13:24; Lesná@13:30
+2 | Tachov, autobusové nádraží | Lesná@04:57; Lesná, Písařova Vesce@05:03; Lesná, rozcestí Mýto@05:05; Studánka, náves@05:09; Tachov, Americká@05:11; Tachov, u Rybeny@05:13; Tachov, poliklinika@05:15; Tachov, autobusové nádraží@05:18
+3 | Lesná | Tachov, autobusové nádraží@06:30; Tachov, u Rybeny@06:33; Tachov, Americká@06:35; Studánka@06:37; Studánka, náves@06:39; Lesná, rozcestí Mýto@06:42; Lesná, Písařova Vesce@06:45; Lesná@06:50
+4 | Tachov, autobusové nádraží | Lesná, Stará Knížecí Huť@05:51; Lešná, Jedlina, hájenka@05:55; Lesná@06:01; Lesná, Písařova Vesce@06:07; Lesná, rozcestí Mýto@06:09; Studánka, náves@06:13; Tachov, Americká@06:15; Tachov, u Rybeny@06:17; Tachov, poliklinika@06:19; Tachov, autobusové nádraží@06:22
+5 | Lesná, Stará Knížecí Huť | Tachov, autobusové nádraží@05:20; Tachov, u Rybeny@05:23; Tachov, Americká@05:25; Studánka@05:27; Studánka, náves@05:29; Lesná, rozcestí Mýto@05:32; Lesná, Písařova Vesce@05:34; Lesná@05:40; Lešná, Jedlina, hájenka@05:46; Lesná, Stará Knížecí Huť@05:50
+6 | Tachov, autobusové nádraží | Lesná@13:33; Lesná, Písařova Vesce@13:38; Lesná, rozcestí Mýto@13:40; Studánka, náves@13:44; Tachov, Americká@13:46; Tachov, u Rybeny@13:48; Tachov, poliklinika@13:50; Tachov, autobusové nádraží@13:53
+7 | Lesná, Stará Knížecí Huť | Tachov, autobusové nádraží@15:10; Tachov, u Rybeny@15:13; Tachov, Americká@15:15; Studánka@15:17; Studánka, náves@15:19; Lesná, rozcestí Mýto@15:22; Lesná, Písařova Vesce@15:24; Lesná@15:32; Lešná, Jedlina, hájenka@15:39; Lesná, Stará Knížecí Huť@15:43
+8 | Tachov, autobusové nádraží | Studánka@07:17; Studánka, náves@07:19; Tachov, Americká@07:23; Tachov, u Rybeny@07:25; Tachov, poliklinika@07:27; Tachov, autobusové nádraží@07:29
+9 | Studánka | Tachov, autobusové nádraží@07:07; Tachov, u Rybeny@07:09; Tachov, Americká@07:10; Studánka@07:15
+10 | Tachov, autobusové nádraží | Lesná@07:10; Lesná, Písařova Vesce@07:15; Lesná, rozcestí Mýto@07:17; Studánka, náves@07:21; Tachov, Americká@07:23; Tachov, u Rybeny@07:25; Tachov, poliklinika@07:27; Tachov, autobusové nádraží@07:30
+11 | Lesná | Tachov, autobusové nádraží@10:10; Tachov, u Rybeny@10:13; Tachov, Americká@10:15; Studánka@10:17; Studánka, náves@10:19; Lesná, rozcestí Mýto@10:22; Lesná, Písařova Vesce@10:24; Lesná@10:30
+12 | Tachov, autobusové nádraží | Lesná@07:15; Lesná, Písařova Vesce@07:20; Lesná, rozcestí Mýto@07:22; Tachov, Mýto@07:23; Tachov, u Rybeny@07:27; Tachov, poliklinika@07:29; Tachov, autobusové nádraží@07:32
+13 | Studánka, náves | Tachov, autobusové nádraží@12:10; Tachov, u Rybeny@12:13; Tachov, Americká@12:15; Studánka@12:17; Studánka, náves@12:19
+14 | Tachov, autobusové nádraží | Lesná@10:33; Lesná, Písařova Vesce@10:38; Lesná, rozcestí Mýto@10:40; Studánka, náves@10:44; Tachov, Americká@10:46; Tachov, u Rybeny@10:48; Tachov, poliklinika@10:50; Tachov, autobusové nádraží@10:53
+15 | Lesná | Tachov, autobusové nádraží@14:16; Tachov, u Rybeny@14:19; Tachov, Americká@14:22; Studánka@14:24; Studánka, náves@14:26; Lesná, rozcestí Mýto@14:29; Lesná, Písařova Vesce@14:31; Lesná@14:37
+16 | Tachov, autobusové nádraží | Studánka, náves@12:20; Tachov, Americká@12:22; Tachov, u Rybeny@12:24; Tachov, poliklinika@12:26; Tachov, autobusové nádraží@12:29
+17 | Lesná, Stará Knížecí Huť | Tachov, autobusové nádraží@15:10; Tachov, u Rybeny@15:13; Tachov, Mýto@15:19; Lesná, rozcestí Mýto@15:22; Lesná, Písařova Vesce@15:24; Lesná@15:32; Lešná, Jedlina, hájenka@15:39; Lesná, Stará Knížecí Huť@15:43
+18 | Tachov, autobusové nádraží | Lesná@14:37; Lesná, Písařova Vesce@14:42; Lesná, rozcestí Mýto@14:44; Studánka, náves@14:48; Tachov, Americká@14:50; Tachov, u Rybeny@14:52; Tachov, poliklinika@14:54; Tachov, autobusové nádraží@14:57
+19 | Studánka, náves | Tachov, autobusové nádraží@15:12; Tachov, u Rybeny@15:15; Tachov, Americká@15:17; Studánka@15:19; Studánka, náves@15:21
+20 | Tachov, autobusové nádraží | Studánka, náves@15:22; Tachov, Americká@15:24; Tachov, u Rybeny@15:26; Tachov, poliklinika@15:28; Tachov, autobusové nádraží@15:30
+21 | Lesná | Tachov, autobusové nádraží@04:35; Tachov, u Rybeny@04:37; Tachov, Americká@04:39; Studánka@04:41; Studánka, náves@04:43; Lesná, rozcestí Mýto@04:46; Lesná, Písařova Vesce@04:48; Lesná@04:54
+24 | Tachov, autobusové nádraží | Lesná@18:38; Lesná, Písařova Vesce@18:43; Lesná, rozcestí Mýto@18:45; Studánka, náves@18:49; Tachov, Americká@18:51; Tachov, u Rybeny@18:53; Tachov, poliklinika@18:55; Tachov, autobusové nádraží@18:57
+25 | Lesná | Tachov, autobusové nádraží@16:10; Tachov, u Rybeny@16:13; Tachov, Americká@16:15; Studánka@16:17; Studánka, náves@16:19; Lesná, rozcestí Mýto@16:22; Lesná, Písařova Vesce@16:24; Lesná@16:30
+26 | Tachov, autobusové nádraží | Lesná, Stará Knížecí Huť@15:45; Lešná, Jedlina, hájenka@15:49; Lesná@15:55; Lesná, Písařova Vesce@16:01; Lesná, rozcestí Mýto@16:03; Studánka, náves@16:07; Tachov, Americká@16:09; Tachov, u Rybeny@16:11; Tachov, poliklinika@16:13; Tachov, autobusové nádraží@16:16
+27 | Lesná | Tachov, autobusové nádraží@17:10; Tachov, u Rybeny@17:13; Tachov, Americká@17:15; Studánka@17:17; Studánka, náves@17:19; Lesná, rozcestí Mýto@17:22; Lesná, Písařova Vesce@17:24; Lesná@17:30
+28 | Tachov, autobusové nádraží | Lesná@16:40; Lesná, Písařova Vesce@16:45; Lesná, rozcestí Mýto@16:47; Studánka, náves@16:51; Tachov, Americká@16:53; Tachov, u Rybeny@16:55; Tachov, poliklinika@16:57; Tachov, autobusové nádraží@17:00
+29 | Lesná | Tachov, autobusové nádraží@18:16; Tachov, u Rybeny@18:19; Tachov, Americká@18:21; Studánka@18:23; Studánka, náves@18:25; Lesná, rozcestí Mýto@18:28; Lesná, Písařova Vesce@18:30; Lesná@18:36
+30 | Tachov, autobusové nádraží | Lesná@17:40; Lesná, Písařova Vesce@17:45; Lesná, rozcestí Mýto@17:47; Studánka, náves@17:51; Tachov, Americká@17:53; Tachov, u Rybeny@17:55; Tachov, poliklinika@17:57; Tachov, autobusové nádraží@18:00
+2 | Tachov, autobusové nádraží | Lesná@04:58; Lesná, Písařova Vesce@05:03; Lesná, rozcestí Mýto@05:05; Studánka, náves@05:09; Tachov, Americká@05:11; Tachov, u Rybeny@05:13; Tachov, poliklinika@05:15; Tachov, autobusové nádraží@05:18
+3 | Lesná | Tachov, autobusové nádraží@06:30; Tachov, u Rybeny@06:33; Tachov, Americká@06:35; Studánka@06:37; Studánka, náves@06:39; Lesná, rozcestí Mýto@06:42; Lesná, Písařova Vesce@06:45; Lesná@06:51
+4 | Tachov, autobusové nádraží | Lesná, Stará Knížecí Huť@05:51; Lešná, Jedlina, hájenka@05:55; Lesná@06:01; Lesná, Písařova Vesce@06:06; Lesná, rozcestí Mýto@06:08; Studánka, náves@06:12; Tachov, Americká@06:14; Tachov, u Rybeny@06:16; Tachov, poliklinika@06:18; Tachov, autobusové nádraží@06:21
+5 | Lesná, Stará Knížecí Huť | Tachov, autobusové nádraží@05:20; Tachov, u Rybeny@05:23; Tachov, Americká@05:25; Studánka@05:27; Studánka, náves@05:29; Lesná, rozcestí Mýto@05:32; Lesná, Písařova Vesce@05:34; Lesná@05:39; Lešná, Jedlina, hájenka@05:44; Lesná, Stará Knížecí Huť@05:49
+7 | Lesná, Stará Knížecí Huť | Tachov, autobusové nádraží@15:10; Tachov, u Rybeny@15:13; Tachov, Americká@15:15; Studánka@15:17; Studánka, náves@15:19; Lesná, rozcestí Mýto@15:22; Lesná, Písařova Vesce@15:24; Lesná@15:29; Lešná, Jedlina, hájenka@15:34; Lesná, Stará Knížecí Huť@15:39
+8 | Tachov, autobusové nádraží | Studánka@07:15; Studánka, náves@07:17; Tachov, Americká@07:21; Tachov, u Rybeny@07:23; Tachov, poliklinika@07:25; Tachov, autobusové nádraží@07:27
+9 | Studánka | Tachov, autobusové nádraží@07:05; Tachov, u Rybeny@07:07; Tachov, Americká@07:08; Studánka@07:13
+17 | Lesná, Stará Knížecí Huť | Tachov, autobusové nádraží@15:10; Tachov, u Rybeny@15:13; Tachov, Mýto@15:19; Lesná, rozcestí Mýto@15:22; Lesná, Písařova Vesce@15:24; Lesná@15:29; Lešná, Jedlina, hájenka@15:34; Lesná, Stará Knížecí Huť@15:39
+26 | Tachov, autobusové nádraží | Lesná, Stará Knížecí Huť@15:45; Lešná, Jedlina, hájenka@15:49; Lesná@15:55; Lesná, Písařova Vesce@16:00; Lesná, rozcestí Mýto@16:02; Studánka, náves@16:06; Tachov, Americká@16:08; Tachov, u Rybeny@16:10; Tachov, poliklinika@16:12; Tachov, autobusové nádraží@16:15

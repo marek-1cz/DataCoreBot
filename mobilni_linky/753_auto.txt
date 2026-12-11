@@ -2,28 +2,28 @@ GTSF-DATA
 Linka: 490753
 
 Zastávky:
-Tachov, poliklinika = Tc_pol | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona:  | Čas:  | Další znaky: 
+Tachov, poliklinika = Tc_pol | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
+Tachov, u Rybeny = tach_u_ryb | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: 
 Tachov, aut.nádr = Tc_aut_nadr | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Tachov, mlékárna = Tc_mlek | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Tachov, Malý Rapotín = Tc_M_Rapo | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Tachov, Chodská Agroservis = tach_chod_agr | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
-Tachov, Rapotínská = tach_rap | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Tachov, SSRV = tach_ssrv | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
+Tachov, mlékárna = Tc_mlek | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Tachov, Malý Rapotín = Tc_M_Rapo | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
+Tachov, Chodská Agroservis = tach_chod_agr | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
+Tachov, Rapotínská = tach_rap | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
+Tachov, SSRV = tach_ssrv | Display:  | Tarifní zona: 126 | Čas:  | Další znaky: ZZ
 Částkov,Pernolec = cast_per | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Tachov,Velký Rapotín = tach_v_rap | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Částkov,Maršovy Chody = cast_mar_ch | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Částkov, obec = cast_ob | Display:  | Tarifní zona:  | Čas:  | Další znaky:
+Částkov, obec = cast_ob | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
 Staré Sedliště,Úšava = st_sed_us | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Staré Sedliště = st_sed | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Tisová, u kostela = tis_u_kost | Display:  | Tarifní zona:  | Čas:  | Další znaky:
+Staré Sedliště = st_sed | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
+Tisová, u kostela = tis_u_kost | Display:  | Tarifní zona: 126 | Čas:  | Další znaky:
 Staré Sedliště,Mchov = st_sed_mch | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Staré Sedliště,Nové Sedliště = st_sed_no_sed | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Staré Sedliště,Labuť = sta_sed_lab | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Staré Sedliště,Labuť,rozc. = st_sed_lab_rozc | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Přimda,Mlýnec = pri_mly | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Přimda,Újezd p.Přimdou = pri_uj_p_pri | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Přimda = pri | Display:  | Tarifní zona:  | Čas:  | Další znaky:
+Přimda = pri | Display:  | Tarifní zona: 142 | Čas:  | Další znaky:
 Přimda,Velké Dvorce = pri_ve_dv | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Přimda,Kundratice = pri_kun | Display:  | Tarifní zona:  | Čas:  | Další znaky:
 Přimda,Malé Dvorce = pri_m_d | Display:  | Tarifní zona:  | Čas:  | Další znaky:
@@ -33,8 +33,29 @@ Přimda,Orlov = pri_or | Display:  | Tarifní zona:  | Čas:  | Další znaky: Z
 Přimda,Rájov = pri_ra | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Přimda,Málkov = pri_mal | Display:  | Tarifní zona:  | Čas:  | Další znaky: ZZ
 Třemešné,Nová Ves = tre_n_v | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-Třemešné = tre | Display:  | Tarifní zona:  | Čas:  | Další znaky:
+Třemešné = tre | Display:  | Tarifní zona: 142 | Čas:  | Další znaky:
 Třemešné,Pavlíkov = tre_pav | Display:  | Tarifní zona:  | Čas:  | Další znaky:
-
-
-
+Spoje:
+1 | Třemešné, Pavlíkov | Přimda@06:05; Přimda, Orlov@06:10; Přimda, Rájov@06:12; Třemešné@06:16; Třemešné, Pavlíkov@06:19
+2 | Tachov, autobusové nádraží | Přimda@04:40; Přimda, Újezd pod Přimdou@04:44; Staré Sedliště, Labuť, rozcestí@04:49; Staré Sedliště, Nové Sedliště@04:52; Staré Sedliště@04:57; Staré Sedliště, Úšava@04:59; Částkov, obec@05:01; Částkov, Pernolec@05:05; Tachov, Malý Rapotín@05:07; Tachov, mlékárna@05:08; Tachov, u Rybeny@05:10; Tachov, poliklinika@05:12; Tachov, autobusové nádraží@05:14
+3 | Třemešné | Přimda@06:54; Přimda, Málkov@06:58; Třemešné, Nová Ves@07:02; Třemešné@07:09
+5 | Tisová, u kostela | Tachov, autobusové nádraží@07:05; Tachov, u Rybeny@07:07; Tachov, Chodská Agroservis@07:08; Tachov, Rapotínská@07:09; Tachov, SSRV@07:11; Tachov, Velký Rapotín@07:13; Částkov, Maršovy Chody@07:17; Částkov, obec@07:21; Staré Sedliště, Úšava@07:23; Staré Sedliště@07:25; Tisová, u kostela@07:30
+6 | Přimda | Třemešné, Pavlíkov@06:21; Třemešné@06:23; Třemešné, Dubec@06:27; Přimda, Třískolupy@06:28; Přimda, Malé Dvorce@06:34; Přimda, Kundratice@06:37; Přimda, Velké Dvorce@06:40; Přimda@06:44
+7 | Přimda | Tachov, autobusové nádraží@11:15; Tachov, u Rybeny@11:17; Tachov, Chodská Agroservis@11:18; Tachov, Rapotínská@11:19; Tachov, SSRV@11:21; Tachov, Velký Rapotín@11:23; Částkov, Maršovy Chody@11:27; Částkov, obec@11:31; Staré Sedliště, Úšava@11:33; Staré Sedliště@11:35; Staré Sedliště, Nové Sedliště@11:39; Staré Sedliště, Labuť@11:45; Staré Sedliště, Labuť, rozcestí@; Přimda, Újezd pod Přimdou@11:53; Přimda@11:58
+8 | Tachov, autobusové nádraží | Přimda@07:06; Přimda, Újezd pod Přimdou@07:10; Přimda, Mlýnec@07:13; Staré Sedliště, Labuť, rozcestí@07:16; Staré Sedliště, Labuť@07:19; Staré Sedliště, Nové Sedliště@07:24; Staré Sedliště@07:30; Staré Sedliště, Úšava@07:33; Částkov, obec@07:35; Částkov, Pernolec@07:39; Tachov, Malý Rapotín@07:42; Tachov, mlékárna@07:43; Tachov, u Rybeny@07:45; Tachov, poliklinika@07:47; Tachov, autobusové nádraží@07:50
+9 | Třemešné, Pavlíkov | Tachov, autobusové nádraží@12:50; Tachov, u Rybeny@12:52; Tachov, mlékárna@12:55; Tachov, Malý Rapotín@12:57; Částkov, Pernolec@13:01; Částkov, obec@13:05; Staré Sedliště, Úšava@13:07; Staré Sedliště@13:09; Staré Sedliště, Nové Sedliště@13:13; Staré Sedliště, Labuť, rozcestí@13:15; Přimda@13:25; Přimda, Újezd pod Přimdou@13:29; Přimda, Mlýnec@13:32; Přimda, Velké Dvorce@13:36; Přimda, Kundratice@13:39; Přimda, Malé Dvorce@13:42; Přimda, Třískolupy@13:45; Třemešné, Dubec@13:47; Třemešné@13:50; Třemešné, Pavlíkov@13:54
+10 | Staré Sedliště | Tisová, u kostela@07:32; Staré Sedliště@07:37
+11 | Tisová, u kostela | Tachov, autobusové nádraží@14:40; Tachov, u Rybeny@14:42; Tachov, Chodská Agroservis@14:43; Tachov, Rapotínská@14:44; Tachov, SSRV@14:46; Tachov, Velký Rapotín@14:50; Částkov, Maršovy Chody@14:54; Částkov, obec@14:59; Staré Sedliště, Úšava@15:01; Staré Sedliště@15:03; Tisová, u kostela@15:07
+12 | Tachov, autobusové nádraží | Třemešné@07:12; Přimda, Rájov@07:14; Přimda, Orlov@07:18; Přimda@07:25; Přimda, Újezd pod Přimdou@07:28; Staré Sedliště, Labuť, rozcestí@07:36; Staré Sedliště, Mchov@07:39; Staré Sedliště@07:42; Staré Sedliště, Úšava@07:45; Částkov, obec@07:46; Částkov, Maršovy Chody@07:50; Tachov, Velký Rapotín@07:53; Tachov, SSRV@07:55; Tachov, Rapotínská@07:57; Tachov, Chodská Agroservis@07:58; Tachov, u Rybeny@07:59; Tachov, poliklinika@08:01; Tachov, autobusové nádraží@08:04
+14 | Přimda | Třemešné, Pavlíkov@13:55; Třemešné@13:57; Přimda, Rájov@14:00; Přimda, Orlov@14:04; Přimda@14:09
+15 | Třemešné, Pavlíkov | Tachov, autobusové nádraží@14:55; Tachov, u Rybeny@14:57; Tachov, mlékárna@15:00; Tachov, Malý Rapotín@15:02; Částkov, Pernolec@15:06; Částkov, obec@15:10; Staré Sedliště, Úšava@15:12; Staré Sedliště@15:15; Staré Sedliště, Mchov@15:20; Staré Sedliště, Labuť@15:28; Staré Sedliště, Labuť, rozcestí@15:31; Přimda, Mlýnec@15:33; Přimda, Újezd pod Přimdou@15:36; Přimda@15:41; Přimda, Újezd pod Přimdou@15:45; Přimda, Mlýnec@15:48; Přimda, Velké Dvorce@15:52; Přimda, Kundratice@15:55; Přimda, Malé Dvorce@15:58; Přimda, Třískolupy@16:01; Třemešné, Dubec@16:03; Třemešné@16:06; Třemešné, Pavlíkov@16:10
+16 | Tachov, autobusové nádraží | Tisová, u kostela@15:10; Staré Sedliště@15:15; Staré Sedliště, Úšava@15:17; Částkov, obec@15:19; Částkov, Maršovy Chody@15:22; Tachov, Velký Rapotín@15:26; Tachov, SSRV@15:29; Tachov, Rapotínská@15:31; Tachov, Chodská Agroservis@15:32; Tachov, u Rybeny@15:33; Tachov, poliklinika@15:35; Tachov, autobusové nádraží@15:37
+19 | Třemešné | Tachov, autobusové nádraží@15:50; Tachov, u Rybeny@15:52; Tachov, Chodská Agroservis@15:53; Tachov, Rapotínská@15:54; Tachov, SSRV@15:56; Tachov, Velký Rapotín@16:00; Částkov, Maršovy Chody@16:04; Částkov, obec@16:08; Staré Sedliště, Úšava@16:12; Staré Sedliště@16:14; Staré Sedliště, Nové Sedliště@16:16; Staré Sedliště, Labuť, rozcestí@16:18; Přimda, Újezd pod Přimdou@16:23; Přimda@16:26; Přimda, Velké Dvorce@16:30; Přimda, Kundratice@16:33; Přimda, Malé Dvorce@16:36; Přimda, Třískolupy@16:38; Třemešné, Dubec@16:40; Třemešné@16:45
+20 | Tachov, autobusové nádraží | Třemešné, Pavlíkov@16:11; Třemešné@16:13; Přimda, Rájov@16:16; Přimda, Orlov@16:20; Přimda@16:25; Staré Sedliště, Labuť, rozcestí@16:34; Staré Sedliště, Nové Sedliště@16:37; Staré Sedliště@16:40; Staré Sedliště, Úšava@16:42; Částkov, obec@16:44; Částkov, Pernolec@16:48; Tachov, Malý Rapotín@16:50; Tachov, mlékárna@16:51; Tachov, u Rybeny@16:53; Tachov, poliklinika@16:55; Tachov, autobusové nádraží@16:57
+21 | Přimda | Tachov, autobusové nádraží@17:40; Tachov, u Rybeny@17:42; Tachov, Chodská Agroservis@17:43; Tachov, Rapotínská@17:44; Tachov, SSRV@17:46; Tachov, Velký Rapotín@17:49; Částkov, Maršovy Chody@17:52; Částkov, obec@17:56; Staré Sedliště, Úšava@17:59; Staré Sedliště@18:01; Staré Sedliště, Nové Sedliště@18:04; Staré Sedliště, Labuť, rozcestí@18:07; Přimda, Újezd pod Přimdou@18:12; Přimda@18:15
+22 | Tachov, autobusové nádraží | Přimda@18:17; Staré Sedliště, Labuť, rozcestí@18:24; Staré Sedliště, Nové Sedliště@18:27; Staré Sedliště@18:30; Staré Sedliště, Úšava@18:32; Částkov, obec@18:34; Částkov, Maršovy Chody@18:37; Tachov, Velký Rapotín@18:41; Tachov, SSRV@18:43; Tachov, Rapotínská@18:45; Tachov, Chodská Agroservis@18:46; Tachov, u Rybeny@18:47; Tachov, poliklinika@18:49; Tachov, autobusové nádraží@18:51
+23 | Přimda | Tachov, autobusové nádraží@16:50; Tachov, u Rybeny@16:52; Tachov, Chodská Agroservis@16:53; Tachov, Rapotínská@16:54; Tachov, SSRV@16:56; Tachov, Velký Rapotín@17:00; Částkov, Maršovy Chody@17:04; Částkov, obec@17:08; Staré Sedliště, Úšava@17:12; Staré Sedliště@17:14; Staré Sedliště, Nové Sedliště@17:16; Staré Sedliště, Labuť, rozcestí@17:18; Přimda, Újezd pod Přimdou@17:23; Přimda@17:26
+24 | Přimda | Třemešné@16:46; Třemešné, Nová Ves@16:51; Přimda, Málkov@16:55; Přimda@17:00
+1 | Třemešné, Pavlíkov | Přimda@06:10; Přimda, Orlov@06:15; Přimda, Rájov@06:17; Třemešné@06:21; Třemešné, Pavlíkov@06:24
+6 | Přimda | Třemešné, Pavlíkov@06:26; Třemešné@06:28; Třemešné, Dubec@06:32; Přimda, Třískolupy@06:33; Přimda, Malé Dvorce@06:39; Přimda, Kundratice@06:42; Přimda, Velké Dvorce@06:45; Přimda@06:49
+21 | Přimda | Tachov, autobusové nádraží@17:40; Tachov, u Rybeny@17:42; Tachov, Chodská Agroservis@17:43; Tachov, Rapotínská@17:44; Tachov, SSRV@17:46; Tachov, Velký Rapotín@17:49; Částkov, Maršovy Chody@17:52; Částkov, obec@17:56; Staré Sedliště, Úšava@17:59; Staré Sedliště@18:01; Staré Sedliště, Nové Sedliště@18:04; Staré Sedliště, Labuť, rozcestí@18:07; Přimda@18:15
