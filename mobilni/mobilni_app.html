@@ -21,7 +21,7 @@
   --idpk-green:#048E56; --idpk-red:#e74c3c; --text-white:#fff;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;
+@font-face { font-family: 'Bahnschrift'; src: local('Bahnschrift'), local('Bahnschrift Light'); } html,body {margin:0;height:100%;background:#000;color:#fff;overflow:hidden;
   font-family:'Bahnschrift','Barlow','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
   touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 button{font-family:inherit;touch-action:manipulation}
@@ -302,15 +302,16 @@ html.m-big #toast{display:none!important}
 </style>
 </head>
 <body>
+<div style="text-align:center;padding:40px 20px;background:linear-gradient(135deg,#023e63,#0a5a8a);border-radius:16px;margin:20px;box-shadow:0 8px 32px rgba(0,0,0,0.4);"><div style="font-size:32px;font-weight:800;color:#fff;letter-spacing:2px;">PROJEKT OIS IDPK</div><div style="font-size:16px;color:#94a3b8;margin-top:8px;letter-spacing:4px;">MOBILNÍ VERZE</div></div>
 <div id="app">
   <div class="panel-area"><div class="panel" id="panel">
     <div id="boot-screen"><div id="boot-content"></div><div class="cursor"></div></div>
         <img id="bg-layer-1" class="background-img bg-visible" alt="">
     <img id="bg-layer-2" class="background-img bg-hidden" alt="">
     <div class="content-layer" id="main-content">
-<div id="line-num" class="text-element line-number"></div>
-        <div class="arrow-icon" id="arrow-icon" style="display:none;">»</div>
-        <div id="destination" class="text-element destination-text"></div>
+      <div id="line-num" class="text-element line-number"></div>
+      <div class="arrow-icon" id="arrow-icon" style="display:none;">»</div>
+      <div id="destination" class="text-element destination-text"></div>
       <div id="clock" class="text-element clock-text"></div>
       <div id="watermark" class="watermark-text">Neoficiální software IDPK</div>
       <div id="list-view">
@@ -479,6 +480,7 @@ function updateStopRow(num, stopData, estTime = null) {
   } else { nameEl.textContent = ''; zoneEl.innerHTML = ''; tc.replaceChildren(); }
 }
 function updateUI(data) {
+  const ar = $('arrow-icon'); if (ar) ar.style.display = data.line ? 'block' : 'none';
   if (data.line != null) { const ln = $('line-num'); ln.textContent = cleanLineDisplay(data.line); fitLine(ln); }
   if (data.destination != null) {
     const d = $('destination');
@@ -715,7 +717,7 @@ function onStop() {
 }
 function onTerminate() {
   if (!ride) return;
-  if (terminateArmed > Date.now()) { log('jízda', 'ukončena'); ride = null; terminateArmed = 0; clearStop(); clearTimeout(classicT); saveRide(); render(); return; }
+  if (terminateArmed > Date.now()) { log('jízda', 'ukončena'); ride = null; terminateArmed = 0; clearStop(); clearTimeout(classicT); saveRide(); showLineSearch(); return; }
   terminateArmed = Date.now() + 3000; render(); setTimeout(render, 3050);
 }
 
@@ -813,7 +815,7 @@ function addRecent(o) {
 }
 function setChip(id, cls, text) { const c = $(id); if (c) { c.className = 'chip ' + cls; c.textContent = text; } }
 function goFullscreen() { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); }
-function testSound() { unlockAudio(); playQueue([sys('gong')]); }
+
 function tile(ico, title, subtitle, cls, fn) {
   return el('button', { class: 'glass-btn tile ' + cls, onclick: fn }, el('span', { class: 'tile-ico' }, ico), el('span', { class: 'tile-txt' }, el('b', {}, title), el('small', {}, subtitle)));
 }
@@ -840,7 +842,7 @@ function showLineSearch() {
   left.push(el('div', { class: 'tile-grid' },
     tile('🚌', showAllGtfs ? 'ORIGINÁL LINKY' : 'VŠECHNY LINKY', showAllGtfs ? 'desktop s hlášením' : 'rozkliknout GTFS', 'gb-green', () => { showAllGtfs = !showAllGtfs; showLineSearch(); }),
     tile('⛶', 'CELÁ OBRAZOVKA', 'skrýt lišty', 'gb-emerald', goFullscreen),
-    tile('♪', 'TEST ZVUKU', 'gong', 'gb-yellow', testSound),
+    
     tile('⚙', 'NASTAVENÍ', 'tlačítka a zobrazení', '', showSettings)));
   const right = [], rec = loadRecent();
   if (rec.length) right.push(el('div', { class: 'sec-title' }, 'NAPOSLEDY POUŽITÉ'),
@@ -857,7 +859,7 @@ async function doSearch(q, list) {
   const hl = txt => { txt = String(txt || ''); const i = qq ? txt.toLowerCase().indexOf(qq) : -1; return i < 0 ? [txt] : [txt.slice(0, i), el('span', { class: 'lsi-match' }, txt.slice(i, i + qq.length)), txt.slice(i + qq.length)]; };
   try {
     if (qq) {
-      const [deskRes, gtfsRes] = await Promise.allSettled([api('/api/mobilni/desktop-lines'), api('/api/jr/search?q=' + encodeURIComponent(q.trim()))]);
+      const [deskRes, gtfsRes] = await Promise.allSettled([api('/api/mobilni/desktop-lines'), api('/api/mobilni/desktop-lines')]);
       if (my !== searchSeq) return;
       setChip('chip-srv', 'ok', '● Server online');
       const dLines = (deskRes.status === 'fulfilled' ? (deskRes.value.lines || []) : []).filter(l => (l.short + ' ' + (l.smer || '')).toLowerCase().includes(qq));
