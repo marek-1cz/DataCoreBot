@@ -30,11 +30,11 @@ input{font-family:inherit}
 /* ───────── Rozložení: 1 okno, 2 zóny ───────── */
 #app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background:linear-gradient(180deg,var(--idpk-dark-blue),#011b2e)}
+  background:var(--idpk-blue)}
 .panel-area{width:100%;aspect-ratio:16/9;container-type:size;display:grid;place-items:center;background:#000;flex:none}
 .panel{width:min(100cqw,calc(100cqh*16/9));aspect-ratio:16/9;container-type:size;position:relative;overflow:hidden;background:#000}
 
-#controls{flex:1;min-height:0;container-type:size;display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;position:relative}
+#controls{flex:1;min-height:0;width:100%;max-width:380px;margin:0 auto;container-type:size;display:flex;flex-direction:column;gap:8px;padding:15px;position:relative}
 
 /* ───────── PANEL (panel.html: vw→cqw, vh→cqh) ───────── */
 .panel img[src=""],.panel img:not([src]){display:none!important}
@@ -61,31 +61,32 @@ input{font-family:inherit}
 .single-stop-name{left:18cqw;width:81cqw;top:55cqh;transform:translateY(-50%);font-size:16cqh;font-weight:900;color:#000;text-align:center;line-height:1.3;padding-top:1cqh;text-shadow:none}
 .single-zone-style{position:absolute;left:2cqw;top:55cqh;transform:translateY(-50%);font-size:12cqh;font-weight:900;color:#fff;width:15cqw;text-align:left;line-height:1;z-index:10;white-space:normal}
 .watermark-text{position:absolute;bottom:1cqh;right:1cqw;font-size:1.5cqh;font-weight:bold;color:#777;z-index:9999;text-shadow:1px 1px 2px rgba(0,0,0,.8)}
-#boot-screen{position:absolute;inset:0;background:#000;color:#ccc;font-family:Consolas,ui-monospace,monospace;font-size:5cqh;padding:3cqh 3cqw;z-index:99999;overflow:hidden;line-height:1.25}
+#boot-screen{position:absolute;inset:0;background:#000;color:#ccc;font-family:Consolas,ui-monospace,monospace;font-size:1.8cqh;padding:2cqh 2cqw;z-index:99999;overflow:hidden;line-height:1.2}
 .boot-line{margin:0;white-space:pre-wrap}
-.cursor{display:inline-block;width:2cqw;height:5cqh;background:#ccc;animation:blink .8s infinite;vertical-align:bottom}
+.cursor{display:inline-block;width:.8cqw;height:1.8cqh;background:#ccc;animation:blink .8s infinite;vertical-align:bottom}
 @keyframes blink{0%{opacity:1}50%{opacity:0}100%{opacity:1}}
 
 /* ───────── OVLADAČ (ovladac.html) ───────── */
-.drive-header-box{display:flex;align-items:center;gap:8px;background:rgba(0,0,20,.45);border:1px solid rgba(244,204,23,.35);border-radius:10px;padding:5px 10px;min-height:46px;flex:none}
-#drive-header-code{background:var(--idpk-yellow);color:#222;font-weight:900;font-size:22px;border-radius:6px;padding:2px 10px;min-width:48px;text-align:center}
-#drive-header-dest{font-size:16px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drive-header-box{border-bottom:1px solid rgba(255,255,255,.3);padding-bottom:10px;display:flex;flex-direction:column;align-items:center;text-align:center;width:100%;flex:none}
+.drive-title-row{font-weight:bold;color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px}
+.drive-dest-row{font-size:14px;color:#fff;margin-top:5px;font-weight:bold;text-align:center;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#drive-header-code{font-weight:bold;color:#fff;font-size:18px;text-align:center}
 #wl-indicator{font-size:13px;opacity:.35}
 #wl-indicator.on{opacity:1;color:var(--idpk-yellow)}
 #audio-status-indicator{width:10px;height:10px;border-radius:50%;background:#3b4b57;flex:none}
 #audio-status-indicator.on{background:var(--idpk-yellow);box-shadow:0 0 8px var(--idpk-yellow)}
-#live-clock-display{color:#fff;font-size:18px;font-weight:900;font-family:ui-monospace,Consolas,monospace;letter-spacing:1px;text-shadow:0 2px 4px rgba(0,0,0,.8);flex:none}
+#live-clock-display{color:#fff;font-size:26px;font-weight:900;text-align:center;margin-bottom:5px;font-family:monospace;letter-spacing:2px;text-shadow:0 2px 4px rgba(0,0,0,.8);width:100%;flex:none}
 .mode-row{display:flex;gap:8px;flex:none}
 .mode-btn{flex:1;min-height:40px;border-radius:10px;border:2px solid var(--idpk-yellow);background:rgba(244,204,23,.16);color:#fff;font-weight:900;font-size:12px;letter-spacing:.5px;padding:0 6px}
 .mode-btn.alt{border-color:#5ec8ff;background:rgba(94,200,255,.16)}
 .mode-btn:active{filter:brightness(1.4)}
 .drive-main-info{display:flex;flex-direction:column;gap:4px;min-height:0;flex:1;overflow:hidden;justify-content:center}
-.drive-label-small{font-size:11px;letter-spacing:1.5px;color:#9fb3c2;font-weight:bold}
-.drive-next-stop-val{font-size:25px;font-weight:900;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.drive-current-box{width:100%;padding:9px;background:rgba(0,0,0,.35);border:1px dashed rgba(244,204,23,.8);border-radius:6px;color:var(--idpk-yellow);font-size:18px;font-weight:bold;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drive-label-small{font-size:10px;color:rgba(255,255,255,.7);text-transform:uppercase;margin-bottom:5px;width:100%;text-align:center}
+.drive-next-stop-val{font-size:16px;color:#fff;margin-bottom:15px;font-weight:normal;width:100%;text-align:center;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.drive-current-box{width:100%;padding:12px;background:rgba(0,0,0,.35);border:1px dashed rgba(244,204,23,.8);border-radius:6px;color:var(--idpk-yellow);font-size:19px;font-weight:bold;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #drive-stop-indicator{display:none;width:100%;background:var(--idpk-red);color:#fff;font-weight:bold;font-size:16px;padding:5px 0;border-radius:6px;text-align:center;box-shadow:0 3px 0 #922b21;letter-spacing:2px;animation:blinkAnim .5s infinite alternate}
 #drive-stop-indicator.on{display:block}
-.big-drive-btn{width:100%;height:clamp(60px,17cqh,96px);flex:none;background:var(--idpk-yellow);color:#333;font-weight:900;font-size:22px;letter-spacing:1px;border:none;border-radius:8px;box-shadow:0 4px 0 #cba90f;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px 10px;line-height:1.15}
+.big-drive-btn{width:100%;height:65px;flex:none;background:var(--idpk-yellow);color:#333;font-weight:900;font-size:18px;letter-spacing:1px;border:none;border-radius:8px;box-shadow:0 4px 0 #cba90f;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 10px;line-height:1.15;margin-bottom:8px}
 .big-drive-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #cba90f}
 .big-drive-btn .sub-text{font-size:12px;font-weight:700;opacity:.75;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0}
 .big-drive-btn.announce-cooldown{background:#64748b!important;color:#e2e8f0!important;box-shadow:0 4px 0 #475569!important}
@@ -99,7 +100,7 @@ input{font-family:inherit}
 @keyframes blinkAnim{from{filter:brightness(1)}to{filter:brightness(1.5)}}
 
 /* ───────── Bottom sheet (linky, funkce, nastavení) ───────── */
-#sheet{position:fixed;inset:0;z-index:5000;background:linear-gradient(180deg,#023e63,#011b2e);display:none}
+#sheet{position:fixed;inset:0;z-index:5000;background:var(--idpk-blue);display:none}
 #sheet.open{display:flex}
 .sheet-box{width:100%;max-width:760px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -109,6 +110,11 @@ input{font-family:inherit}
 .sheet-head button{width:44px;height:44px;border:none;background:transparent;color:#fff;font-size:22px}
 #sheet-body{overflow:auto;padding:4px 12px 14px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch;user-select:text}
 .link-search-box{display:flex;align-items:center;gap:10px;background:rgba(0,0,20,.6);border:2px solid rgba(244,204,23,.5);border-radius:12px;padding:6px 12px}
+.topbar-row{display:flex;justify-content:flex-end;width:100%}
+.topbar-btn{padding:10px 16px;border-radius:8px;background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.25);color:#fff;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;min-height:44px}
+.db-switch-btn{width:100%;height:45px;border-radius:8px;background:rgba(245,158,11,.15);border:1px solid #f59e0b;color:#f59e0b;font-size:13px;font-weight:bold;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px}
+.db-switch-btn.back{background:rgba(244,204,23,.15);border-color:var(--idpk-yellow);color:var(--idpk-yellow)}
+.sys-status{font-size:11px;opacity:.55;text-align:center}
 .link-search-box input{flex:1;background:transparent;border:none;outline:none;color:#fff;font-size:17px;min-height:38px}
 .list{display:flex;flex-direction:column;gap:8px}
 .link-suggestion-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.04);color:#fff;font-size:14px;cursor:pointer;text-align:left;min-height:48px;width:100%}
@@ -128,7 +134,7 @@ input{font-family:inherit}
 .dir-name{font-weight:900;font-size:15px;padding:6px 2px 0}
 
 
-.clock-text{right:1.5cqw;top:15.5cqh;font-size:8cqh;font-weight:bold;color:#035689;text-shadow:none;line-height:1}
+.clock-text{left:89.5cqw;top:15.5cqh;font-size:8cqh;font-weight:bold;color:#035689;text-shadow:none;line-height:1}
 #ah-indicator{display:none;background:var(--idpk-green);color:#fff;font-weight:900;font-size:12px;border-radius:5px;padding:2px 6px;letter-spacing:1px;animation:blinkAnim 1s infinite alternate}
 .big-drive-btn.sec{height:clamp(46px,11cqh,62px);font-size:15px}
 #btn-random-continue{display:none;background:#5ec8ff;color:#022;box-shadow:0 4px 0 #2b8fbf}
@@ -242,6 +248,8 @@ html.lay-edit #mini .mb.sel{outline:3px solid #5ec8ff}
 
 /* ───────── MINIMALISTICKÝ REŽIM + ZVĚTŠENÝ PANEL: jen panel a výrazná tlačítka vpravo dole ───────── */
 html.m-mini #controls,html.m-big #controls{display:none}
+html.m-ctrl .panel-area{display:none}
+@media (orientation:landscape){html.m-ctrl #controls{flex:1;max-width:380px;margin-left:auto;margin-right:auto}}
 html.m-mini .panel-area,html.m-big .panel-area{flex:1;width:100%;height:100%;aspect-ratio:auto;min-width:0}
 #mini{display:none;position:fixed;z-index:3000;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);gap:8px;flex-direction:column;align-items:stretch;width:128px}
 #mini .mb{height:46px;width:100%;min-width:0;padding:0 8px;border-radius:23px;border:2px solid rgba(255,255,255,.9);background:rgba(2,62,99,.84);color:#fff;font-size:13px;font-weight:900;letter-spacing:.4px;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.5)}
@@ -273,11 +281,11 @@ html.m-big #toast{display:none!important}
 
 /* ───────── DOMOVSKÁ OBRAZOVKA ───────── */
 #sheet.home .sheet-head{display:none}
-#sheet.home .sheet-box{max-width:1000px}
+#sheet.home .sheet-box{max-width:430px}
 #sheet.home #sheet-body{padding:16px 14px 24px}
 .home-grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
 .home-col{display:flex;flex-direction:column;gap:12px;min-width:0}
-@media (orientation:landscape){.home-grid{grid-template-columns:minmax(300px,400px) 1fr;gap:20px}}
+@media (orientation:landscape){.home-grid{grid-template-columns:1fr;gap:12px}}
 .home-logo{font-size:38px;font-weight:900;letter-spacing:1px;line-height:1}
 .home-logo b{color:var(--idpk-yellow)}
 .home-sub{font-size:13px;opacity:.7;margin-top:5px}
@@ -328,16 +336,13 @@ html.m-big #toast{display:none!important}
 
   <div id="controls">
     <div class="drive-header-box">
-      <span id="drive-header-code">–</span>
-      <span id="drive-header-dest">Žádná linka</span>
-      <span id="audio-status-indicator" title="Přehrávání zvuku"></span>
-      <span id="ah-indicator" title="Automatické hlášení zapnuto">AUTOMATICKÉ HLÁŠENÍ</span>
-      <span id="wl-indicator" title="Displej zůstane zapnutý">☀</span>
-      <span id="live-clock-display">--:--:--</span>
+      <div class="drive-title-row"><span id="drive-header-code">–</span><span id="audio-status-indicator" title="Přehrávání zvuku"></span><span id="ah-indicator" title="Automatické hlášení zapnuto">AUTOMATICKÉ HLÁŠENÍ</span><span id="wl-indicator" title="Displej zůstane zapnutý">☀</span></div>
+      <div class="drive-dest-row" id="drive-header-dest">Žádná linka</div>
     </div>
     <div class="mode-row">
       <button type="button" class="mode-btn" id="btn-enlarge">⤢ ZVĚTŠIT PANEL</button>
       <button type="button" class="mode-btn alt" id="btn-mini">▣ MINIMALISTICKÝ REŽIM</button>
+      <button type="button" class="mode-btn" id="btn-ctrl">OVLADAČ</button>
     </div>
     <div class="drive-main-info">
       <div class="drive-label-small" id="drive-next-stop-label">PŘÍŠTÍ ZASTÁVKA</div>
@@ -346,6 +351,7 @@ html.m-big #toast{display:none!important}
       <div class="drive-label-small" id="drive-real-label">AKTUÁLNÍ ZASTÁVKA</div>
       <div class="drive-current-box" id="drive-real-stop-container"><span id="drive-real-stop">—</span></div>
     </div>
+    <div id="live-clock-display">--:--:--</div>
     <button type="button" class="big-drive-btn" id="btn-announce">
       <span id="smart-btn-main">VYHLÁSIT</span>
       <span id="smart-btn-sub" class="sub-text"></span>
@@ -829,21 +835,13 @@ function showLineSearch() {
   const input = el('input', { type: 'search', placeholder: 'Hledat linku nebo zastávku…', autocomplete: 'off', enterkeyhint: 'search' });
   const list = el('div', { class: 'list' });
   const left = [
-    el('div', {}, el('div', { class: 'home-logo' }, 'OIS ', el('b', {}, 'IDPK')), el('div', { class: 'home-sub' }, 'Mobilní panel a ovladač · neoficiální software IDPK')),
-    el('div', { class: 'chips' },
-      el('span', { id: 'chip-srv', class: 'chip' }, '● Server…'),
-      el('span', { id: 'chip-user', class: 'chip ' + (meUser ? 'ok' : '') }, meUser ? ('👤 ' + meUser.nick + ' (' + meUser.role + ')') : '👤 Přihlášeno'),
-      el('span', { class: 'chip ' + (audioUnlocked ? 'ok' : '') }, audioUnlocked ? '♪ Zvuk zapnutý' : '♪ Zvuk se zapne klepnutím'),
-      el('span', { class: 'chip ' + (wl ? 'ok' : '') }, wl ? '☀ Displej zapnutý' : '☀ Displej'))];
+    el('div', { class: 'topbar-row' }, el('button', { type: 'button', class: 'topbar-btn', onclick: showSettings }, '⚙ Nastavení')),
+    el('div', { class: 'sys-status' }, (meUser ? ('👤 ' + meUser.nick + ' (' + meUser.role + ') · ') : '') + (audioUnlocked ? '♪ zvuk zapnutý' : '♪ zvuk se zapne klepnutím') + (wl ? ' · ☀ displej zapnutý' : ''))];
   if (ride) left.push(el('button', { class: 'ride-card', onclick: enterDrive },
     el('span', { class: 'rc-title' }, '▶ POKRAČOVAT V JÍZDĚ'),
     el('span', { class: 'rc-sub' }, 'Linka ' + ride.line + ' → ' + formatStopName(ride.dest) + ' · zastávka ' + Math.min(ride.idx + 1, ride.stops.length) + '/' + ride.stops.length)));
   left.push(el('div', { class: 'link-search-box' }, el('span', { class: 'ls-ico' }, '⌕'), input));
-  left.push(el('div', { class: 'tile-grid' },
-    tile('🚌', showAllGtfs ? 'ORIGINÁL LINKY' : 'VŠECHNY LINKY', showAllGtfs ? 'desktop s hlášením' : 'rozkliknout GTFS', 'gb-green', () => { showAllGtfs = !showAllGtfs; showLineSearch(); }),
-    tile('⛶', 'CELÁ OBRAZOVKA', 'skrýt lišty', 'gb-emerald', goFullscreen),
-    
-    tile('⚙', 'NASTAVENÍ', 'tlačítka a zobrazení', '', showSettings)));
+  left.push(el('button', { type: 'button', class: 'db-switch-btn' + (showAllGtfs ? ' back' : ''), onclick: () => { showAllGtfs = !showAllGtfs; showLineSearch(); } }, showAllGtfs ? 'ZPĚT NA DATABÁZI SE ZVUKEM' : 'CELÁ DATABÁZE IDPK (BEZ ZVUKU)'));
   const right = [], rec = loadRecent();
   if (rec.length) right.push(el('div', { class: 'sec-title' }, 'NAPOSLEDY POUŽITÉ'),
     el('div', { class: 'recent' }, ...rec.map(r => el('button', { class: 'lsi-badge rb', onclick: () => r.desktopFile ? pickDesktopLine({ file: r.desktopFile, short: r.short }) : pickLine({ id: r.id, short: r.short }) }, r.short))));
@@ -884,7 +882,6 @@ async function doSearch(q, list) {
       const nodes = lines.map(l => el('button', { class: 'link-suggestion-item', onclick: () => pickDesktopLine(l) },
         el('span', { class: 'lsi-badge', style: 'border-color:#22c55e;background:#22c55e33' }, l.short),
         el('span', { class: 'lsi-meta' }, el('span', {}, l.smer || ('Linka ' + l.short)), el('small', {}, l.zdroj + ' · ' + l.stops_count + ' zast.' + (l.trips_count ? ' · ' + l.trips_count + ' spojů' : '')))));
-      nodes.push(el('button', { class: 'glass-btn gb-yellow', style: 'margin-top:8px', onclick: () => { showAllGtfs = true; showLineSearch(); } }, '🌐 Zobrazit všechny linky (GTFS)'));
       return list.replaceChildren(...nodes);
     }
     const r = await api('/api/jr/featured?count=40');
@@ -1012,21 +1009,20 @@ function probeAssets() {
 let booted = false, mode = 'drive';
 async function bootSequence() {
   const bc = $('boot-content'); bc.replaceChildren(); $('boot-screen').style.display = 'block';
-  const ok = await probeAssets();
-  const lines = ['OIS IDPK Mobile Panel', 'Inicializace displeje ... OK', 'Podklady panelu ... ' + (ok ? 'OK' : 'vlastní složka nenalezena, vestavěné'),
-                 'Zvuk ... ' + (audioUnlocked ? 'OK' : 'zamčen'), 'Displej zapnutý ... ' + (wl ? 'OK' : 'nepodporováno')];
-  for (const l of lines) { bc.append(el('p', { class: 'boot-line' }, l)); await new Promise(r => setTimeout(r, 140)); }
-  await new Promise(r => setTimeout(r, 300));
+  await probeAssets();
+  const lines = [{ text: 'IDPK OIS BOOTLOADER v2.5', delay: 100 }, { text: 'Memory Test: 4096K OK', delay: 50 }, { text: 'System Ready.', delay: 800 }];
+  for (const l of lines) { bc.append(el('p', { class: 'boot-line' }, l.text)); await new Promise(r => setTimeout(r, l.delay)); }
   $('boot-screen').style.display = 'none'; render();
 }
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = 'none'; }, 4000); }
 function setMode(m) {
   mode = m; log('režim', m); const h = document.documentElement;
-  h.classList.toggle('m-mini', m === 'mini'); h.classList.toggle('m-big', m === 'big' || m === 'pure'); h.classList.toggle('m-pure', m === 'pure');
-  $('mini').style.display = (m === 'drive' || m === 'pure') ? 'none' : 'flex';
+  h.classList.toggle('m-mini', m === 'mini'); h.classList.toggle('m-big', m === 'big' || m === 'pure'); h.classList.toggle('m-pure', m === 'pure'); h.classList.toggle('m-ctrl', m === 'ctrl');
+  $('mini').style.display = (m === 'drive' || m === 'pure' || m === 'ctrl') ? 'none' : 'flex';
   if (m === 'pure') hint('Jen panel. Dlouhé podržení panelu vrátí ovládání.', 4000);
   if (m === 'mini') toast('Minimalistický režim: tlačítka jsou vpravo dole. ⤡ ZPĚT vrátí celé ovládání.');
+  if (m === 'ctrl') hint('Jen ovladač. Panel zobrazíš tlačítkem ZVĚTŠIT PANEL.', 3000);
   
   applyLayout();
   setTimeout(render, 60);
@@ -1046,6 +1042,7 @@ $('btn-stop').addEventListener('click', onStop);
 $('btn-funkce').addEventListener('click', showFunctions);
 $('btn-terminate').addEventListener('click', onTerminate);
 $('btn-mini').addEventListener('click', () => setMode('mini'));
+$('btn-ctrl').addEventListener('click', () => setMode('ctrl'));
 $('btn-enlarge').addEventListener('click', () => setMode('big'));
 $('btn-manual-continue').addEventListener('click', () => ride ? (ride.desktopFile ? pickDesktopLine({ file: ride.desktopFile, short: ride.line }) : pickLine({ id: ride.lineId, short: ride.line })) : showLineSearch());
 $('m-announce').addEventListener('click', onMain);
