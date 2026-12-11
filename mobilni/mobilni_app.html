@@ -21,8 +21,14 @@
   --idpk-green:#048E56; --idpk-red:#e74c3c; --text-white:#fff;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(/mobilni-app/fonts/barlow-condensed-600-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(/mobilni-app/fonts/barlow-condensed-600-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(/mobilni-app/fonts/barlow-condensed-700-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(/mobilni-app/fonts/barlow-condensed-700-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:800;font-display:swap;src:url(/mobilni-app/fonts/barlow-condensed-800-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:800;font-display:swap;src:url(/mobilni-app/fonts/barlow-condensed-800-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
 @font-face { font-family: 'Bahnschrift'; src: local('Bahnschrift'), local('Bahnschrift Light'); } html,body {margin:0;height:100%;background:#000;color:#fff;overflow:hidden;
-  font-family:'Bahnschrift','Barlow','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+  font-family:'Barlow Condensed','Bahnschrift','Barlow','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
   touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 button{font-family:inherit;touch-action:manipulation}
 input{font-family:inherit}
@@ -311,7 +317,10 @@ html.m-big #toast{display:none!important}
 </head>
 <body>
 <div style="text-align:center;padding:40px 20px;background:linear-gradient(135deg,#023e63,#0a5a8a);border-radius:16px;margin:20px;box-shadow:0 8px 32px rgba(0,0,0,0.4);"><div style="font-size:32px;font-weight:800;color:#fff;letter-spacing:2px;">PROJEKT OIS IDPK</div><div style="font-size:16px;color:#94a3b8;margin-top:8px;letter-spacing:4px;">MOBILNÍ VERZE</div></div>
-<div id="app">
+<div id="gate" style="position:fixed;inset:0;z-index:10000;background:var(--idpk-blue);display:none;align-items:center;justify-content:center;padding:20px">
+  <div id="gate-box" style="width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;text-align:center"></div>
+</div>
+  <div id="app">
   <div class="panel-area"><div class="panel" id="panel">
     <div id="boot-screen"><div id="boot-content"></div><div class="cursor"></div></div>
         <img id="bg-layer-1" class="background-img bg-visible" alt="">
@@ -1228,10 +1237,41 @@ function showSettings() {
   pa.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 12) clr(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => pa.addEventListener(ev, clr));
 })();
-// Start: přihlášení zajišťuje backend (/mobilni-app -> /login), zde rovnou menu linek.
+let deferredInstall = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; const b = $('gate-install-btn'); if (b) b.style.display = ''; });
+function gateShow(nodes) { const b = $('gate-box'); b.replaceChildren(...[].concat(nodes).filter(Boolean)); $('gate').style.display = 'flex'; }
+function gateHide() { $('gate').style.display = 'none'; }
+function gateTitle(t, s) { return [el('div', { style: 'font-size:28px;font-weight:900;letter-spacing:2px' }, t), s ? el('div', { style: 'font-size:14px;letter-spacing:4px;opacity:.75' }, s) : null]; }
+function showInstallGate() {
+  const btn = el('button', { type: 'button', class: 'big-drive-btn', id: 'gate-install-btn', style: deferredInstall ? '' : 'display:none', onclick: async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; } }, 'NAINSTALOVAT APLIKACI');
+  gateShow([...gateTitle('OIS IDPK', 'MOBILNÍ VERZE'),
+    el('div', { style: 'font-size:20px;font-weight:900;line-height:1.4' }, 'Tato aplikace běží pouze jako nainstalovaná aplikace.'),
+    el('div', { style: 'font-size:14px;line-height:1.6;opacity:.85' }, 'Android: menu ⋮ → „Přidat na plochu“ / „Nainstalovat aplikaci“. iPhone: Sdílet → „Přidat na plochu“. Pak aplikaci otevři z ikony na ploše.'),
+    btn]);
+}
+function showLoginGate() {
+  gateShow([...gateTitle('OIS IDPK', 'MOBILNÍ VERZE'),
+    el('div', { style: 'font-size:18px;font-weight:900' }, 'Přihlas se prosím'),
+    el('button', { type: 'button', class: 'big-drive-btn', onclick: () => { location.href = '/login?next=/mobilni-app'; } }, 'PŘIHLÁSIT SE')]);
+}
+function showForbiddenGate(role) {
+  gateShow([...gateTitle('OIS IDPK', 'MOBILNÍ VERZE'),
+    el('div', { style: 'font-size:26px;font-weight:900;line-height:1.35' }, 'Tato funkce je určena pro předplatitele.'),
+    role ? el('div', { style: 'font-size:14px;opacity:.75' }, 'Tvoje role: ' + role) : null,
+    el('button', { type: 'button', class: 'glass-btn gb-red', onclick: () => { location.href = '/logout'; } }, 'ODHLÁSIT SE')]);
+}
+async function bootGate() {
+  const standalone = matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (!standalone && !new URLSearchParams(location.search).has('web')) { showInstallGate(); return; }
+  let me = null;
+  try { me = await api0('/api/mobilni/me'); } catch (e) { showLoginGate(); return; }
+  if (!me || me.allowed === false) { showForbiddenGate(me && me.role); return; }
+  gateShow([...gateTitle('PROJEKT OIS IDPK', 'MOBILNÍ VERZE'), el('div', { style: 'font-size:15px;opacity:.85' }, me.nick ? ('👤 ' + me.nick + ' (' + me.role + ')') : '')]);
+  setTimeout(() => { gateHide(); showLineSearch(); }, 1400);
+}
 const savedRide = loadRide(); if (savedRide) { ride = savedRide; if (ride.stopPressed && ride.phase === 'driving') startFlash(); }
 applyMb();
-showLineSearch();
+bootGate();
 </script>
 <script>
 if ('serviceWorker' in navigator) {

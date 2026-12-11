@@ -333,6 +333,12 @@ def mobilni_app_zvuky(filename):
     return send_from_directory(zvuky_dir, filename)
 
 
+@mobilni_app_bp.route("/mobilni-app/fonts/<path:filename>")
+def mobilni_app_fonts(filename):
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_from_directory(os.path.join(curr_dir, "static", "fonts"), filename)
+
+
 @mobilni_app_bp.route("/mobilni-app/manifest.webmanifest")
 def mobilni_app_manifest():
     manifest = {
