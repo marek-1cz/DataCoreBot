@@ -3663,10 +3663,15 @@ document.querySelectorAll('.avatar img').forEach(img=>{
     }
   }
   async function startDownload(){
+    const sec0=$('v-run');if(sec0){sec0.hidden=false;sec0.scrollIntoView({behavior:'smooth',block:'start'})}
+    if(dlActions)dlActions.hidden=true;
+    dlTxt('dl-state','Připojování k serveru…');dlStep('dl','on','');
+    const hideCard=()=>{const s2=$('v-run');if(s2)s2.hidden=true;if(dlActions)dlActions.hidden=false};
     const latest=await refreshDownloadStatus();
-    if(latest && !latest.available){toast(latest.disabled_reason||'Stahování je momentálně pozastaveno.');return}
-    if(latest && latest.banned){toast('Tento účet je zablokován.');return}
+    if(latest && !latest.available){hideCard();toast(latest.disabled_reason||'Stahování je momentálně pozastaveno.');return}
+    if(latest && latest.banned){hideCard();toast('Tento účet je zablokován.');return}
     if(!st.user || !st.dlStatus || !st.dlStatus.can_download){
+      hideCard();
       if(!st.user){st.autoDownloadAfterAuth=true;open();}
       else{toast('Pro stažení Launcheru se nejprve přihlaste.');}
       return;
