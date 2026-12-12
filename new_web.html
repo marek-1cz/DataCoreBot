@@ -1474,6 +1474,52 @@ body.night .aurora{opacity:.4}
 .nt-chip svg{width:22px;height:22px;fill:none;stroke:#a98bff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:ntDown 1.6s ease-in-out infinite}
 @keyframes ntChip{from{opacity:0;transform:translateX(60px) scale(.4)}}
 
+
+/* ===== STAHOVANI: decentni karta se skutecnymi udaji (vse s prefixem dl-) ===== */
+#v-run{text-align:left;padding:22px;--dl-b:#38bdf8;--dl-c:#818cf8;--dl-g:#3ddc97;--dl-r:#ff7b86}
+.dl-head{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.dl-ico{position:relative;width:44px;height:44px;flex:none;border-radius:12px;background:#12203f;border:1px solid #223a6e;color:#7fb2ff;transition:background .3s,border-color .3s,color .3s}
+.dl-ico svg{position:absolute;inset:11px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.8);transition:opacity .25s,transform .25s}
+.dl-ico svg.on{opacity:1;transform:none}
+.dl-ico.ok{background:#0f2a22;border-color:#1c5a43;color:var(--dl-g)}
+.dl-ico.err{background:#2b1317;border-color:#6b2530;color:var(--dl-r)}
+.dl-ico .chk path{stroke-dasharray:24;stroke-dashoffset:24}
+.dl-ico.ok .chk path{animation:dl-chk .45s .1s ease forwards}
+@keyframes dl-chk{to{stroke-dashoffset:0}}
+.dl-ttl{min-width:0;width:0;flex:1}
+.dl-ttl b{display:block;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-ttl small{display:block;color:var(--muted);font-size:.85rem;margin-top:1px}
+.dl-pct{font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;min-width:3.6ch;text-align:right}
+.dl-bar{height:6px;background:#16213d;border-radius:99px;overflow:hidden;margin-bottom:16px}
+.dl-bar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,var(--dl-b),var(--dl-c));transform-origin:0 50%;transform:scaleX(0);transition:transform .2s linear,background .3s}
+.dl-bar.ind i{width:35%;transform:none;transition:none;animation:dl-ind 1.3s ease-in-out infinite}
+@keyframes dl-ind{0%{margin-left:-35%}100%{margin-left:100%}}
+.dl-bar.ok i{background:var(--dl-g)}.dl-bar.err i{background:var(--dl-r)}
+.dl-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.dl-stats div{background:#0c1429;border:1px solid var(--glass-border);border-radius:10px;padding:9px 11px;min-width:0}
+.dl-stats dt{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.dl-stats dd{margin:2px 0 0;font-size:.95rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-steps{list-style:none;margin:0 0 4px;padding:0}
+.dl-steps li{display:flex;align-items:center;gap:10px;padding:9px 2px;color:var(--muted);font-size:.92rem;border-top:1px solid #131d38}
+.dl-steps .d{width:16px;height:16px;border-radius:50%;border:2px solid #2a3860;flex:none;position:relative;box-sizing:border-box}
+.dl-steps li.on{color:var(--text)}
+.dl-steps li.on .d{border-color:var(--dl-c);border-top-color:transparent;animation:dl-spin .8s linear infinite}
+.dl-steps li.done{color:var(--text)}
+.dl-steps li.done .d{background:var(--dl-g);border-color:var(--dl-g)}
+.dl-steps li.done .d::after{content:"";position:absolute;left:3px;top:0;width:4px;height:8px;border:solid #04140a;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.dl-steps li.fail{color:var(--text)}
+.dl-steps li.fail .d{background:var(--dl-r);border-color:var(--dl-r)}
+.dl-steps em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.82rem;text-align:right;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes dl-spin{to{transform:rotate(360deg)}}
+.dl-sum{margin:0 0 6px;display:grid;gap:0;border-top:1px solid #131d38}
+.dl-sum div{display:flex;justify-content:space-between;gap:16px;padding:8px 2px;border-bottom:1px solid #131d38;font-size:.9rem}
+.dl-sum dt{color:var(--muted)}.dl-sum dd{margin:0;font-variant-numeric:tabular-nums;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-sum code{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;color:#9fb1da;cursor:pointer}
+.dl-act{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.dl-act .btn{width:auto;flex:1;min-width:140px;margin:0;padding:12px 18px;font-size:.95rem}
+@media (max-width:520px){.dl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dl-steps em{max-width:50%}}
+@media (prefers-reduced-motion:reduce){.dl-bar i,.dl-ico,.dl-ico svg{transition:none}.dl-steps li.on .d,.dl-bar.ind i{animation-duration:2.4s}.dl-ico.ok .chk path{animation:none;stroke-dashoffset:0}}
+
 </style>
 </head>
 <body>
@@ -1855,6 +1901,42 @@ body.night .aurora{opacity:.4}
       </div>
     </div>
 
+
+    <section class="card" id="v-run" hidden aria-live="polite">
+      <div class="dl-head">
+        <div class="dl-ico" id="dl-ico">
+          <svg class="file on" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11.5v5m0 0-2-2m2 2 2-2"/></svg>
+          <svg class="chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <svg class="err" viewBox="0 0 24 24"><path d="M12 7v6.5M12 17.2v.01"/></svg>
+        </div>
+        <div class="dl-ttl"><b id="dl-name">Launcher-OIS-IDPK-Setup.exe</b><small id="dl-state">Připojování k serveru…</small></div>
+        <div class="dl-pct" id="dl-pct">0 %</div>
+      </div>
+      <div class="dl-bar" id="dl-bar"><i id="dl-fill"></i></div>
+      <dl class="dl-stats" id="dl-stats">
+        <div><dt>Staženo</dt><dd id="dl-got">0 kB</dd></div>
+        <div><dt>Rychlost</dt><dd id="dl-spd">—</dd></div>
+        <div><dt>Zbývá</dt><dd id="dl-eta">—</dd></div>
+        <div><dt>Uplynulo</dt><dd id="dl-time">0 s</dd></div>
+      </dl>
+      <dl class="dl-sum" id="dl-sum" hidden>
+        <div><dt>Soubor</dt><dd id="dl-sum-name"></dd></div>
+        <div><dt>Velikost</dt><dd id="dl-sum-size"></dd></div>
+        <div><dt>SHA‑256</dt><dd><code id="dl-sum-hash" title="Klikněte pro zkopírování"></code></dd></div>
+        <div><dt>Doba stahování</dt><dd id="dl-sum-dur"></dd></div>
+        <div><dt>Průměrná rychlost</dt><dd id="dl-sum-avg"></dd></div>
+        <div><dt>Dokončeno</dt><dd id="dl-sum-at"></dd></div>
+      </dl>
+      <ol class="dl-steps" id="dl-steps">
+        <li data-s="dl"><span class="d"></span>Stahování souboru<em></em></li>
+        <li data-s="chk"><span class="d"></span>Kontrola integrity (SHA‑256)<em></em></li>
+        <li data-s="save"><span class="d"></span>Uložení instalátoru<em></em></li>
+      </ol>
+      <div class="dl-act" id="dl-act-run"><button class="btn ghost" id="dl-cancel" type="button">Zrušit stahování</button></div>
+      <div class="dl-act" id="dl-act-ok" hidden><button class="btn main" id="dl-again" type="button">Uložit znovu</button><button class="btn ghost" id="dl-copy" type="button">Kopírovat SHA‑256</button></div>
+      <div class="dl-act" id="dl-act-fail" hidden><button class="btn main" id="dl-retry" type="button">Zkusit znovu</button><button class="btn ghost" id="dl-help" type="button">Potřebuji pomoc</button></div>
+      <p class="note" id="dl-done-note" hidden>Spusťte stažený instalátor a po instalaci se v launcheru přihlaste svým účtem.</p>
+    </section>
 
     <a class="sbanner reveal" href="#/supporters">
       <span class="sb-ico" aria-hidden="true">⭐</span>
@@ -2323,41 +2405,6 @@ body.night .aurora{opacity:.4}
     <input id="cmdIn" type="text" placeholder="Hledat stránku nebo akci…" autocomplete="off" spellcheck="false">
     <ul id="cmdList" role="listbox"></ul>
     <div class="cmd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> vybrat</span><span><kbd>Enter</kbd> otevřít</span><span><kbd>Esc</kbd> zavřít</span></div>
-  </div>
-</div>
-
-<div class="dls" id="dlScreen" role="dialog" aria-modal="true" aria-label="Stažení softwaru" hidden>
-  <svg class="dls-bg" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path class="r1" d="M-20 520 L260 520 L360 420 L720 420 L820 520 L1220 520" pathLength="1"/>
-    <path class="r2" d="M-20 250 L200 250 L300 150 L640 150 L760 270 L1220 270" pathLength="1"/>
-    <path class="r3" d="M-20 640 L420 640 L520 560 L980 560 L1080 640 L1220 640" pathLength="1"/>
-    <circle cx="360" cy="420" r="7"/><circle cx="720" cy="420" r="7"/><circle cx="300" cy="150" r="7"/><circle cx="640" cy="150" r="7"/><circle cx="520" cy="560" r="7"/><circle cx="980" cy="560" r="7"/>
-  </svg>
-  <button class="dls-x" type="button" id="dlsClose" aria-label="Zavřít">&times;</button>
-  <div class="dls-box">
-    <span class="dls-chip" id="dlsPrev" hidden>Náhled obrazovky · odkaz ke stažení zatím není nastaven</span>
-    <div class="dls-ring">
-      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="dlsFg" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
-      <div class="dls-c"><b id="dlsPct">0 %</b><span id="dlsCheck">✓</span></div>
-    </div>
-    <h2 id="dlsTitle">Připravujeme stažení</h2>
-    <p class="dls-sub" id="dlsSub">Ověřujeme přístup a připravujeme instalační balíček.</p>
-    <div class="dls-meta">
-      <div><small>Software</small><b>OIS IDPK</b></div>
-      <div><small>Verze</small><b id="dlsVer">1.0.0</b></div>
-      <div><small>Platforma</small><b>Windows 10 / 11</b></div>
-      <div><small>Velikost</small><b id="dlsSize">—</b></div>
-    </div>
-    <div class="dls-act">
-      <button class="btn main big" type="button" id="dlsAgain">Stáhnout znovu</button>
-      <a class="btn ghost big" href="#/supporters" id="dlsSup">⭐ Lepší verze pro podporovatele</a>
-    </div>
-    <div class="dls-steps">
-      <div><b>1</b><h4>Rozbalte archiv</h4><p>Obsah umístěte do vlastní složky.</p></div>
-      <div><b>2</b><h4>Spusťte aplikaci</h4><p>Po prvním spuštění se aplikace spáruje s vaším zařízením (HWID).</p></div>
-      <div><b>3</b><h4>Nastavte linku</h4><p>V ovladači vyberte linku a směr, panel se přepne sám.</p></div>
-    </div>
-    <p class="dls-foot">Potřebujete pomoc? Napište na <a href="https://discord.gg/vmTagbC9mF" target="_blank" rel="noopener">Discord</a>. OIS IDPK je nezávislý komunitní projekt.</p>
   </div>
 </div>
 
@@ -3529,57 +3576,114 @@ document.querySelectorAll('.avatar img').forEach(img=>{
     }
     setView('done');
   }
-  function realDownload(){
-    if(!st.user || !st.dlStatus || !st.dlStatus.logged_in || !st.dlStatus.can_download){
-      toast('Pro stažení Launcheru se nejprve přihlaste.');
-      return;
+  /* ---- stahování: skutečný průběh (bajty, rychlost, zbývající čas, SHA-256 z reálných dat) ---- */
+  const $=id=>document.getElementById(id);
+  let INFO={file:'',size:0,sha256:'',filename:''};
+  const fmtB=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(0,Math.round(b/1024))+' kB';
+  const fmtV=v=>(v/1048576).toFixed(1).replace('.',',')+' MB/s';
+  const fmtT=s=>{s=Math.max(0,Math.round(s));return s<60?s+' s':Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s'};
+  const toHex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const shortH=h=>h.slice(0,8)+'…'+h.slice(-8);
+  let DL=null;
+  const dlTxt=(id,t)=>{const e=$(id);if(e&&e.textContent!==t)e.textContent=t};
+  const dlStep=(k,st,detail)=>{const li=document.querySelector('#dl-steps [data-s='+k+']');if(!li)return;li.className=st;if(detail!=null)li.querySelector('em').textContent=detail};
+  const dlIcon=k=>{document.querySelectorAll('#dl-ico svg').forEach(s=>s.classList.toggle('on',s.classList.contains(k)));const ic=$('dl-ico');if(ic)ic.className='dl-ico'+(k==='chk'?' ok':k==='err'?' err':'')};
+  function dlReset(){
+    ['dl','chk','save'].forEach(s=>dlStep(s,'',''));dlIcon('file');
+    $('dl-bar').className='dl-bar';$('dl-fill').style.transform='scaleX(0)';dlTxt('dl-pct','0 %');
+    $('dl-stats').hidden=false;$('dl-sum').hidden=true;$('dl-done-note').hidden=true;
+    $('dl-act-run').hidden=false;$('dl-act-ok').hidden=true;$('dl-act-fail').hidden=true;
+    ['dl-got','dl-spd','dl-eta','dl-time'].forEach(i=>dlTxt(i,i==='dl-got'?'0 kB':i==='dl-time'?'0 s':'—'));
+  }
+  function dlSample(){ // klouzavé okno ~3 s → okamžitá rychlost, vyhlazená
+    const n=performance.now(),s=DL.samples;s.push([n,DL.loaded]);while(s.length>2&&n-s[0][0]>3000)s.shift();
+    const a=s[0],b=s[s.length-1];if(b[0]-a[0]>400){const v=(b[1]-a[1])/((b[0]-a[0])/1000);DL.speed=DL.speed?DL.speed*.7+v*.3:v}
+  }
+  function dlPaint(){
+    if(!DL)return;const el=(performance.now()-DL.t0)/1000,k=DL.total?Math.min(1,DL.loaded/DL.total):0;
+    dlTxt('dl-got',fmtB(DL.loaded));
+    dlTxt('dl-spd',DL.speed?fmtV(DL.speed):'—');
+    dlTxt('dl-eta',DL.total&&DL.speed&&k>.02&&el>1.5?fmtT((DL.total-DL.loaded)/DL.speed):'—');
+    dlTxt('dl-time',fmtT(el));
+    if(DL.total){dlTxt('dl-pct',Math.floor(k*100)+' %');$('dl-fill').style.transform='scaleX('+k+')';document.title=Math.floor(k*100)+' % · Stahování launcheru'}
+    else dlTxt('dl-pct','…');
+  }
+  function dlSave(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+
+  async function run(){
+    if(DL&&DL.active)return;
+    const ctl=new AbortController();
+    DL={active:true,ctl,t0:performance.now(),loaded:0,total:0,samples:[],speed:0,name:INFO.filename||'Launcher-OIS-IDPK-Setup.exe',title:document.title,step:'dl'};
+    dlReset();
+    const sec=$('v-run');if(sec){sec.hidden=false;sec.scrollIntoView({behavior:'smooth',block:'start'})}
+    dlTxt('dl-name',DL.name);dlTxt('dl-state','Připojování k serveru…');dlStep('dl','on','');
+    $('dl-bar').classList.add('ind');
+    const tick=setInterval(dlPaint,100);
+    try{
+      const resp=await fetch(INFO.file,{signal:ctl.signal,cache:'no-store',credentials:'include'});
+      if(!resp.ok)throw new Error('Server vrátil chybu '+resp.status);
+      const ttfb=performance.now()-DL.t0;
+      DL.total=+resp.headers.get('Content-Length')||INFO.size||0; // server musí posílat Content-Length (a při CORS ho zpřístupnit)
+      const cd=resp.headers.get('Content-Disposition'),m=cd&&/filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(cd);if(m)DL.name=decodeURIComponent(m[1]);
+      dlTxt('dl-name',DL.name);dlTxt('dl-state','Stahuje se'+(DL.total?' · celkem '+fmtB(DL.total):'')+' · spojení za '+Math.round(ttfb)+' ms');
+      $('dl-bar').classList.toggle('ind',!DL.total);
+      DL.tStream=performance.now();
+      const rd=resp.body.getReader(),parts=[];
+      for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);DL.loaded+=value.length;dlSample()}
+      DL.dur=(performance.now()-DL.tStream)/1000;DL.avg=DL.loaded/DL.dur;
+      const blob=new Blob(parts,{type:'application/octet-stream'});parts.length=0;
+      if(DL.total&&blob.size!==DL.total)throw new Error('Soubor je neúplný ('+fmtB(blob.size)+' z '+fmtB(DL.total)+')');
+      DL.loaded=blob.size;DL.total=blob.size;dlPaint();$('dl-bar').classList.remove('ind');
+      dlStep('dl','done',fmtB(blob.size)+' za '+fmtT(DL.dur));
+      // kontrola integrity – SHA-256 se počítá ze skutečně stažených bajtů
+      DL.step='chk';dlStep('chk','on','Počítám…');dlTxt('dl-state','Kontrola integrity souboru');
+      let hash='';
+      if(window.crypto&&crypto.subtle){hash=toHex(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))}
+      if(hash&&INFO.sha256&&hash!==INFO.sha256.toLowerCase())throw new Error('Kontrolní součet nesedí, soubor je poškozený (očekáváno '+shortH(INFO.sha256.toLowerCase())+', vypočteno '+shortH(hash)+')');
+      dlStep('chk','done',hash?(INFO.sha256?'shoda · ':'')+shortH(hash):'nelze ověřit v tomto prohlížeči');
+      // uložení
+      DL.step='save';dlStep('save','on','');dlTxt('dl-state','Ukládání do počítače');
+      dlSave(blob,DL.name);
+      DL.blob=blob;DL.hash=hash;DL.active=false;clearInterval(tick);document.title=DL.title;
+      dlStep('save','done','předáno prohlížeči');
+      // hotovo – klidný závěr, žádné efekty
+      dlIcon('chk');$('dl-bar').classList.add('ok');dlTxt('dl-pct','100 %');$('dl-fill').style.transform='scaleX(1)';
+      dlTxt('dl-state','Stažení dokončeno');
+      $('dl-stats').hidden=true;$('dl-sum').hidden=false;
+      dlTxt('dl-sum-name',DL.name);dlTxt('dl-sum-size',fmtB(blob.size)+' ('+blob.size.toLocaleString('cs-CZ')+' B)');
+      dlTxt('dl-sum-hash',hash?shortH(hash):'—');$('dl-sum-hash').dataset.full=hash;
+      dlTxt('dl-sum-dur',fmtT(DL.dur));dlTxt('dl-sum-avg',fmtV(DL.avg));dlTxt('dl-sum-at',new Date().toLocaleTimeString('cs-CZ'));
+      $('dl-act-run').hidden=true;$('dl-act-ok').hidden=false;$('dl-done-note').hidden=false;
+    }catch(e){
+      clearInterval(tick);DL.active=false;document.title=DL.title;
+      const cancelled=e&&e.name==='AbortError';
+      dlStep(DL.step,'fail',cancelled?'zrušeno':'');dlIcon('err');$('dl-bar').className='dl-bar err';
+      dlTxt('dl-state',cancelled?'Stahování bylo zrušeno':(e.message||'Neznámá chyba')+'. Zkuste to prosím znovu.');
+      $('dl-act-run').hidden=true;$('dl-act-fail').hidden=false;$('dl-retry').textContent=cancelled?'Začít znovu':'Zkusit znovu';
     }
-    if(CONFIG.downloadUrl){const a=document.createElement('a');a.href=CONFIG.downloadUrl;a.rel='noopener';a.download='';document.body.appendChild(a);a.click();a.remove()}
   }
-  const ds=document.getElementById('dlScreen'),dsFg=document.getElementById('dlsFg'),dsPct=document.getElementById('dlsPct');
-  let dsRaf=0,dsT=0;
-  function dsSet(p){dsFg.style.strokeDashoffset=326.7*(1-p);dsPct.textContent=Math.round(p*100)+' %'}
-  function dsDone(){
-    ds.classList.add('done');dsSet(1);
-    document.getElementById('dlsTitle').textContent='Stahování bylo zahájeno';
-    document.getElementById('dlsSub').textContent='Děkujeme. Instalační balíček Launcheru se právě stahuje. Pokud se stahování nespustilo, použijte tlačítko níže.';
-  }
-  function showDownloadScreen(){
-    if(!st.user || !st.dlStatus || !st.dlStatus.available || st.dlStatus.banned || !st.dlStatus.can_download){
-      if(!st.user){st.autoDownloadAfterAuth=true;open();}
-      else{toast((st.dlStatus && st.dlStatus.disabled_reason) || 'Stahování není momentálně dostupné.');}
-      return;
-    }
-    const info=CONFIG.dlInfo||{};document.getElementById('dlsVer').textContent=info.version||'—';document.getElementById('dlsSize').textContent=info.size||'—';
-    const prevEl=document.getElementById('dlsPrev');
-    prevEl.textContent='Náhled obrazovky · odkaz ke stažení zatím není nastaven';
-    prevEl.hidden=!!CONFIG.downloadUrl;
-    const againBtn=document.getElementById('dlsAgain');
-    if(againBtn) againBtn.hidden=false;
-    ds.classList.remove('done','on');document.getElementById('dlsTitle').textContent='Připravujeme stažení';
-    document.getElementById('dlsSub').textContent='Ověřujeme přístup a připravujeme instalační balíček.';dsSet(0);
-    ds.hidden=false;document.body.style.overflow='hidden';void ds.offsetWidth;ds.classList.add('on');
-    cancelAnimationFrame(dsRaf);
-    const fast=document.documentElement.classList.contains('calm')||document.documentElement.classList.contains('perf-min');
-    if(fast){dsDone();realDownload();return}
-    const t0=performance.now(),D=2800;
-    const step=t=>{const x=Math.min(1,(t-t0)/D),e=1-Math.pow(1-x,2.4);dsSet(e);if(x<1)dsRaf=requestAnimationFrame(step);else{dsDone();realDownload()}};
-    dsRaf=requestAnimationFrame(step);
-  }
-  function hideDownloadScreen(){cancelAnimationFrame(dsRaf);ds.classList.remove('on');document.body.style.overflow='';setTimeout(()=>{if(!ds.classList.contains('on'))ds.hidden=true},400)}
-  document.getElementById('dlsClose').addEventListener('click',hideDownloadScreen);
-  document.getElementById('dlsAgain').addEventListener('click',()=>{
-    if(!st.user || !st.dlStatus || !st.dlStatus.can_download){hideDownloadScreen();if(!st.user){st.autoDownloadAfterAuth=true;open();}else{toast('Stahování není momentálně povoleno.');}return;}
-    if(CONFIG.downloadUrl)realDownload();else showDownloadScreen();
-  });
-  document.getElementById('dlsSup').addEventListener('click',hideDownloadScreen);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ds.hidden)hideDownloadScreen()});
   async function startDownload(){
     const latest=await refreshDownloadStatus();
     if(latest && !latest.available){toast(latest.disabled_reason||'Stahování je momentálně pozastaveno.');return}
     if(latest && latest.banned){toast('Tento účet je zablokován.');return}
-    showDownloadScreen();
+    if(!st.user || !st.dlStatus || !st.dlStatus.can_download){
+      if(!st.user){st.autoDownloadAfterAuth=true;open();}
+      else{toast('Pro stažení Launcheru se nejprve přihlaste.');}
+      return;
+    }
+    const dsSt=st.dlStatus||{};
+    INFO={file:CONFIG.downloadUrl||(API_HOST+'/api/web/download-launcher'),size:+(dsSt.size||0),sha256:String(dsSt.sha256||'').toLowerCase(),filename:dsSt.filename||'Launcher-OIS-IDPK-Setup.exe'};
+    if(dlActions)dlActions.hidden=true;
+    run();
   }
+  const on=(id,f)=>{const e=$(id);if(e)e.onclick=f};
+  on('dl-retry',run);
+  on('dl-help',()=>location.href='https://discord.gg/vmTagbC9mF');
+  on('dl-cancel',()=>DL&&DL.ctl.abort());
+  on('dl-again',()=>DL&&DL.blob&&dlSave(DL.blob,DL.name));
+  const copyHash=async()=>{const h=DL&&DL.hash;if(!h)return;try{await navigator.clipboard.writeText(h);dlTxt('dl-copy','Zkopírováno ✓');setTimeout(()=>dlTxt('dl-copy','Kopírovat SHA‑256'),1600)}catch(e){}};
+  on('dl-copy',copyHash);on('dl-sum-hash',copyHash);
+  window.addEventListener('beforeunload',e=>{if(DL&&DL.active){e.preventDefault();e.returnValue=''}});
   document.getElementById('dlGo').addEventListener('click',()=>{st.autoDownloadAfterAuth=false;close();startDownload()});
   const doLogout=async()=>{
     if(st.loggingOut)return;
