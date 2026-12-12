@@ -53,6 +53,13 @@ def _check_mobile_auth():
     return user, None
 
 
+def _mobile_download_guard():
+    user, err = _check_mobile_auth()
+    if err:
+        return Response("Forbidden", status=err[1])
+    return None
+
+
 _GTFS_ZONE_MAP = None
 
 
@@ -341,6 +348,9 @@ def mobilni_app_fonts(filename):
 
 @mobilni_app_bp.route("/mobilni-app/manifest.webmanifest")
 def mobilni_app_manifest():
+    guard = _mobile_download_guard()
+    if guard is not None:
+        return guard
     manifest = {
         "name": "OIS IDPK Mobil",
         "short_name": "OIS IDPK",
@@ -375,19 +385,37 @@ def mobilni_app_manifest():
 
 @mobilni_app_bp.route("/mobilni-app/icon-192.png")
 def mobilni_app_icon_192():
+    guard = _mobile_download_guard()
+    if guard is not None:
+        return guard
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     return send_file(os.path.join(curr_dir, "static", "img", "ois_mobil_192.png"), mimetype="image/png")
 
 
 @mobilni_app_bp.route("/mobilni-app/icon-512.png")
 def mobilni_app_icon_512():
+    guard = _mobile_download_guard()
+    if guard is not None:
+        return guard
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     return send_file(os.path.join(curr_dir, "static", "img", "ois_mobil_512.png"), mimetype="image/png")
 
 
+@mobilni_app_bp.route("/mobilni-app/icon-180.png")
+def mobilni_app_icon_180():
+    guard = _mobile_download_guard()
+    if guard is not None:
+        return guard
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    return send_file(os.path.join(curr_dir, "static", "img", "ois_mobil_180.png"), mimetype="image/png")
+
+
 @mobilni_app_bp.route("/mobilni-app/sw.js")
 def mobilni_app_sw():
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v2';
+    guard = _mobile_download_guard()
+    if guard is not None:
+        return guard
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
