@@ -425,7 +425,7 @@ function defaultApi() {
 }
 const CFG_KEY = 'idpk_mobil_cfg', RIDE_KEY = 'idpk_mobil_ride';
 function loadCfg() {
-  const d = { api: defaultApi(), assets: '', audio: 'zvuky/hlaseni/', audioStops: 'zvuky/zastavky/', audioTpl: '{slug}.wav', tts: true, dockCollapsed: false };
+  const d = { api: defaultApi(), assets: '', audio: 'zvuky/hlaseni/', audioStops: 'zvuky/zastavky/', audioTpl: '{slug}.wav', tts: true, dockCollapsed: false, gest: {} };
   try { const o = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); if (o.audio === 'audio/') delete o.audio; if (o.audioTpl === '{slug}.mp3') delete o.audioTpl; return Object.assign(d, o); } catch (e) { return d; }
 }
 function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) {} }
@@ -1294,7 +1294,7 @@ function showFunctions() {
       el('button', { type: 'button', onclick: () => { setFict(ti.value); showFunctions(); } }, 'NASTAVIT'),
       el('button', { type: 'button', onclick: () => { setFict(''); showFunctions(); } }, 'REÁLNÝ')),
     el('div', { class: 'funk-sec' }, 'JÍZDA'),
-    el('div', { class: 'funk-msg' }, 'Gesta na panelu: ťuk = VYHLÁSIT · dvojťuk = celá obrazovka · swipe nahoru = Funkce · dolů = zavřít/zpět · vlevo = další · vpravo = výběr linky'),
+    el('div', { class: 'funk-msg' }, 'Gesta na panelu (ťuk, dvojťuk, swipy) si můžeš upravit v Nastavení → GESTA NA PANELU.'),
     row('Ztlumit hlášení', !!(ride && ride.muted), () => { if (ride) { ride.muted = !ride.muted; saveRide(); } }),
     row('Náhodná linka po konci jízdy', isRandomContinue, toggleRandomContinue, 'jako na desktopu; vyžaduje automatické hlášení, bez opakování posledních 5'),
     el('button', { class: 'glass-btn gb-red', onclick: () => { if (ride) { clearStop(); saveRide(); render(); log('stop', 'zrušen ručně'); } showFunctions(); } }, 'Zrušit STOP'),
@@ -1438,6 +1438,17 @@ function showSettings() {
   const row = (label, k) => el('div', { class: 'funk-row' }, el('span', { class: 'funk-label' }, label),
     el('button', { type: 'button', class: 'funk-toggle' + (m[k] ? ' on' : ''), onclick: () => { m[k] = !m[k]; saveCfg(); applyMb(); showSettings(); } }, m[k] ? 'ZOBRAZENO' : 'SKRYTO'));
   const rbtn = (k, label, fn) => el('button', { class: 'glass-btn gb-red', onclick: () => { if (rstArm.k === k && rstArm.t > Date.now()) fn(); else { rstArm = { k, t: Date.now() + 4000 }; showSettings(); setTimeout(() => { if (rstArm.k === k) showSettings(); }, 4100); } } }, rstArm.k === k && rstArm.t > Date.now() ? 'KLEPNI ZNOVU PRO POTVRZENÍ' : label);
+  const gestRow = (k, label) => {
+    const sel = el('select', { style: 'min-height:44px;font-size:15px;font-weight:700;background:rgba(0,10,25,.55);color:#fff;border:1.5px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 8px;max-width:200px' },
+      ...GESTURE_ACTIONS.map(a => el('option', { value: a.v }, a.t)));
+    sel.value = gestureAct(k);
+    sel.addEventListener('change', () => {
+      CFG.gest = Object.assign({}, GESTURE_DEFAULTS, CFG.gest || {});
+      CFG.gest[k] = sel.value; saveCfg();
+      log('gesta', label + ' → ' + sel.value); hint('Uloženo: ' + label);
+    });
+    return el('div', { class: 'funk-row' }, el('span', { class: 'funk-label' }, label), sel);
+  };
   openSheet('Nastavení', [
     el('div', { class: 'set-sec' }, 'TLAČÍTKA V MINIMALISTICKÉM REŽIMU A NA CELÉ OBRAZOVCE'),
     row('VYHLÁSIT', 'go'), row('STOP', 'stop'), row('OPAKOVAT', 'repeat'), row('⤡ ZPĚT', 'back'),
@@ -1450,6 +1461,10 @@ function showSettings() {
     el('div', { class: 'set-sec' }, 'ZOBRAZENÍ'),
     el('button', { class: 'glass-btn gb-emerald', onclick: () => { if (!ride) { hint('Nejdřív vyber linku.'); return; } closeSheet(); setMode('pure'); } }, 'Zobrazit jen panel (bez tlačítek)'),
     el('button', { class: 'glass-btn', onclick: () => { goFullscreen(); } }, 'Celá obrazovka'),
+    el('div', { class: 'set-sec' }, 'GESTA NA PANELU'),
+    el('div', { class: 'set-note' }, 'Každému gestu můžeš přiřadit jinou akci (nebo „Nic“). Ukládá se automaticky, platí hned po návratu do jízdy.'),
+    ...GESTURE_DEFS.map(g => gestRow(g.k, g.label)),
+    el('button', { class: 'glass-btn', onclick: () => { CFG.gest = Object.assign({}, GESTURE_DEFAULTS); saveCfg(); showSettings(); hint('Gesta obnovena na výchozí.'); } }, 'Obnovit výchozí gesta'),
     el('div', { class: 'set-sec' }, 'ZÁZNAM A RESET'),
     el('button', { class: 'glass-btn', onclick: showLog }, 'Záznam událostí (' + LOG.length + ')'),
     el('button', { class: 'glass-btn', onclick: () => { location.href = '/ucet'; } }, 'Můj účet'),
@@ -1466,14 +1481,50 @@ function showSettings() {
   pa.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 12) clr(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => pa.addEventListener(ev, clr));
 })();
-/* Gesta na panelu: ťuk = VYHLÁSIT/výběr, dvojťuk = celá obrazovka, swipe nahoru = Funkce,
+/* Gesta na panelu — přiřaditelné akce (Nastavení → GESTA NA PANELU), ukládané v CFG.gest.
+   Výchozí: ťuk = VYHLÁSIT/výběr, dvojťuk = celá obrazovka, swipe nahoru = Funkce,
    dolů = zavřít/zpět do jízdy, vlevo = další krok hlášení, vpravo = výběr linky. */
+const GESTURE_DEFS = [
+  { k: 'tap', label: 'Ťuk na panel' },
+  { k: 'dbltap', label: 'Dvojťuk na panel' },
+  { k: 'up', label: 'Swipe nahoru' },
+  { k: 'down', label: 'Swipe dolů' },
+  { k: 'left', label: 'Swipe vlevo' },
+  { k: 'right', label: 'Swipe vpravo' },
+];
+const GESTURE_ACTIONS = [
+  { v: 'none', t: '— Nic —' },
+  { v: 'main', t: 'VYHLÁSIT / další krok' },
+  { v: 'functions', t: 'Funkce' },
+  { v: 'linesearch', t: 'Výběr linky' },
+  { v: 'back', t: 'Zpět do jízdy / zavřít' },
+  { v: 'fullscreen', t: 'Celá obrazovka' },
+  { v: 'stop', t: 'STOP' },
+  { v: 'repeat', t: 'OPAKOVAT' },
+  { v: 'pure', t: 'Jen panel (bez tlačítek)' },
+  { v: 'settings', t: 'Nastavení' },
+];
+const GESTURE_DEFAULTS = { tap: 'main', dbltap: 'fullscreen', up: 'functions', down: 'back', left: 'main', right: 'linesearch' };
+function gestureAct(k) { return (CFG.gest && CFG.gest[k]) || GESTURE_DEFAULTS[k] || 'none'; }
+function toggleFullscreenAll() { try { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } catch (e) {} }
+function runGestureAction(v) {
+  switch (v) {
+    case 'main': unlockAudio(); onMain(); break;
+    case 'functions': unlockAudio(); showFunctions(); break;
+    case 'linesearch': showLineSearch(); break;
+    case 'back': if ($('sheet').classList.contains('open')) closeSheet(); else if (mode !== 'drive') setMode('drive'); break;
+    case 'fullscreen': toggleFullscreenAll(); break;
+    case 'stop': unlockAudio(); onStop(); break;
+    case 'repeat': unlockAudio(); onRepeat(); break;
+    case 'pure': if (ride) { closeSheet(); setMode('pure'); } break;
+    case 'settings': showSettings(); break;
+  }
+}
 (function () {
   const pa = document.querySelector('.panel-area');
   if (!pa) return;
   pa.style.touchAction = 'none';
   const vib = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
-  const toggleFs = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } catch (e) {} };
   let sx = 0, sy = 0, st = 0, pid = null;
   pa.addEventListener('pointerdown', e => { if (pid !== null) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; st = Date.now(); });
   pa.addEventListener('pointerup', e => {
@@ -1483,19 +1534,20 @@ function showSettings() {
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
     const adx = Math.abs(dx), ady = Math.abs(dy);
     if (Math.max(adx, ady) >= 60) {
-      let name = '';
-      if (adx > ady) { name = dx < 0 ? 'vlevo' : 'vpravo'; if (dx < 0) onMain(); else showLineSearch(); }
-      else if (dy < 0) { name = 'nahoru'; unlockAudio(); showFunctions(); }
-      else { name = 'dolů'; if ($('sheet').classList.contains('open')) closeSheet(); else if (mode !== 'drive') setMode('drive'); }
-      vib(15); log('gesto', 'swipe ' + name);
+      let gk = '', name = '';
+      if (adx > ady) { gk = dx < 0 ? 'left' : 'right'; name = dx < 0 ? 'vlevo' : 'vpravo'; }
+      else if (dy < 0) { gk = 'up'; name = 'nahoru'; }
+      else { gk = 'down'; name = 'dolů'; }
+      runGestureAction(gestureAct(gk));
+      vib(15); log('gesto', 'swipe ' + name + ' → ' + gestureAct(gk));
       return;
     }
-    if (dt < 400 && adx < 14 && ady < 14) { unlockAudio(); onMain(); log('gesto', 'ťuk na panel'); }
+    if (dt < 400 && adx < 14 && ady < 14) { runGestureAction(gestureAct('tap')); log('gesto', 'ťuk na panel → ' + gestureAct('tap')); }
   });
   pa.addEventListener('pointercancel', () => { pid = null; });
   pa.addEventListener('dblclick', e => {
     if (e.target.closest && e.target.closest('button,input,textarea,select,a')) return;
-    toggleFs(); log('gesto', 'dvojťuk = celá obrazovka');
+    runGestureAction(gestureAct('dbltap')); log('gesto', 'dvojťuk → ' + gestureAct('dbltap'));
   });
 })();
 let deferredInstall = null;
