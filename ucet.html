@@ -3006,6 +3006,7 @@
             </div>
             <p class="asub">Záznam toho, kdy jste naposledy hráli, jak dlouho, v jaké verzi aplikace a statistiky z jízdy.</p>
             <div id="appSyncBar" style="margin:10px 0 14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--glass-border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:.86rem;"></div>
+            <div id="lastLaunchInfo" style="margin:0 0 14px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--glass-border);font-size:.86rem;line-height:1.6;"></div>
             <div class="sum" id="playSum"></div>
             <div id="appTopStats" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 14px;"></div>
             <div class="inerr" id="playErr" role="alert"><span>Aktivitu se nepodařilo načíst.</span><button
@@ -3315,6 +3316,9 @@
         const box = $('#devices'); $('#devErr').classList.toggle('on', !S.ok.sessions);
         $('#devCnt').textContent = S.sessions.length;
         $('#devOthers').hidden = S.sessions.length < 2;
+        const ll = $('#lastLaunchInfo');
+        if (ll) ll.innerHTML = '<div>🖥️ Poslední spuštění desktop aplikace: <b>' + esc(fmt(S.desktopLast || (S.sessions[0] && S.sessions[0].last_active) || 'Nikdy')) + '</b></div>' +
+          '<div>📱 Poslední spuštění mobilní aplikace: <b>' + esc(fmt(S.mobilLast || 'Nikdy')) + '</b></div>';
         if (!S.ok.sessions) { box.innerHTML = ''; return }
         if (!S.sessions.length) { box.innerHTML = '<div class="empty2">Žádná přihlášená zařízení.</div>'; return }
         box.innerHTML = S.sessions.map(s => {
@@ -3445,7 +3449,7 @@
       async function loadSessions() {
         try {
           if (DEMO()) { await sleep(250); S.sessions = demoSessions() }
-          else { const j = await call(CONFIG.api.sessions); S.sessions = j.sessions || [] }
+          else { const j = await call(CONFIG.api.sessions); S.sessions = j.sessions || []; S.mobilLast = j.mobil_last_active || null; S.desktopLast = j.desktop_last_active || null }
           S.ok.sessions = true;
         } catch (e) { if (e.status === 401) return unauth(); console.warn(e); S.ok.sessions = false }
         S.confirmSid = null; renderSessions();

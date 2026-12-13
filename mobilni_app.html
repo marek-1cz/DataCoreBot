@@ -392,6 +392,7 @@ html.m-big #toast{display:none!important}
 <div id="hint"></div>
 <div id="lay-bar"><b id="lay-name">–</b><button type="button" id="lay-minus">−</button><button type="button" id="lay-plus">+</button><button type="button" id="lay-reset">Výchozí</button><button type="button" class="ok" id="lay-ok">Hotovo</button></div>
 <audio id="player" preload="auto" playsinline></audio>
+<button type="button" id="app-error-banner" hidden style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top, 0px) + 10px);z-index:10001;background:#b91c1c;color:#fff;border:0;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:700;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.35);"></button>
 
 <script>
 'use strict';
@@ -552,9 +553,36 @@ function playFile(url) {
     const p = player.play(); if (p) p.catch(() => done(false));
   });
 }
+const _errSent = {};
+function reportClientError(kind, detail) {
+  const d = String(detail || '').slice(0, 1000);
+  const key = String(kind || 'error') + '|' + d;
+  const now = Date.now();
+  if (_errSent[key] && now - _errSent[key] < 60000) return;
+  _errSent[key] = now;
+  try {
+    fetch('/api/mobilni/client-log', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: String(kind || 'error').slice(0, 80), detail: d, url: location.href, line: (ride && ride.line) || '' })
+    }).catch(() => {});
+  } catch (e) {}
+}
+function showAppErrorBanner(text, kind, detail) {
+  const b = $('app-error-banner'); if (!b) return;
+  b.hidden = false; b.textContent = text;
+  b.onclick = () => { reportClientError(kind || 'audio_missing', detail || text); b.hidden = true; if (typeof hint === 'function') hint('Chyba nahlášena. Děkujeme.'); };
+}
+window.addEventListener('error', e => reportClientError('window_error', ((e && e.message) || '') + ' ' + ((e && e.filename) || '') + ':' + ((e && e.lineno) || '')));
+window.addEventListener('unhandledrejection', e => reportClientError('unhandled_rejection', (e && e.reason && (e.reason.message || e.reason)) || ''));
 async function playItem(it) {
   try { await playFile(it.url); }
-  catch (e) { log('zvuk', 'soubor nenalezen: ' + it.url); }
+  catch (e) {
+    log('zvuk', 'soubor nenalezen: ' + it.url);
+    if (it.kind === 'stop' || (it.url && it.url.indexOf('/zastavky/') >= 0)) {
+      showAppErrorBanner('Chyba zvuku zastávky — klikni pro nahlášení', 'audio_missing', 'soubor nenalezen: ' + it.url + (it.name ? ' (' + it.name + ')' : ''));
+    }
+  }
 }
 function muted() { return !!(ride && ride.muted); }
 function setPlaying(v) { playing = v; $('audio-status-indicator').classList.toggle('on', v); }
@@ -567,8 +595,8 @@ async function playQueue(items) {
   if (my === qToken) { setPlaying(false); onQueueDone(); }
 }
 const SND = { gong: ['GONG.wav', ''], pz: ['PZ.wav', 'Příští zastávka'], zz: ['ZZ.wav', 'Zastávka na znamení'], kz: ['KZ.wav', 'Konečná zastávka'], stop: ['ZASTAVIME.wav', 'Zastavíme'] };
-function sys(k) { return { url: CFG.audio + SND[k][0], fallback: k === 'gong' ? 'chime' : 'tts', say: SND[k][1] }; }
-function stopItem(st) { return { url: CFG.audioStops + (st.audio || CFG.audioTpl.replace('{slug}', slug(st.name))), fallback: 'tts', say: formatStopName(st.name) }; }
+function sys(k) { return { url: CFG.audio + SND[k][0], fallback: k === 'gong' ? 'chime' : 'tts', say: SND[k][1], kind: k }; }
+function stopItem(st) { return { url: CFG.audioStops + (st.audio || CFG.audioTpl.replace('{slug}', slug(st.name))), fallback: 'tts', say: formatStopName(st.name), kind: 'stop', name: st.name }; }
 const qAnnounce = (st, last) => { const q = [sys('gong'), stopItem(st)]; if (st.type === 'z') q.push(sys('zz')); if (last) q.push(sys('kz')); return q; };
 const qNext = st => { const q = [sys('gong'), sys('pz'), stopItem(st)]; if (st.type === 'z') q.push(sys('zz')); return q; };
 function playStopSound() { if (muted()) return; if (playing) pendingStop = true; else playQueue([sys('stop')]); }
@@ -806,7 +834,8 @@ async function api0(path) {
 }
 const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '';
 function errBox(e) {
-  return [el('div', { class: 'hint err' }, 'Nepodařilo se načíst data (' + (e && e.message || 'síť') + '). Zkontroluj připojení k internetu.'),
+  const msg = (e && e.message || 'síť');
+  return [el('div', { class: 'hint err', style: 'cursor:pointer', title: 'Kliknutím nahlásíš chybu', onclick: ev => { reportClientError('api_error', msg + ' ' + location.pathname); ev.currentTarget.textContent = 'Chyba nahlášena. Zkus připojení k internetu.'; } }, 'Nepodařilo se načíst data (' + msg + '). Zkontroluj připojení k internetu. Klikni pro nahlášení chyby.'),
           el('button', { class: 'glass-btn', onclick: showLineSearch }, 'Zkusit znovu')];
 }
 let searchSeq = 0;
@@ -907,7 +936,7 @@ async function pickDesktopLine(l) {
         const i0 = seg.findIndex(ts => ts.name.toLowerCase() === start.toLowerCase());
         let i1 = -1; seg.forEach((ts, i) => { if (ts.name.toLowerCase() === dst.toLowerCase()) i1 = i; });
         if (i0 < 0 || i1 < i0) return;
-        const tStops = seg.slice(i0, i1 + 1).map(ts => { const b = stopByName.get(ts.name.toLowerCase()); return b ? mkStop(b, ts.time) : { name: ts.name, type: 'n', zone: ts.zone || '', time: ts.time, audio: '' }; });
+        const tStops = seg.slice(i0, i1 + 1).map(ts => { const b = stopByName.get(ts.name.toLowerCase()); return b ? mkStop(b, ts.time) : { name: ts.name, type: ts.type || 'n', zone: ts.zone || '', time: ts.time, audio: ts.audio || '' }; });
         items.push({ t, tStops, dep: (seg[i0] && seg[i0].time) || t.dep_time || '', arr: (seg[i1] && seg[i1].time) || t.arr_time || '' });
       });
       items.sort((a, b) => String(a.dep).localeCompare(String(b.dep)));
@@ -1272,7 +1301,7 @@ async function bootGate() {
   let me = null;
   try { me = await api0('/api/mobilni/me'); } catch (e) { showLoginGate(); return; }
   if (!me || me.allowed === false) { showForbiddenGate(me && me.role, me && me.error); return; }
-  gateShow([...gateTitle('PROJEKT OIS IDPK', 'MOBILNÍ VERZE'), el('div', { style: 'font-size:15px;opacity:.85' }, me.nick ? ('👤 ' + me.nick + ' (' + me.role + ')') : '')]);
+  gateShow([...gateTitle('PROJEKT OIS IDPK', 'MOBILNÍ VERZE'), el('div', { style: 'font-size:15px;opacity:.85' }, me.nick ? ('Automatické přihlášení proběhlo ✓ ' + me.nick + ' (' + me.role + ')') : '')]);
   setTimeout(() => { gateHide(); showLineSearch(); }, 1400);
 }
 const savedRide = loadRide(); if (savedRide) { ride = savedRide; if (ride.stopPressed && ride.phase === 'driving') startFlash(); }

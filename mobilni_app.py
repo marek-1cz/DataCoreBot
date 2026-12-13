@@ -2,7 +2,14 @@ import json
 import os
 import re
 import sqlite3
+import time
+from datetime import datetime, timezone
 from flask import Blueprint, Response, jsonify, redirect, request, send_file, send_from_directory, session
+
+try:
+    from zoneinfo import ZoneInfo
+except Exception:  # pragma: no cover
+    ZoneInfo = None
 
 mobilni_app_bp = Blueprint("mobilni_app", __name__)
 
@@ -14,7 +21,153 @@ _deps = {
     "is_admin_bypass_active": lambda: False,
     "admin_bypass_bar": "",
     "render_error_page": None,
+    "on_anomaly": None,
 }
+
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_ACTIVITY_DB = os.path.join(_BASE_DIR, "mobilni_activity.db")
+_ERRORS_DB = os.path.join(_BASE_DIR, "mobilni_errors.db")
+_ACTIVITY_LAST_WRITE = {}
+_ANOMALY_EVENTS = []
+_ANOMALY_LAST_REPORT = 0.0
+_ANOMALY_KIND_LAST = {}
+
+
+def _prague_now_str():
+    try:
+        if ZoneInfo is not None:
+            return datetime.now(ZoneInfo("Europe/Prague")).strftime("%d.%m.%Y %H:%M:%S")
+    except Exception:
+        pass
+    return datetime.now(timezone.utc).strftime("%d.%m.%Y %H:%M:%S")
+
+
+def _activity_conn():
+    conn = sqlite3.connect(_ACTIVITY_DB, timeout=5)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS mobile_activity ("
+        "user_key TEXT PRIMARY KEY, nick TEXT, last_seen TEXT)"
+    )
+    return conn
+
+
+def _record_mobile_activity(user):
+    if not user:
+        return
+    keys = []
+    for field in ("discord_id", "id", "app_id"):
+        value = user.get(field)
+        if value is not None and str(value).strip() != "":
+            keys.append(str(value).strip())
+    if not keys:
+        return
+    now_ts = time.time()
+    throttle_key = keys[0]
+    if now_ts - _ACTIVITY_LAST_WRITE.get(throttle_key, 0) < 60:
+        return
+    _ACTIVITY_LAST_WRITE[throttle_key] = now_ts
+    nick = str(user.get("nick") or user.get("email") or "")
+    seen = _prague_now_str()
+    try:
+        conn = _activity_conn()
+        try:
+            for key in keys:
+                conn.execute(
+                    "INSERT INTO mobile_activity(user_key, nick, last_seen) VALUES(?,?,?) "
+                    "ON CONFLICT(user_key) DO UPDATE SET nick=excluded.nick, last_seen=excluded.last_seen",
+                    (key, nick, seen),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
+
+
+def get_mobile_activity_map():
+    """Vrátí {user_key(str): last_seen} pro všechny zaznamenané uživatele."""
+    result = {}
+    try:
+        conn = _activity_conn()
+        try:
+            for key, last_seen in conn.execute("SELECT user_key, last_seen FROM mobile_activity"):
+                if key:
+                    result[str(key)] = last_seen
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    return result
+
+
+def get_mobile_last_active(user):
+    if not user:
+        return None
+    activity = get_mobile_activity_map()
+    for field in ("discord_id", "id", "app_id"):
+        value = user.get(field)
+        if value is not None and str(value) in activity:
+            return activity[str(value)]
+    return None
+
+
+def _call_on_anomaly(kind, detail):
+    callback = _deps.get("on_anomaly")
+    if callback:
+        try:
+            callback(kind, detail)
+        except Exception:
+            pass
+
+
+def note_mobile_anomaly(kind, detail=""):
+    """Okamžité hlášení anomálie (throttle 900 s na kind), volané např. z e-mail auth."""
+    global _ANOMALY_LAST_REPORT
+    now = time.time()
+    if now - _ANOMALY_KIND_LAST.get(kind, 0) < 900:
+        return
+    _ANOMALY_KIND_LAST[kind] = now
+    _call_on_anomaly(kind, detail)
+
+
+def _track_anomaly(kind):
+    global _ANOMALY_LAST_REPORT
+    now = time.time()
+    cutoff = now - 300
+    while _ANOMALY_EVENTS and _ANOMALY_EVENTS[0][0] < cutoff:
+        _ANOMALY_EVENTS.pop(0)
+    _ANOMALY_EVENTS.append((now, kind))
+    counts = {}
+    for _, k in _ANOMALY_EVENTS:
+        counts[k] = counts.get(k, 0) + 1
+    triggered = counts.get(kind, 0) >= 30 or len(_ANOMALY_EVENTS) >= 60
+    if triggered and now - _ANOMALY_LAST_REPORT >= 900:
+        _ANOMALY_LAST_REPORT = now
+        _ANOMALY_KIND_LAST[kind] = now
+        detail = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+        _call_on_anomaly(kind, f"Počet za 5 min: {detail} (celkem {len(_ANOMALY_EVENTS)})")
+
+
+@mobilni_app_bp.after_request
+def _mobile_security_headers(resp):
+    try:
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "media-src 'self'; font-src 'self' data:; connect-src 'self'; "
+            "manifest-src 'self'; worker-src 'self'; object-src 'none'; "
+            "base-uri 'self'; frame-ancestors 'none'",
+        )
+    except Exception:
+        pass
+    return resp
 
 
 def _user_can_access_mobile_app(user: dict) -> bool:
@@ -58,12 +211,16 @@ def _check_mobile_auth():
     if is_bypass():
         return user or {"nick": "Admin Bypass", "role": "SA"}, None
     if not user:
+        _track_anomaly("unauth")
         return None, ("unauth", 401)
     if user.get("is_banned") or user.get("is_deleted"):
+        _track_anomaly("banned")
         return user, ("banned", 403)
     if not _mobile_app_enabled():
+        _track_anomaly("disabled")
         return user, ("disabled", 403)
     if not _user_can_access_mobile_app(user):
+        _track_anomaly("forbidden")
         return user, ("forbidden", 403)
     return user, None
 
@@ -138,6 +295,138 @@ def _gtfs_zone_map():
     except Exception:
         _GTFS_ZONE_MAP = {}
     return _GTFS_ZONE_MAP
+
+
+def _strip_diacritics(text):
+    import unicodedata
+
+    normalized = unicodedata.normalize("NFKD", str(text or ""))
+    return "".join(ch for ch in normalized if not unicodedata.combining(ch))
+
+
+_STOP_TOKEN_EXPAND = {
+    "aut": "autobusova",
+    "st": "stanice",
+    "zel": "zeleznicni",
+    "rest": "restaurace",
+    "rozc": "rozcesti",
+    "nadr": "nadrazi",
+    "nam": "namesti",
+    "sidl": "sidliste",
+    "nem": "nemocnice",
+    "skol": "skola",
+    "tc": "tachov",
+    "pol": "poliklinika",
+}
+
+
+def _stop_tokens(name):
+    raw = _strip_diacritics(name).lower()
+    raw = re.sub(r"[^a-z0-9]+", " ", raw)
+    tokens = set()
+    for tok in raw.split():
+        if tok:
+            tokens.add(_STOP_TOKEN_EXPAND.get(tok, tok))
+    return tokens
+
+
+def _token_score(tokens_a, tokens_b):
+    if not tokens_a or not tokens_b:
+        return 0.0
+    remaining = set(tokens_b)
+    matches = 0
+    for tok in tokens_a:
+        if tok in remaining:
+            remaining.discard(tok)
+            matches += 1
+    for tok in tokens_a:
+        if tok in tokens_b:
+            continue
+        hit = None
+        for cand in remaining:
+            pref = 0
+            for ch_a, ch_b in zip(tok, cand):
+                if ch_a != ch_b:
+                    break
+                pref += 1
+            if pref >= 3 and min(len(tok), len(cand)) >= 3:
+                hit = cand
+                break
+        if hit:
+            remaining.discard(hit)
+            matches += 1
+    if matches < 2 and len(tokens_a) > 1 and len(tokens_b) > 1:
+        return 0.0
+    denom = max(len(tokens_a), len(tokens_b))
+    return matches / denom if denom else 0.0
+
+
+def _enrich_trip_stops(trips, stops):
+    if not trips:
+        return
+    candidates = []
+    for st in stops or []:
+        token_sets = []
+        for field in ("name", "display"):
+            value = st.get(field)
+            if value:
+                ts = _stop_tokens(value)
+                if ts:
+                    token_sets.append(ts)
+        candidates.append((st, token_sets))
+
+    wav_map = {}
+    for wav_dir in (
+        os.path.join(_BASE_DIR, "static", "zvuky", "zastavky"),
+        os.path.join(_BASE_DIR, "zvuky", "zastavky"),
+    ):
+        try:
+            if os.path.isdir(wav_dir):
+                for fname in os.listdir(wav_dir):
+                    if fname.lower().endswith(".wav"):
+                        key = _strip_diacritics(fname[:-4]).lower()
+                        wav_map.setdefault(key, fname)
+        except Exception:
+            pass
+
+    for trip in trips:
+        for ts in trip.get("stops") or []:
+            if ts.get("audio"):
+                continue
+            trip_tokens = _stop_tokens(ts.get("name") or "")
+            if not trip_tokens:
+                continue
+            best = None
+            best_score = 0.0
+            for st, token_sets in candidates:
+                for cand_tokens in token_sets:
+                    score = _token_score(trip_tokens, cand_tokens)
+                    if score > best_score:
+                        best_score = score
+                        best = st
+            if best is not None and best_score >= 0.45:
+                if best.get("audio"):
+                    ts["audio"] = best["audio"]
+                if best.get("zone"):
+                    ts["zone"] = best["zone"]
+                if best.get("type"):
+                    ts["type"] = best["type"]
+                continue
+            slug_key = _strip_diacritics(ts.get("name") or "").lower()
+            slug_key = re.sub(r"[^a-z0-9]+", "_", slug_key).strip("_")
+            wav = wav_map.get(slug_key)
+            if not wav:
+                best_wav_score = 0.0
+                for wav_key, wav_name in wav_map.items():
+                    wav_tokens = _stop_tokens(wav_key.replace("_", " "))
+                    wav_score = _token_score(trip_tokens, wav_tokens)
+                    if wav_score > best_wav_score:
+                        best_wav_score = wav_score
+                        wav = wav_name
+                if best_wav_score < 0.45:
+                    wav = None
+            if wav:
+                ts["audio"] = wav
 
 
 def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
@@ -227,6 +516,8 @@ def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
                         "stops": trip_stops,
                     })
 
+    _enrich_trip_stops(trips, stops)
+
     # Odvodit krátké číslo linky pro zobrazení (např. 440336 -> 336, user_531_19 -> 531)
     short = filename.split("_", 1)[0]
     if short == "comm" and "_" in filename:
@@ -281,6 +572,7 @@ def stranka_mobilni_app():
         if render_err:
             return render_err(403, "Nepovolený přístup", msg), 403
         return Response(msg, status=403, mimetype="text/plain; charset=utf-8")
+    _record_mobile_activity(user)
     try:
         curr_dir = os.path.dirname(os.path.abspath(__file__))
         path = os.path.join(curr_dir, "mobilni_app.html")
@@ -306,12 +598,48 @@ def api_mobilni_me():
         return jsonify({"error": "unauth", "allowed": False}), 401
     if err:
         return jsonify({"error": err[0], "allowed": False, "role": (user or {}).get("role")}), 200
+    _record_mobile_activity(user)
     return jsonify({
         "nick": user.get("nick") or user.get("email") or "Uživatel",
         "role": user.get("role") or "BT",
         "discord_id": user.get("discord_id") or "",
         "allowed": _user_can_access_mobile_app(user),
     })
+
+
+@mobilni_app_bp.route("/api/mobilni/client-log", methods=["POST"])
+def api_mobilni_client_log():
+    user, err = _check_mobile_auth()
+    if err:
+        return jsonify({"error": err[0]}), err[1]
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("kind") or "error")[:80]
+    detail = str(data.get("detail") or "")[:1000]
+    url = str(data.get("url") or "")[:500]
+    line_short = str(data.get("line") or data.get("line_short") or "")[:80]
+    ua = str(request.headers.get("User-Agent") or "")[:500]
+    nick = str(user.get("nick") or user.get("email") or "")
+    role = str(user.get("role") or "")
+    try:
+        conn = sqlite3.connect(_ERRORS_DB, timeout=5)
+        try:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS client_errors ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, nick TEXT, role TEXT, "
+                "kind TEXT, detail TEXT, url TEXT, line_short TEXT, ua TEXT, created_at TEXT)"
+            )
+            conn.execute(
+                "INSERT INTO client_errors(nick, role, kind, detail, url, line_short, ua, created_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (nick, role, kind, detail, url, line_short, ua, _prague_now_str()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+    _record_mobile_activity(user)
+    return jsonify({"ok": True})
 
 
 @mobilni_app_bp.route("/api/mobilni/desktop-lines")
@@ -550,6 +878,7 @@ def init_mobilni_app(
     is_admin_bypass_active,
     admin_bypass_bar,
     render_error_page,
+    on_anomaly=None,
 ):
     """Registruje samostatný modul mobilní aplikace OIS IDPK do Flask aplikace."""
     _deps["get_cached_session_user"] = get_cached_session_user
@@ -557,4 +886,5 @@ def init_mobilni_app(
     _deps["is_admin_bypass_active"] = is_admin_bypass_active
     _deps["admin_bypass_bar"] = admin_bypass_bar or ""
     _deps["render_error_page"] = render_error_page
+    _deps["on_anomaly"] = on_anomaly
     app.register_blueprint(mobilni_app_bp)

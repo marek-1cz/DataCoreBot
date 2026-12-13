@@ -4349,7 +4349,16 @@ def stranka_jizdni_rad():
         print(f"[JIZDNI RAD ERROR] {e}", flush=True)
         return redirect('/old/jizdni-rad', code=302)
 
-from mobilni_app import init_mobilni_app
+from mobilni_app import init_mobilni_app, note_mobile_anomaly
+
+
+def _report_mobile_anomaly(kind, detail=""):
+    try:
+        send_log("🚨 Anomálie mobilní aplikace", f"**Typ:** `{kind}`\n{detail}", 0xef4444)
+    except Exception:
+        pass
+
+
 init_mobilni_app(
     app,
     get_cached_session_user=get_cached_session_user,
@@ -4357,6 +4366,7 @@ init_mobilni_app(
     is_admin_bypass_active=is_admin_bypass_active,
     admin_bypass_bar=ADMIN_BYPASS_BAR,
     render_error_page=render_error_page,
+    on_anomaly=_report_mobile_anomaly,
 )
 
 @app.route('/pomoc')
@@ -6467,6 +6477,12 @@ def process_web_auth_email(email, intent, client_ip, nick=None, source='web'):
     ok_email, err_email = validate_email_address(email_str)
     if not ok_email:
         return {"status": "error", "message": err_email}, 400
+    if not _rate_limit_check(f'auth_email_to:{email_str}', 5, 600):
+        try:
+            note_mobile_anomaly("email_rate_limit", f"Per-email limit překročen, IP: `{client_ip}`")
+        except Exception:
+            pass
+        return {'status': 'error', 'message': 'Příliš mnoho pokusů o zaslání kódu na tento e-mail. Zkuste to za chvíli.'}, 429
     db = get_db()
     if not db:
         return {"status": "error", "message": "Databáze není dostupná."}, 500
@@ -7328,6 +7344,10 @@ def api_auth_email_verify():
             return jsonify({"ok": False, "error": "Chybí e-mail nebo platný ověřovací kód."}), 400
         client_ip = _get_client_ip()
         if not _rate_limit_check(f'email_verify:{client_ip}:{email}', 10, 300):
+            try:
+                note_mobile_anomaly("email_verify_rate_limit", f"IP: `{client_ip}`")
+            except Exception:
+                pass
             return jsonify({"ok": False, "error": "Příliš mnoho pokusů. Zkuste to prosím za chvíli."}), 429
 
         import time as _t
@@ -7345,6 +7365,10 @@ def api_auth_email_verify():
                 if fails >= 5:
                     _PENDING_REGISTRATIONS.pop(email, None)
                     _EMAIL_AUTH_STATUS.pop(email, None)
+                    try:
+                        note_mobile_anomaly("email_verify_fails", f"IP: `{client_ip}`")
+                    except Exception:
+                        pass
                     return jsonify({"ok": False, "error": "Příliš mnoho neplatných pokusů. Nechte si poslat nový kód."}), 429
                 return jsonify({"ok": False, "error": "Zadaný kód nesouhlasí."})
             _PENDING_REGISTRATIONS.pop(email, None)
@@ -7410,6 +7434,10 @@ def api_auth_email_verify():
                     try: db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("email", email).execute()
                     except Exception: pass
                 _EMAIL_AUTH_STATUS.pop(email, None)
+                try:
+                    note_mobile_anomaly("email_verify_fails", f"IP: `{client_ip}`")
+                except Exception:
+                    pass
                 return jsonify({"ok": False, "error": "Příliš mnoho neplatných pokusů. Nechte si poslat nový kód."}), 429
             return jsonify({"ok": False, "error": "Zadaný kód je neplatný nebo již vypršel."})
 
@@ -8184,7 +8212,16 @@ def api_ucet_sessions_get():
             "last_active": "Právě teď",
             "is_current": True
         })
-    return jsonify({"status": "success", "sessions": result, "count": len(result)})
+    mobil_last = None
+    try:
+        from mobilni_app import get_mobile_last_active
+        mobil_last = get_mobile_last_active(u)
+    except Exception:
+        mobil_last = None
+    desktop_last = u.get("last_active") or None
+    if result and desktop_last is None:
+        desktop_last = result[0].get("last_active")
+    return jsonify({"status": "success", "sessions": result, "count": len(result), "mobil_last_active": mobil_last, "desktop_last_active": desktop_last})
 
 @app.route('/api/ucet/sessions/delete', methods=['POST'])
 def api_ucet_session_delete():
@@ -8865,6 +8902,19 @@ def dashboard_main():
             else: query = query.neq("is_deleted", True).order("app_id")
             users_data = query.execute().data or []
             users_data = [u for u in users_data if not _is_tombstoned_user(u)]
+            try:
+                from mobilni_app import get_mobile_activity_map
+                _mobil_activity = get_mobile_activity_map()
+            except Exception:
+                _mobil_activity = {}
+            for _u in users_data:
+                _mobil_last = None
+                for _fld in ("discord_id", "id", "app_id"):
+                    _val = _u.get(_fld)
+                    if _val is not None and str(_val) in _mobil_activity:
+                        _mobil_last = _mobil_activity[str(_val)]
+                        break
+                _u["mobil_last_active"] = _mobil_last
             now = get_prague_time().replace(tzinfo=None)
             stale_online_ids = []
             for u in users_data:
@@ -8966,6 +9016,11 @@ def edit_user():
                     backup_update["app_id"] = int(app_id)
                 _save_user_to_backup(backup_update)
                 _AUTH_CACHE.clear()
+                try:
+                    if res.data:
+                        _invalidate_session_cache(user_id=res.data[0].get("id"))
+                except Exception:
+                    pass
                 if valid_discord_id:
                     sync_roles_from_flask(valid_discord_id, r_str)
                     _AUTH_CACHE[str(valid_discord_id)] = (time.time(), normalize_role_string(r_str), False)
@@ -8976,6 +9031,11 @@ def edit_user():
                 except: pass
                 res = build_query({"is_banned": True, "dashboard_access": False}).execute()
                 _AUTH_CACHE.clear()
+                try:
+                    if res.data:
+                        _invalidate_session_cache(user_id=res.data[0].get("id"))
+                except Exception:
+                    pass
                 if not res.data: flash(f"Chyba: Uživatel ({target_identifier}) nebyl v databázi nalezen.", "error")
                 else: flash('BAN udělen.', 'warning')
                 if bot.loop and bot.loop.is_running() and bot.is_ready() and valid_discord_id:

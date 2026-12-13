@@ -35,6 +35,7 @@
   <div class="sp3"></div>
   <div data-rise>
     <p class="hello">Přihlas se prosím</p>
+    <p class="small" id="auto-note" hidden style="margin:10px 0 0;line-height:1.5;opacity:.9"></p>
     <div class="sp2"></div>
     <a class="btn" id="go" href="prihlaseni.html">Přihlásit se <span data-i="go"></span></a>
     <div class="meta"><span>Přístup jen pro vybrané role</span><span id="ver">OIS IDPK</span></div>
@@ -48,6 +49,17 @@ const upd = () => { net.classList.toggle('off', !navigator.onLine); net.lastChil
 addEventListener('online', upd); addEventListener('offline', upd); upd();
 // offline: tlačítko místo přihlášení ukáže chybovou stránku
 $('#go').addEventListener('click', (e) => { if (!navigator.onLine) { e.preventDefault(); location.href = CONFIG.error + '?kod=offline&zpet=' + encodeURIComponent(CONFIG.login); } });
+fetch('/api/mobilni/me', { credentials: 'include' })
+  .then(r => r.json())
+  .then(me => {
+    if (me && me.allowed) {
+      const n = $('#auto-note');
+      if (n) { n.hidden = false; n.textContent = 'Automaticky přihlášen jako ' + me.nick + ' (' + me.role + ') — roli a účet jsme ověřili.'; }
+      const go = $('#go');
+      if (go && go.firstChild) go.firstChild.textContent = 'Pokračovat ';
+    }
+  })
+  .catch(() => {});
 </script>
 </body>
 </html>
