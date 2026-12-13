@@ -1520,6 +1520,43 @@ body.night .aurora{opacity:.4}
 @media (max-width:520px){.dl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dl-steps em{max-width:50%}}
 @media (prefers-reduced-motion:reduce){.dl-bar i,.dl-ico,.dl-ico svg{transition:none}.dl-steps li.on .d,.dl-bar.ind i{animation-duration:2.4s}.dl-ico.ok .chk path{animation:none;stroke-dashoffset:0}}
 
+/* ============ MOBILNÍ VERZE (stránka #/mobile) ============ */
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(/static/fonts/barlow-condensed-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(/static/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+20AC}
+.mob-lock{display:flex;gap:16px;align-items:flex-start;max-width:760px;margin-bottom:46px;border-left:3px solid var(--yellow)}
+.mob-lock svg{flex:none;width:30px;height:30px;stroke:var(--yellow);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:2px}
+.mob-lock h3{color:var(--yellow);margin-bottom:6px}
+.mob-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px;max-width:900px;margin:0 auto 70px}
+.mob-shot{text-align:center}
+.mob-shot figcaption{margin-top:18px;color:var(--muted);font-size:.95rem}
+.mob-shot figcaption b{display:block;color:var(--text);font-size:1.05rem;margin-bottom:2px}
+.mob-ph{position:relative;width:min(100%,232px);aspect-ratio:232/470;margin:0 auto;padding:7px;border-radius:34px;background:#070b18;border:1px solid var(--glass-border);box-shadow:0 30px 60px rgba(0,0,0,.45);transition:transform .6s var(--ease)}
+.mob-shot:nth-child(1) .mob-ph{transform:rotate(-2.5deg)}.mob-shot:nth-child(3) .mob-ph{transform:rotate(2.5deg)}
+.mob-shot:hover .mob-ph{transform:translateY(-8px) rotate(0)}
+.mob-scr{position:relative;width:100%;height:100%;border-radius:28px;overflow:hidden;background:#03568a;color:#fff;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;text-transform:uppercase;padding:34px 18px 20px;display:flex;flex-direction:column;text-align:left}
+.mob-scr::before{content:"";position:absolute;top:9px;left:50%;width:56px;height:5px;margin-left:-28px;border-radius:3px;background:rgba(0,0,0,.35)}
+.mob-tag{align-self:flex-start;background:#f4cb17;color:#2b2819;font-size:9px;letter-spacing:.2em;padding:3px 6px 2px;border-radius:3px}
+.mob-mark{font-size:68px;line-height:.82;margin:auto 0 14px;letter-spacing:.01em}
+.mob-t{font-size:21px;line-height:1;margin-bottom:12px}
+.mob-b{display:block;text-align:center;background:#f4cb17;color:#2b2819;border-radius:9px;padding:11px 8px 12px;font-size:15px;letter-spacing:.09em;box-shadow:0 4px 0 #c9a70f}
+.mob-h{font-size:27px;line-height:.95;margin:16px 0 14px}
+.mob-row{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.22);font-size:15px;letter-spacing:.03em}
+.mob-row i{flex:none;width:24px;height:24px;border-radius:6px;background:#023e63}
+.mob-row small{display:block;font-weight:500;text-transform:none;font-size:11px;letter-spacing:0;color:rgba(255,255,255,.7)}
+.mob-ok{align-self:flex-start;background:#f4cb17;color:#2b2819;font-size:26px;letter-spacing:.06em;padding:8px 12px 5px;border-radius:8px;margin:6px 0 10px}
+.mob-how{display:grid;grid-template-columns:1.2fr .8fr;gap:22px;align-items:stretch}
+.mob-qrbox{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
+.mob-qrbox span{display:block;width:170px;padding:14px;background:#fff;border-radius:18px}
+.mob-qr{width:100%;height:auto}
+.mob-qrbox small{color:var(--muted)}
+.mob-steps{display:grid;gap:16px;counter-reset:m}
+.mob-steps li{list-style:none;display:grid;grid-template-columns:38px 1fr;gap:14px;align-items:start;counter-increment:m}
+.mob-steps li::before{content:counter(m);display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(47,107,255,.2);border:1px solid rgba(47,107,255,.4);font-weight:800}
+.mob-steps b{display:block;margin-bottom:2px}.mob-steps p{color:var(--muted)}
+.mob-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+@media(max-width:860px){.mob-shots{grid-template-columns:1fr;gap:46px}.mob-how{grid-template-columns:1fr}.mob-qrbox{flex-direction:row;text-align:left;justify-content:flex-start}.mob-qrbox span{width:120px;padding:10px;flex:none}}
+@media(prefers-reduced-motion:reduce){.mob-ph{transition:none}}
+
 </style>
 </head>
 <body>
@@ -1561,6 +1598,7 @@ body.night .aurora{opacity:.4}
   <a class="logo" href="#/" data-r="home"><img src="/static/img/datacorebot_pf-lepsi.png" alt="">OIS IDPK</a>
   <a href="#/" data-r="home">Domů</a>
   <a href="/download" data-r="download">Download</a>
+  <a href="/mobile" data-r="mobile">Mobilní verze</a>
   <a href="/team" data-r="team">Náš tým</a>
   <a href="/stats" data-r="stats">Statistiky</a>
   <a href="/supporters" data-r="supporters">Podporovatelé</a>
@@ -1590,6 +1628,10 @@ body.night .aurora{opacity:.4}
 <div class="msheet" id="menuSheet" aria-hidden="true"><div class="mstack">
     <a class="mx lead" style="--i:0" href="/download" data-r="download" aria-label="Download">
       <span class="mtx"><small>Software</small><b>Download</b></span>
+      <span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span>
+    </a>
+    <a class="mx lead" style="--i:1" href="/mobile" data-r="mobile" aria-label="Mobilní verze">
+      <span class="mtx"><small>Aplikace</small><b>Mobilní verze</b></span>
       <span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span>
     </a>
     <div class="mrow2">
@@ -1975,6 +2017,53 @@ body.night .aurora{opacity:.4}
 <!-- ############################################################
      STRÁNKA: NÁŠ TÝM
      ############################################################ -->
+<main class="page sub" data-page="mobile">
+  <section>
+    <div class="wrap">
+      <div class="phead reveal">
+        <span class="eyebrow"><i class="y"></i>Mobilní verze</span>
+        <h1>OIS IDPK <span class="grad">v telefonu</span></h1>
+        <p class="lead" style="margin-top:16px">Aplikace pro Android a iPhone. Instaluje se přímo z prohlížeče, žádný obchod s aplikacemi nepotřebujete, a spouští se z ikony na ploše.</p>
+      </div>
+
+      <div class="card notice mob-lock reveal d1">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+        <div><h3>Pouze pro vybrané role</h3><p>Mobilní verze je zatím dostupná jen účtům s rolí Beta tester, Developer nebo Superadmin. Po přihlášení aplikace oprávnění ověří, bez něj se dovnitř nedostanete.</p></div>
+      </div>
+
+      <h2 class="reveal">Jak to vypadá</h2>
+      <p class="lead reveal" style="margin-bottom:34px">Náhled úvodní obrazovky, přihlášení a ověření účtu. Vzhled se může ještě měnit.</p>
+      <div class="mob-shots">
+        <figure class="mob-shot reveal">
+          <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">MOBILNÍ VERZE</span><div class="mob-mark">OIS<br>IDPK</div><div class="mob-t">Přihlas se prosím</div><span class="mob-b">Přihlásit se</span></div></div>
+          <figcaption><b>Úvod</b>Vstup do aplikace</figcaption>
+        </figure>
+        <figure class="mob-shot reveal d1">
+          <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">PŘIHLÁŠENÍ</span><div class="mob-h">Jak se chceš přihlásit?</div><div class="mob-row"><i></i><span>E-mailem<small>Pošleme ti kód</small></span></div><div class="mob-row"><i></i><span>Přes Discord<small>Účtem z Discordu</small></span></div><div class="mob-row"><i></i><span>Jsem přihlášen na webu<small>Propojí se samo</small></span></div></div></div>
+          <figcaption><b>Přihlášení</b>E-mail, Discord nebo propojení s webem</figcaption>
+        </figure>
+        <figure class="mob-shot reveal d2">
+          <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">HOTOVO</span><div class="mob-h" style="margin-bottom:6px">Vítej, Karel</div><div class="mob-ok">Beta tester</div><div class="mob-t" style="font-size:16px;font-weight:500;text-transform:none;opacity:.8">Role ověřena.</div><span class="mob-b" style="margin-top:auto">Vstoupit do aplikace</span></div></div>
+          <figcaption><b>Ověření role</b>Přístup jen s oprávněním</figcaption>
+        </figure>
+      </div>
+
+      <h2 class="reveal">Jak ji získat</h2>
+      <div class="mob-how" style="margin-top:26px">
+        <div class="card reveal">
+          <ol class="mob-steps">
+            <li><div><b>Získejte přístup</b><p>Mobilní verze je zatím jen pro role Beta tester, Developer a Superadmin.</p></div></li>
+            <li><div><b>Otevřete web v telefonu</b><p>Zadejte datacorebot.koyeb.app v Chrome (Android) nebo Safari (iPhone), nebo naskenujte QR kód.</p></div></li>
+            <li><div><b>Přidejte aplikaci na plochu</b><p>Aplikace vás krok za krokem provede animovaným návodem. Pak ji otevřete z ikony na ploše a přihlaste se.</p></div></li>
+          </ol>
+          <div class="mob-cta"><a class="btn main" href="/supporters" data-r="supporters">Chci mobilní verzi</a><a class="btn ghost" href="#/team">Máte dotaz?</a></div>
+        </div>
+        <div class="card mob-qrbox reveal d1"><span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" class="mob-qr" role="img" aria-label="QR kód: datacorebot.koyeb.app"><path class="qrline" stroke="#05070f" d="M0 0.5h7m3 0h1m1 0h4m6 0h7m-29 1h1m5 0h1m1 0h3m4 0h1m2 0h1m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h1m1 0h1m2 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h7m2 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m1 0h1m1 0h2m1 0h1m3 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m1 0h2m1 0h1m5 0h1m-20 1h1m5 0h1m1 0h1m3 0h1m1 0h2m1 0h1m1 0h1m1 0h2m2 0h3m-26 1h2m3 0h4m3 0h1m3 0h2m3 0h2m1 0h2m-27 1h4m1 0h1m1 0h1m1 0h2m5 0h2m2 0h1m1 0h2m-22 1h2m2 0h1m2 0h1m1 0h1m1 0h3m1 0h5m1 0h2m-26 1h1m1 0h1m1 0h1m1 0h4m1 0h1m1 0h2m3 0h1m1 0h1m1 0h2m4 0h1m-28 1h5m2 0h2m2 0h3m2 0h3m2 0h3m2 0h2m-29 1h2m4 0h1m1 0h1m1 0h1m1 0h6m4 0h1m1 0h3m-27 1h1m1 0h1m1 0h1m3 0h1m4 0h2m1 0h1m1 0h1m2 0h1m1 0h2m1 0h1m1 0h1m-28 1h1m1 0h2m1 0h1m4 0h2m1 0h2m1 0h1m2 0h1m2 0h1m1 0h2m-27 1h1m1 0h1m1 0h1m2 0h3m1 0h2m3 0h1m1 0h7m1 0h3m-29 1h3m2 0h4m2 0h1m1 0h2m1 0h4m1 0h2m1 0h2m2 0h1m-29 1h1m2 0h2m4 0h2m3 0h3m2 0h2m1 0h1m1 0h1m-25 1h1m1 0h1m1 0h5m1 0h2m5 0h1m1 0h6m1 0h3m-21 1h1m4 0h1m2 0h1m3 0h1m3 0h2m-26 1h7m3 0h2m1 0h3m2 0h3m1 0h1m1 0h3m-27 1h1m5 0h1m2 0h5m4 0h3m3 0h1m3 0h1m-29 1h1m1 0h3m1 0h1m6 0h1m1 0h2m2 0h7m-26 1h1m1 0h3m1 0h1m2 0h1m3 0h1m6 0h2m3 0h3m-28 1h1m1 0h3m1 0h1m2 0h4m2 0h2m1 0h1m2 0h7m-28 1h1m5 0h1m2 0h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h2m1 0h3m1 0h1m-29 1h7m1 0h2m1 0h1m5 0h3m3 0h2m1 0h1"/></svg></span><small>Naskenujte telefonem<br>datacorebot.koyeb.app</small></div>
+      </div>
+    </div>
+  </section>
+</main>
+
 <main class="page sub" data-page="team">
 <section>
   <div class="wrap">
@@ -3760,7 +3849,7 @@ document.querySelectorAll('.avatar img').forEach(img=>{
 
 /* ===== Přepínání stránek (Domů / Download / Tým / Statistiky / Provoz) ===== */
 const pages=[...document.querySelectorAll('.page')];
-const PAGE_IDS=['home','download','team','stats','supporters','provoz'];
+const PAGE_IDS=['home','download','mobile','team','stats','supporters','provoz'];
 const navEl=document.querySelector('.ois-nav'),pill=document.querySelector('.nav-pill');
 const reduceMotion=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 let currentPage=null,swapTimer=null,navTimer=null;

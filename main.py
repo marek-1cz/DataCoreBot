@@ -4255,7 +4255,11 @@ def home():
                 'title': 'Ke stažení – Launcher & Aplikace | Projekt OIS IDPK',
                 'desc': 'Stáhněte si nejnovější verzi OIS IDPK Launcheru a palubního počítače pro Windows. Automatické aktualizace a správa verzí.'
             },
-            '/stats': {
+            '/mobile': {
+            'title': 'Mobilní verze – OIS IDPK v telefonu | Projekt OIS IDPK',
+            'desc': 'Mobilní aplikace OIS IDPK pro Android a iPhone. Instaluje se z prohlížeče a spouští z ikony na ploše.'
+        },
+        '/stats': {
                 'title': 'Statistiky a Přehledy | Projekt OIS IDPK',
                 'desc': 'Statistiky vozidel, aktivních spojů a provozu v Plzeňském kraji v reálném čase.'
             },
@@ -4314,6 +4318,7 @@ def dashboard_toggle_web_bypass():
     return redirect('/old')
 
 @app.route('/download')
+@app.route('/mobile')
 @app.route('/team')
 @app.route('/supporters')
 @app.route('/stats', methods=['GET'])

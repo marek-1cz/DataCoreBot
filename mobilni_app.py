@@ -346,6 +346,27 @@ def mobilni_app_fonts(filename):
     return send_from_directory(os.path.join(curr_dir, "static", "fonts"), filename)
 
 
+
+_SHELL_PAGES = {"start.html", "prihlaseni.html", "instalace.html", "chyba.html", "app.css", "app.js"}
+
+
+@mobilni_app_bp.route("/mobilni-app/start")
+@mobilni_app_bp.route("/mobilni-app/prihlaseni")
+@mobilni_app_bp.route("/mobilni-app/instalace")
+@mobilni_app_bp.route("/mobilni-app/chyba")
+def mobilni_shell_short():
+    page = request.path.rsplit("/", 1)[-1] + ".html"
+    return redirect(f"/mobilni-app/{page}")
+
+
+@mobilni_app_bp.route("/mobilni-app/<path:page>")
+def mobilni_shell(page):
+    if page in _SHELL_PAGES:
+        curr_dir = os.path.dirname(os.path.abspath(__file__))
+        return send_from_directory(os.path.join(curr_dir, "mobilni"), page)
+    return Response("Not Found", status=404)
+
+
 @mobilni_app_bp.route("/mobilni-app/manifest.webmanifest")
 def mobilni_app_manifest():
     guard = _mobile_download_guard()
@@ -355,12 +376,12 @@ def mobilni_app_manifest():
         "name": "OIS IDPK Mobil",
         "short_name": "OIS IDPK",
         "description": "Mobilní palubní OIS IDPK aplikace",
-        "start_url": "/mobilni-app",
+        "start_url": "/mobilni-app/start.html",
         "scope": "/mobilni-app",
         "display": "standalone",
         "orientation": "portrait",
-        "background_color": "#023e63",
-        "theme_color": "#023e63",
+        "background_color": "#03568a",
+        "theme_color": "#03568a",
         "icons": [
             {
                 "src": "/mobilni-app/icon-192.png",
@@ -415,7 +436,7 @@ def mobilni_app_sw():
     guard = _mobile_download_guard()
     if guard is not None:
         return guard
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v3';
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
