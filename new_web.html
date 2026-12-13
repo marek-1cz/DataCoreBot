@@ -1530,7 +1530,8 @@ body.night .aurora{opacity:.4}
 .mob-shot{text-align:center}
 .mob-shot figcaption{margin-top:18px;color:var(--muted);font-size:.95rem}
 .mob-shot figcaption b{display:block;color:var(--text);font-size:1.05rem;margin-bottom:2px}
-.mob-ph{position:relative;width:min(100%,232px);aspect-ratio:232/470;margin:0 auto;padding:7px;border-radius:34px;background:#070b18;border:1px solid var(--glass-border);box-shadow:0 30px 60px rgba(0,0,0,.45);transition:transform .6s var(--ease)}
+.mob-ph{position:relative;width:min(100%,232px);aspect-ratio:232/496;margin:0 auto;padding:7px;border-radius:34px;background:#070b18;border:1px solid var(--glass-border);box-shadow:0 30px 60px rgba(0,0,0,.45);transition:transform .6s var(--ease)}
+.mob-img{width:100%;height:100%;object-fit:cover;border-radius:28px;display:block}
 .mob-shot:nth-child(1) .mob-ph{transform:rotate(-2.5deg)}.mob-shot:nth-child(3) .mob-ph{transform:rotate(2.5deg)}
 .mob-shot:hover .mob-ph{transform:translateY(-8px) rotate(0)}
 .mob-scr{position:relative;width:100%;height:100%;border-radius:28px;overflow:hidden;background:#03568a;color:#fff;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;text-transform:uppercase;padding:34px 18px 20px;display:flex;flex-direction:column;text-align:left}
@@ -2046,41 +2047,19 @@ body.mob-device .mob-qrbox{display:none}
       </div>
 
       <h2 class="reveal">Jak to vypadá</h2>
-      <p class="lead reveal" style="margin-bottom:34px">Panel při jízdě, ovladač pro řidiče a přihlášení s ověřením role. Vzhled jednotlivých zastávek a linek se může ještě měnit.</p>
+      <p class="lead reveal" style="margin-bottom:34px">Skutečné obrazovky aplikace — palubní panel při jízdě, výběr linky a přihlášení s ověřením role.</p>
       <div class="mob-shots">
         <figure class="mob-shot reveal">
-          <div class="mob-ph"><div class="mob-scr">
-            <div style="display:flex;justify-content:space-between;align-items:center"><span class="mob-tag">LINKA 736</span><span style="font-size:20px;font-weight:700">14:16</span></div>
-            <div style="margin-top:18px;font-size:11px;letter-spacing:.18em;opacity:.75">PŘÍŠTÍ ZASTÁVKA</div>
-            <div style="font-size:30px;line-height:1.05;font-weight:800;margin:6px 0 10px">Kladruby,<br>Vrbice, rozcestí</div>
-            <div style="display:flex;gap:8px;font-size:11px;font-weight:700"><span style="border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:3px 7px">ZÓNA 141</span><span style="border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:3px 7px">ZPOŽDĚNÍ 0 MIN</span></div>
-            <div style="margin-top:16px;border-top:1px solid rgba(255,255,255,.25);padding-top:10px;font-size:13px;line-height:1.9;opacity:.85">
-              <div style="opacity:.55">✓ Stříbro, aut. st.</div>
-              <div style="opacity:.55">✓ Kladruby, mlýn</div>
-              <div><b>● Kladruby, Zadní</b></div>
-              <div>Benešovice</div>
-              <div>Bor, aut. st.</div>
-            </div>
-            <span class="mob-b" style="margin-top:auto">VYHLÁSIT</span>
-          </div></div>
+          <div class="mob-ph"><img class="mob-img" src="/static/img/mobilni_shot_jizda.webp" alt="Skutečná obrazovka mobilní aplikace OIS IDPK při jízdě — palubní panel linky 736" width="556" height="1188" loading="lazy"></div>
           <figcaption><b>Jízda</b>Palubní panel — příští zastávka, zóna i zpoždění</figcaption>
         </figure>
         <figure class="mob-shot reveal d1">
-          <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">PŘIHLÁŠENÍ</span><div class="mob-h">Jak se chceš přihlásit?</div><div class="mob-row"><i></i><span>E-mailem<small>Pošleme ti kód</small></span></div><div class="mob-row"><i></i><span>Přes Discord<small>Účtem z Discordu</small></span></div><div class="mob-row"><i></i><span>Jsem přihlášen na webu<small>Propojí se samo</small></span></div></div></div>
-          <figcaption><b>Přihlášení</b>E-mail, Discord nebo propojení s webem</figcaption>
+          <div class="mob-ph"><img class="mob-img" src="/static/img/mobilni_shot_linky.webp" alt="Skutečná obrazovka mobilní aplikace OIS IDPK — vyhledávání a výběr linky" width="556" height="1188" loading="lazy"></div>
+          <figcaption><b>Linky</b>Vyhledávání a výběr spoje</figcaption>
         </figure>
         <figure class="mob-shot reveal d2">
-          <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">OVLADAČ</span><div class="mob-h">Linka 736</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
-              <span class="mob-b" style="box-shadow:none">VYHLÁSIT</span>
-              <span style="display:block;text-align:center;background:#b91c1c;color:#fff;border-radius:9px;padding:11px 8px 12px;font-size:15px;letter-spacing:.09em;font-weight:700">STOP</span>
-            </div>
-            <div class="mob-row"><i></i><span>Automatické hlášení<small>Hlásí podle jízdního řádu</small></span></div>
-            <div class="mob-row"><i style="background:#f4cb17"></i><span>Zastávka na znamení<small>Označeno v seznamu zastávek</small></span></div>
-            <div class="mob-row"><i></i><span>Jen panel<small>Velký displej bez tlačítek</small></span></div>
-            <span class="mob-b" style="margin-top:auto;background:#023e63;color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.35)">ZOBRAZIT JEN PANEL</span>
-          </div></div>
-          <figcaption><b>Ovladač</b>Tlačítka pro hlášení, STOP a automatiku</figcaption>
+          <div class="mob-ph"><img class="mob-img" src="/static/img/mobilni_shot_prihlaseni.webp" alt="Skutečná obrazovka přihlášení do mobilní aplikace OIS IDPK" width="556" height="1188" loading="lazy"></div>
+          <figcaption><b>Přihlášení</b>E-mail, Discord nebo propojení s webem</figcaption>
         </figure>
       </div>
 
