@@ -2484,6 +2484,20 @@ HTML_APP_MANAGEMENT = """
       <button type="submit" class="{% if map_enabled %}toggle-btn-on{% else %}toggle-btn-off{% endif %}"><i class="fas {% if map_enabled %}fa-eye-slash{% else %}fa-eye{% endif %}"></i> {% if map_enabled %}Vypnout mapu{% else %}Zapnout mapu{% endif %}</button>
     </form>
   </div>
+  <div class="toggle-card" style="border-color: {% if mobilni_app_enabled %}#334155{% else %}rgba(239,68,68,0.5){% endif %};">
+    <div class="toggle-circle {% if mobilni_app_enabled %}toggle-on{% else %}toggle-off{% endif %}"><i class="fas {% if mobilni_app_enabled %}fa-mobile-alt{% else %}fa-ban{% endif %}" style="color: white; font-size: 32px;"></i></div>
+    <h3>Mobilní aplikace</h3>
+    <p>Vypnutím okamžitě zablokujete přístup do mobilní aplikace pro všechny uživatele (kromě admin bypassu). Přihlášení, data i instalace přestanou fungovat.</p>
+    {% if mobilni_app_enabled %}
+    <span style="font-size: 11px; font-weight: bold; color: #10b981; background: rgba(16,185,129,0.1); border: 1px solid #10b981; padding: 3px 10px; border-radius: 20px; margin-bottom: 12px;">🟢 ONLINE</span>
+    {% else %}
+    <span style="font-size: 11px; font-weight: bold; color: #ef4444; background: rgba(239,68,68,0.1); border: 1px solid #ef4444; padding: 3px 10px; border-radius: 20px; margin-bottom: 12px;">🔴 VYPNUTO</span>
+    {% endif %}
+    <form action="/dashboard/toggle_mobilni_app" method="POST" style="width:100%;">
+      <input type="hidden" name="new_status" value="{% if mobilni_app_enabled %}False{% else %}True{% endif %}">
+      <button type="submit" class="{% if mobilni_app_enabled %}toggle-btn-on{% else %}toggle-btn-off{% endif %}"><i class="fas {% if mobilni_app_enabled %}fa-eye-slash{% else %}fa-eye{% endif %}"></i> {% if mobilni_app_enabled %}Vypnout mobilní aplikaci{% else %}Zapnout mobilní aplikaci{% endif %}</button>
+    </form>
+  </div>
   <div class="toggle-card" style="border-color: {% if web_maintenance %}rgba(239,68,68,0.7){% else %}#334155{% endif %}; {% if web_maintenance %}background: rgba(239,68,68,0.05);{% endif %}">
     <div class="toggle-circle {% if web_maintenance %}toggle-off{% else %}toggle-on{% endif %}"><i class="fas {% if web_maintenance %}fa-hard-hat{% else %}fa-check-double{% endif %}" style="color: white; font-size: 32px;"></i></div>
     <h3>Globální Maintenance</h3>

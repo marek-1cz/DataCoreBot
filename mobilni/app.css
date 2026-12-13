@@ -138,3 +138,11 @@ svg{display:block}
 
 @media (max-height:700px){.app{padding-top:14px}.h1{font-size:clamp(40px,12vw,56px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}.checks li.on .mk{animation:none}}
+
+/* bootload: kolecko pri pomalem nacitani prihlasovaci obrazovky */
+.bootload{position:fixed;inset:0;z-index:60;display:grid;place-items:center;align-content:center;gap:16px;background:var(--blue)}
+.bootload[hidden]{display:none}
+.bootload .spin{width:46px;height:46px;border-radius:50%;border:4px solid rgba(255,255,255,.35);border-top-color:#fff;animation:bootspin 1s linear infinite}
+.bootload p{color:#fff;font-weight:700;font-size:19px;letter-spacing:.02em}
+@keyframes bootspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.bootload .spin{animation-duration:2.4s}}

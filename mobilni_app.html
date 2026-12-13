@@ -36,7 +36,7 @@ input{font-family:inherit}
 
 /* ───────── Rozložení: 1 okno, 2 zóny ───────── */
 #app{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 30px) env(safe-area-inset-left);
   background:var(--idpk-blue)}
 .panel-area{width:100%;aspect-ratio:16/9;container-type:size;display:grid;place-items:center;background:#000;flex:none}
 .panel{width:min(100cqw,calc(100cqh*16/9));aspect-ratio:16/9;container-type:size;position:relative;overflow:hidden;background:#000}
@@ -109,7 +109,7 @@ input{font-family:inherit}
 /* ───────── Bottom sheet (linky, funkce, nastavení) ───────── */
 #sheet{position:fixed;inset:0;z-index:5000;background:var(--idpk-blue);display:none}
 #sheet.open{display:flex}
-.sheet-box{width:100%;max-width:760px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.sheet-box{width:100%;max-width:760px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 30px) env(safe-area-inset-left)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sheet-head{display:flex;align-items:center;padding:6px 8px 6px 8px;font-weight:900;font-size:20px;flex:none}
 .sheet-head span{flex:1;padding-left:8px}
@@ -258,7 +258,7 @@ html.m-mini #controls,html.m-big #controls{display:none}
 html.m-ctrl .panel-area{display:none}
 @media (orientation:landscape){html.m-ctrl #controls{flex:1;max-width:380px;margin-left:auto;margin-right:auto}}
 html.m-mini .panel-area,html.m-big .panel-area{flex:1;width:100%;height:100%;aspect-ratio:auto;min-width:0}
-#mini{display:none;position:fixed;z-index:3000;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 10px);gap:8px;flex-direction:column;align-items:stretch;width:128px}
+#mini{display:none;position:fixed;z-index:3000;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 34px);gap:8px;flex-direction:column;align-items:stretch;width:128px}
 #mini .mb{height:46px;width:100%;min-width:0;padding:0 8px;border-radius:23px;border:2px solid rgba(255,255,255,.9);background:rgba(2,62,99,.84);color:#fff;font-size:13px;font-weight:900;letter-spacing:.4px;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 #mini .mb:active{filter:brightness(1.35)}
 #mini .mb-go{height:58px;border-radius:29px;font-size:16px;background:rgba(244,204,23,.94);color:#222}
@@ -267,7 +267,7 @@ html.m-mini .panel-area,html.m-big .panel-area{flex:1;width:100%;height:100%;asp
 #mini .mb.cd{opacity:.5}
 #toast{display:none;position:absolute;right:calc(100% + 10px);bottom:0;width:min(60vw,300px);text-align:left;font-size:12px;font-weight:700;background:rgba(0,0,0,.82);color:#fff;border-radius:10px;padding:8px 12px}
 @media (orientation:portrait){
-  html.m-mini #mini{flex-direction:row;flex-wrap:wrap;justify-content:center;width:auto;left:calc(env(safe-area-inset-left) + 10px);bottom:calc(env(safe-area-inset-bottom) + 14px)}
+  html.m-mini #mini{flex-direction:row;flex-wrap:wrap;justify-content:center;width:auto;left:calc(env(safe-area-inset-left) + 10px);bottom:calc(env(safe-area-inset-bottom) + 32px)}
   html.m-mini #mini .mb{width:auto;flex:1 1 auto}
   html.m-mini #mini .mb-go{flex:1 1 100%;order:-1}
   html.m-mini #toast{right:0;left:0;bottom:calc(100% + 8px);width:auto}
@@ -1259,9 +1259,10 @@ function showLoginGate() {
     el('div', { style: 'font-size:18px;font-weight:900' }, 'Přihlas se prosím'),
     el('button', { type: 'button', class: 'big-drive-btn', onclick: () => { location.href = '/login?next=/mobilni-app'; } }, 'PŘIHLÁSIT SE')]);
 }
-function showForbiddenGate(role) {
+function showForbiddenGate(role, kind) {
+  const title = kind === 'banned' ? 'Tvůj účet je zablokovaný.' : kind === 'disabled' ? 'Mobilní aplikace je momentálně vypnutá.' : 'Tato funkce je určena pro předplatitele.';
   gateShow([...gateTitle('OIS IDPK', 'MOBILNÍ VERZE'),
-    el('div', { style: 'font-size:26px;font-weight:900;line-height:1.35' }, 'Tato funkce je určena pro předplatitele.'),
+    el('div', { style: 'font-size:26px;font-weight:900;line-height:1.35' }, title),
     role ? el('div', { style: 'font-size:14px;opacity:.75' }, 'Tvoje role: ' + role) : null,
     el('button', { type: 'button', class: 'glass-btn gb-red', onclick: () => { location.href = '/logout'; } }, 'ODHLÁSIT SE')]);
 }
@@ -1270,7 +1271,7 @@ async function bootGate() {
   if (!standalone && !new URLSearchParams(location.search).has('web')) { showInstallGate(); return; }
   let me = null;
   try { me = await api0('/api/mobilni/me'); } catch (e) { showLoginGate(); return; }
-  if (!me || me.allowed === false) { showForbiddenGate(me && me.role); return; }
+  if (!me || me.allowed === false) { showForbiddenGate(me && me.role, me && me.error); return; }
   gateShow([...gateTitle('PROJEKT OIS IDPK', 'MOBILNÍ VERZE'), el('div', { style: 'font-size:15px;opacity:.85' }, me.nick ? ('👤 ' + me.nick + ' (' + me.role + ')') : '')]);
   setTimeout(() => { gateHide(); showLineSearch(); }, 1400);
 }

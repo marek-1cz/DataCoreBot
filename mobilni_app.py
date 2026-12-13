@@ -10,6 +10,7 @@ ALLOWED_MOBILE_ROLES = {"BT", "DEV", "DEVELOPER", "SA", "SUPERADMIN", "ADMIN", "
 
 _deps = {
     "get_cached_session_user": None,
+    "get_setting": None,
     "is_admin_bypass_active": lambda: False,
     "admin_bypass_bar": "",
     "render_error_page": None,
@@ -41,14 +42,28 @@ def _get_current_mobile_user():
     return user
 
 
+def _mobile_app_enabled():
+    fn = _deps.get("get_setting")
+    if not fn:
+        return True
+    try:
+        return str(fn("mobilni_app_enabled", "true")).strip().lower() != "false"
+    except Exception:
+        return True
+
+
 def _check_mobile_auth():
     is_bypass = _deps["is_admin_bypass_active"]
     user = _get_current_mobile_user()
+    if is_bypass():
+        return user or {"nick": "Admin Bypass", "role": "SA"}, None
     if not user:
-        if is_bypass():
-            return {"nick": "Admin Bypass", "role": "SA"}, None
         return None, ("unauth", 401)
-    if not _user_can_access_mobile_app(user) and not is_bypass():
+    if user.get("is_banned") or user.get("is_deleted"):
+        return user, ("banned", 403)
+    if not _mobile_app_enabled():
+        return user, ("disabled", 403)
+    if not _user_can_access_mobile_app(user):
         return user, ("forbidden", 403)
     return user, None
 
@@ -256,7 +271,12 @@ def stranka_mobilni_app():
     if err:
         if err[0] == "unauth":
             return redirect("/login?next=/mobilni-app")
-        msg = "Do mobilní aplikace mají přístup jen přihlášené účty Beta tester, Developer a Superadmin."
+        if err[0] == "banned":
+            msg = "Tvůj účet je zablokovaný, proto se do mobilní aplikace nemůžeš přihlásit. Pokud si myslíš, že je to chyba, kontaktuj podporu."
+        elif err[0] == "disabled":
+            msg = "Mobilní aplikace je momentálně vypnutá správcem. Zkus to prosím později."
+        else:
+            msg = "Do mobilní aplikace mají přístup jen přihlášené účty Beta tester, Developer a Superadmin."
         render_err = _deps["render_error_page"]
         if render_err:
             return render_err(403, "Nepovolený přístup", msg), 403
@@ -390,7 +410,12 @@ def mobilni_shell(page):
             if err:
                 if err[0] == "unauth":
                     return redirect("/mobilni-app/prihlaseni.html?zpet=%2Fmobilni-app%2Finstalace.html")
-                msg = "K instalaci mobilní aplikace je potřeba přihlášený účet Beta tester, Developer nebo Superadmin."
+                if err[0] == "banned":
+                    msg = "Tvůj účet je zablokovaný, proto aplikaci nelze nainstalovat ani použít."
+                elif err[0] == "disabled":
+                    msg = "Mobilní aplikace je momentálně vypnutá správcem."
+                else:
+                    msg = "K instalaci mobilní aplikace je potřeba přihlášený účet Beta tester, Developer nebo Superadmin."
                 render_err = _deps["render_error_page"]
                 if render_err:
                     return render_err(403, "Nepovolený přístup", msg), 403
@@ -476,7 +501,7 @@ def mobilni_app_sw():
     guard = _mobile_download_guard()
     if guard is not None:
         return guard
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v5';
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v6';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -521,12 +546,14 @@ def init_mobilni_app(
     app,
     *,
     get_cached_session_user,
+    get_setting=None,
     is_admin_bypass_active,
     admin_bypass_bar,
     render_error_page,
 ):
     """Registruje samostatný modul mobilní aplikace OIS IDPK do Flask aplikace."""
     _deps["get_cached_session_user"] = get_cached_session_user
+    _deps["get_setting"] = get_setting
     _deps["is_admin_bypass_active"] = is_admin_bypass_active
     _deps["admin_bypass_bar"] = admin_bypass_bar or ""
     _deps["render_error_page"] = render_error_page

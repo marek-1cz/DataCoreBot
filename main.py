@@ -4353,6 +4353,7 @@ from mobilni_app import init_mobilni_app
 init_mobilni_app(
     app,
     get_cached_session_user=get_cached_session_user,
+    get_setting=get_cached_setting,
     is_admin_bypass_active=is_admin_bypass_active,
     admin_bypass_bar=ADMIN_BYPASS_BAR,
     render_error_page=render_error_page,
@@ -9032,11 +9033,11 @@ def edit_user():
 @app.route('/dashboard/app_management', methods=['GET'], strict_slashes=False)
 def dashboard_app_management():
     if not session.get('logged_in'): return redirect(url_for('dashboard_main'))
-    db = get_db(); soft_enabled = True; launcher_enabled = True; dl_enabled = True; web_dl_enabled = True; web_login_enabled = True; map_enabled = True; web_maintenance = False
+    db = get_db(); soft_enabled = True; launcher_enabled = True; dl_enabled = True; web_dl_enabled = True; web_login_enabled = True; map_enabled = True; web_maintenance = False; mobilni_app_enabled = True
     a_url = ''; a_text = ''; a_active = 'false'
     try:
         if db:
-            s_resp = db.table("settings").select("*").in_("setting_key", ["software_enabled", "launcher_enabled", "downloads_enabled", "web_downloads_enabled", "web_login_enabled", "map_enabled", "web_maintenance", "announcement_url", "announcement_text", "announcement_active"]).execute().data or []
+            s_resp = db.table("settings").select("*").in_("setting_key", ["software_enabled", "launcher_enabled", "downloads_enabled", "web_downloads_enabled", "web_login_enabled", "map_enabled", "web_maintenance", "mobilni_app_enabled", "announcement_url", "announcement_text", "announcement_active"]).execute().data or []
             for s in s_resp:
                 k = s['setting_key']; v = str(s['setting_value'])
                 vl = v.lower()
@@ -9047,11 +9048,12 @@ def dashboard_app_management():
                 elif k == 'web_login_enabled': web_login_enabled = vl != 'false'
                 elif k == 'map_enabled': map_enabled = vl != 'false'
                 elif k == 'web_maintenance': web_maintenance = vl == 'true'
+                elif k == 'mobilni_app_enabled': mobilni_app_enabled = vl != 'false'
                 elif k == 'announcement_url': a_url = v
                 elif k == 'announcement_text': a_text = v
                 elif k == 'announcement_active': a_active = vl
     except: pass
-    return render_dashboard(HTML_APP_MANAGEMENT, soft_enabled=soft_enabled, launcher_enabled=launcher_enabled, dl_enabled=dl_enabled, web_dl_enabled=web_dl_enabled, web_login_enabled=web_login_enabled, map_enabled=map_enabled, web_maintenance=web_maintenance, deploy_time=DEPLOY_TIME, a_url=a_url, a_text=a_text, a_active=a_active)
+    return render_dashboard(HTML_APP_MANAGEMENT, soft_enabled=soft_enabled, launcher_enabled=launcher_enabled, dl_enabled=dl_enabled, web_dl_enabled=web_dl_enabled, web_login_enabled=web_login_enabled, map_enabled=map_enabled, web_maintenance=web_maintenance, mobilni_app_enabled=mobilni_app_enabled, deploy_time=DEPLOY_TIME, a_url=a_url, a_text=a_text, a_active=a_active)
 
 async def _trigger_status_update():
     try:
@@ -9198,6 +9200,20 @@ def toggle_map():
             send_log("🗺️ Interaktivní Mapa", f"**Uživatel:** {adm}\nMapa byla **{'ZAPNUTA' if new_status.lower() == 'true' else 'VYPNUTA'}** přes dashboard.", 0x38bdf8)
             flash(f'Mapa: {"ZAPNUTA" if new_status.lower() == "true" else "VYPNUTA"}', 'success')
             trigger_status_channel_update()
+        else:
+            flash('Chyba: Databáze je nedostupná (limit vyčerpán), nastavení nelze změnit.', 'error')
+    return redirect(url_for('dashboard_app_management'))
+
+@app.route('/dashboard/toggle_mobilni_app', methods=['POST'])
+@require_dash_level('superadmin')
+def toggle_mobilni_app():
+    new_status = request.form.get('new_status', 'True')
+    db = get_db()
+    if db:
+        if set_setting_db(db, "mobilni_app_enabled", new_status):
+            adm = get_current_admin_name()
+            send_log("📱 Mobilní aplikace", f"**Uživatel:** {adm}\nMobilní aplikace byla **{'ZAPNUTA' if new_status.lower() == 'true' else 'VYPNUTA'}** přes dashboard.", 0x38bdf8)
+            flash(f'Mobilní aplikace: {"ZAPNUTA" if new_status.lower() == "true" else "VYPNUTA"}', 'success')
         else:
             flash('Chyba: Databáze je nedostupná (limit vyčerpán), nastavení nelze změnit.', 'error')
     return redirect(url_for('dashboard_app_management'))
