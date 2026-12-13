@@ -98,6 +98,7 @@ input{font-family:inherit}
 .big-drive-btn .sub-text{font-size:12px;font-weight:700;opacity:.75;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0}
 .big-drive-btn.announce-cooldown{background:#64748b!important;color:#e2e8f0!important;box-shadow:0 4px 0 #475569!important}
 #btn-manual-continue{display:none;background:var(--idpk-green);color:#fff;box-shadow:0 4px 0 #036b41;font-size:17px}
+#btn-random-continue{display:none;background:#7c3aed;color:#fff;box-shadow:0 4px 0 #4c1d95;font-size:17px}
 #drive-bottom-buttons{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:clamp(42px,11cqh,58px);gap:8px;flex:none}
 .small-action-btn{font-size:15px;font-weight:bold;border:none;border-radius:5px;cursor:pointer;background:#ddd;color:#000;box-shadow:0 3px 0 #999;min-width:0;padding:0 4px}
 .small-action-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #999}
@@ -367,6 +368,7 @@ html.m-big #toast{display:none!important}
       <span id="smart-btn-sub" class="sub-text"></span>
     </button>
     <button type="button" class="big-drive-btn sec" id="btn-manual-continue">POKRAČOVAT (STEJNÁ LINKA)</button>
+    <button type="button" class="big-drive-btn sec" id="btn-random-continue">NÁHODNÁ LINKA</button>
     <div id="drive-bottom-buttons">
       <button type="button" class="small-action-btn" id="btn-repeat">OPAKOVAT</button>
       <button type="button" class="small-action-btn btn-stop" id="btn-stop">STOP</button>
@@ -693,6 +695,7 @@ function render() {
   if (!r) {
     $('drive-header-code').textContent = '–'; $('drive-header-dest').textContent = 'Žádná linka';
     $('drive-next-stop').textContent = 'Vyber linku'; $('drive-real-stop').textContent = '—'; sub.textContent = '';
+    scheduleRandomContinue();
     pushPanel(true); return;
   }
   const s = r.stops, i = r.idx;
@@ -712,6 +715,7 @@ function render() {
     $('drive-next-stop').textContent = 'JÍZDA UKONČENA';
     $('drive-real-stop').textContent = formatStopName(s[i].name); sub.textContent = '';
   }
+  scheduleRandomContinue();
   pushPanel(true);
 }
 function renderMini() {
@@ -722,14 +726,74 @@ function renderMini() {
 function queueDoneSoon() { setTimeout(onQueueDone, 400); }
 function onQueueDone() { autoCd = false; if (aClassic && ride && ride.phase !== 'ended' && !startupWait) scheduleClassic(); render(); }
 
-function preloadRideSounds(stops) {
+const _preloadedSoundUrls = new Set();
+function preloadLineSounds(stops) {
   try {
-    const urls = new Set([sys('gong').url, sys('pz').url, sys('zz').url, sys('kz').url, sys('stop').url]);
-    (stops || []).forEach(st => urls.add(CFG.audioStops + (st.audio || CFG.audioTpl.replace('{slug}', slug(st.name)))));
-    urls.forEach(u => { const a = new Audio(); a.preload = 'auto'; a.src = u; a.load(); });
+    const urls = [];
+    [sys('gong').url, sys('pz').url, sys('zz').url, sys('kz').url, sys('stop').url].forEach(u => urls.push(u));
+    (stops || []).forEach(st => urls.push(CFG.audioStops + (st.audio || CFG.audioTpl.replace('{slug}', slug(st.name)))));
+    urls.forEach(u => {
+      if (_preloadedSoundUrls.has(u)) return;
+      _preloadedSoundUrls.add(u);
+      const a = new Audio(); a.preload = 'auto'; a.src = u; a.load();
+    });
   } catch (e) {}
 }
+function preloadRideSounds(stops) { preloadLineSounds(stops); }
+
+/* Náhodná linka po konci jízdy (jako na desktopu): historie posledních 5 linko-spojů
+   se neopakuje, po vyčerpání poolu se historie vyčistí. Denní režim dědí ztlumení
+   předchozí jízdy — bez zvuku pokračuje tiše, se zvukem normálně se zvuky. */
+let isRandomContinue = false, randomHistory = [], randomPool = null, randomContinueT = 0;
+try { isRandomContinue = localStorage.getItem('idpk_mobil_randcont') === '1'; randomHistory = JSON.parse(localStorage.getItem('idpk_mobil_randhist') || '[]'); } catch (e) {}
+function saveRandomState() { try { localStorage.setItem('idpk_mobil_randcont', isRandomContinue ? '1' : '0'); localStorage.setItem('idpk_mobil_randhist', JSON.stringify(randomHistory)); } catch (e) {} }
+function toggleRandomContinue() { isRandomContinue = !isRandomContinue; if (!isRandomContinue && randomContinueT) { clearTimeout(randomContinueT); randomContinueT = 0; } saveRandomState(); }
+async function autoStartRandomTrip() {
+  if (randomContinueT) { clearTimeout(randomContinueT); randomContinueT = 0; }
+  const wasMuted = !!(ride && ride.muted);
+  submitRideStats();
+  try {
+    if (!randomPool) { const r = await api('/api/mobilni/desktop-lines'); randomPool = r.lines || []; }
+    if (!randomPool.length) { hint('Žádné linky k dispozici.'); return; }
+    let choices = randomPool.filter(f => !randomHistory.includes(f.file));
+    if (!choices.length) { choices = randomPool; randomHistory = []; }
+    const pick = choices[Math.floor(Math.random() * choices.length)];
+    randomHistory.push(pick.file);
+    if (randomHistory.length > 5) randomHistory.shift();
+    saveRandomState();
+    const d = await api('/api/mobilni/desktop-line?file=' + encodeURIComponent(pick.file));
+    const stops = d.stops || [];
+    if (!stops.length) { hint('Náhodná linka nemá zastávky.'); return; }
+    const stopByName = new Map(stops.map(s => [s.name.toLowerCase(), s]));
+    const mkStop = (s, time) => ({ name: s.display || s.name, type: s.type || 'n', zone: s.zone || '', time: time || '', audio: s.audio || '' });
+    let tStops = null, dest = '';
+    const validTrips = (d.trips || []).filter(t => t.stops && t.stops.length);
+    if (validTrips.length) {
+      const t = validTrips[Math.floor(Math.random() * validTrips.length)];
+      tStops = t.stops.map(ts => { const b = stopByName.get(ts.name.toLowerCase()); return b ? mkStop(b, ts.time) : { name: ts.name, type: ts.type || 'n', zone: ts.zone || '', time: ts.time, audio: ts.audio || '' }; });
+      dest = t.last_stop || tStops[tStops.length - 1].name;
+    } else {
+      const seq = Math.random() < 0.5 ? stops.slice().reverse() : stops;
+      tStops = seq.map(s => mkStop(s));
+      dest = tStops[tStops.length - 1].name;
+    }
+    if (!wasMuted) preloadLineSounds(tStops);
+    startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: dest, stops: tStops, muted: wasMuted });
+    hint('Náhodná linka: ' + d.short + (wasMuted ? ' (bez zvuku)' : ''));
+  } catch (e) { hint('Náhodnou linku se nepodařilo načíst.'); log('chyba', 'náhodná linka ' + e.message); }
+}
+function scheduleRandomContinue() {
+  const b = $('btn-random-continue'); if (!b) return;
+  const ended = !!(ride && ride.phase === 'ended');
+  b.style.display = ended ? 'flex' : 'none';
+  if (!ended) { if (randomContinueT) { clearTimeout(randomContinueT); randomContinueT = 0; } return; }
+  if (isRandomContinue && (aClassic || aTime || aDelay) && !randomContinueT) {
+    b.textContent = 'NÁHODNÁ LINKA (Za 5s…)';
+    randomContinueT = setTimeout(() => { randomContinueT = 0; autoStartRandomTrip(); }, 5000);
+  } else if (!randomContinueT) { b.textContent = 'NÁHODNÁ LINKA'; }
+}
 function startRide(o) {
+  if (randomContinueT) { clearTimeout(randomContinueT); randomContinueT = 0; }
   ride = Object.assign({ idx: 0, phase: 'driving', stopPressed: false, muted: false }, o); ride.statsTripUid = o.statsTripUid || ('trip_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9)); ride.statsSent = false; addRecent(o); log('jízda', 'start: linka ' + o.line + ' → ' + o.dest + ' (' + (o.stops || []).length + ' zastávek)');
   if (!muted()) preloadRideSounds(ride.stops);
   clearStop(); debounce = 0; startupWait = true; lastPanelKey = '';
@@ -957,6 +1021,8 @@ async function pickDesktopLine(l) {
     const d = await api('/api/mobilni/desktop-line?file=' + encodeURIComponent(l.file));
     const stops = d.stops || [];
     if (!stops.length) return openSheet('Linka ' + d.short, el('div', { class: 'hint err' }, 'Linka neobsahuje zastávky.'), { back: showLineSearch });
+    // Zvuky celé linky se přednačítají hned po výběru linky, ne až při startu jízdy
+    preloadLineSounds(stops);
     const stopByName = new Map(stops.map(s => [s.name.toLowerCase(), s]));
     const mkStop = (s, time = '') => ({ name: s.display || s.name, type: s.type || 'n', zone: s.zone || '', time, audio: s.audio || '' });
     function showTimes(start, dst) {
@@ -1130,12 +1196,14 @@ function showFunctions() {
       el('button', { type: 'button', onclick: () => { setFict(''); showFunctions(); } }, 'REÁLNÝ')),
     el('div', { class: 'funk-sec' }, 'JÍZDA'),
     row('Ztlumit hlášení', !!(ride && ride.muted), () => { if (ride) { ride.muted = !ride.muted; saveRide(); } }),
+    row('Náhodná linka po konci jízdy', isRandomContinue, toggleRandomContinue, 'jako na desktopu; vyžaduje automatické hlášení, bez opakování posledních 5'),
     el('button', { class: 'glass-btn gb-red', onclick: () => { if (ride) { clearStop(); saveRide(); render(); log('stop', 'zrušen ručně'); } showFunctions(); } }, 'Zrušit STOP'),
     el('button', { class: 'glass-btn gb-yellow', onclick: () => { if (ride && ride.phase === 'driving') { ride.stopPressed = true; startFlash(); saveRide(); render(); log('stop', 'obnoven ručně'); } showFunctions(); } }, 'Obnovit STOP'),
     el('button', { class: 'glass-btn', onclick: () => { if (ride) { clearStop(); ride.idx = 0; ride.phase = 'driving'; saveRide(); log('jízda', 'restart od začátku'); render(); enterDrive(); } } }, 'Restartovat jízdu od začátku'),
     el('button', { class: 'glass-btn', onclick: () => { lastPanelKey = ''; render(); log('panel', 'obnoven'); hint('Panel obnoven.'); } }, 'Obnovit panel'),
     el('div', { class: 'funk-sec' }, 'DALŠÍ'),
     el('button', { class: 'glass-btn gb-yellow', onclick: showLineSearch }, 'Vybrat jinou linku / spoj'),
+    el('button', { class: 'glass-btn', onclick: () => autoStartRandomTrip() }, 'Náhodná linka hned'),
     el('button', { class: 'glass-btn gb-emerald', onclick: () => { goFullscreen(); closeSheet(); } }, 'Celá obrazovka'),
     el('button', { class: 'glass-btn', onclick: () => { closeSheet(); setMode('pure'); } }, 'Zobrazit jen panel (bez tlačítek)'),
     el('button', { class: 'glass-btn', onclick: showSettings }, 'Nastavení'),
@@ -1190,6 +1258,7 @@ $('btn-mini').addEventListener('click', () => setMode('mini'));
 $('btn-ctrl').addEventListener('click', () => setMode('ctrl'));
 $('btn-enlarge').addEventListener('click', () => setMode('big'));
 $('btn-manual-continue').addEventListener('click', () => ride ? (ride.desktopFile ? pickDesktopLine({ file: ride.desktopFile, short: ride.line }) : pickLine({ id: ride.lineId, short: ride.line })) : showLineSearch());
+$('btn-random-continue').addEventListener('click', () => autoStartRandomTrip());
 $('m-announce').addEventListener('click', onMain);
 $('m-repeat').addEventListener('click', onRepeat);
 $('m-stop').addEventListener('click', onStop);

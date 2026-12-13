@@ -832,7 +832,7 @@ def mobilni_app_icon_180():
 
 @mobilni_app_bp.route("/mobilni-app/sw.js")
 def mobilni_app_sw():
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v7';
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v8';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

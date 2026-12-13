@@ -515,7 +515,8 @@ def get_line(line_id):
     if line_id in _LINE_CACHE:
         return _LINE_CACHE[line_id]
 
-    _init_caches()
+    # get_line dotazuje DB přímo — nesmí inicializovat cache (zejména těžkou
+    # stops cache), jinak je první otevření linky po nasazení pomalé.
     db_path = _get_db_path()
     if not os.path.exists(db_path):
         return None

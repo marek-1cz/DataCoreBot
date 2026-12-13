@@ -52,12 +52,10 @@ $('#go').addEventListener('click', (e) => { if (!navigator.onLine) { e.preventDe
 fetch('/api/mobilni/me', { credentials: 'include' })
   .then(r => r.json())
   .then(me => {
-    if (me && me.allowed) {
-      const n = $('#auto-note');
-      if (n) { n.hidden = false; n.textContent = 'Automaticky přihlášen jako ' + me.nick + ' (' + me.role + ') — roli a účet jsme ověřili.'; }
-      const go = $('#go');
-      if (go && go.firstChild) go.firstChild.textContent = 'Pokračovat ';
-    }
+    // Přihlášení už proběhlo dříve a session stále platí (role OK, účet není
+    // zablokovaný, aplikace není vypnutá) → rovnou do aplikace, bez přihlašovací
+    // obrazovky. Login se tak zobrazí jen při prvním přihlášení na zařízení.
+    if (me && me.allowed) location.replace(CONFIG.home);
   })
   .catch(() => {});
 </script>

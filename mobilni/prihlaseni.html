@@ -349,7 +349,20 @@ OIS.dev([
   { title: 'CHYBY', items: [['Účet nenalezen', () => { DEMO.account = false; DEMO.server = true; verify(); }], ['Server nedostupný', () => { DEMO.server = false; verify(); setTimeout(() => (DEMO.server = true), 2500); }], ['Web nepřihlášen', () => { DEMO.web = false; start('web'); setTimeout(() => (DEMO.web = true), 2500); }]] },
   { title: 'OBRAZOVKY', items: ['choose', 'email', 'code', 'discord', 'verify', 'ok', 'denied', 'fail'].map((k) => [k, () => { if (k === 'ok') granted({ name: 'Karel Novák', role: 'BETA_TESTER' }); else if (k === 'denied') denied('role', { role: 'USER' }); else if (k === 'verify') { $$('#chk li').forEach((l) => (l.className = '')); go('verify'); } else go(k); }]) },
 ]);
-if (OIS.param('auth') === 'discord') start('web'); else go('choose', false);
+if (OIS.param('auth') === 'discord') start('web');
+else if (CONFIG.DEMO) go('choose', false);
+else (async () => {
+  // Už dřívější přihlášení na tomto zařízení: platná session → rovnou do aplikace.
+  // Login obrazovka se tak ukáže jen poprvé. Zablokovaný účet, vypnutá aplikace
+  // nebo odebraná role → denied obrazovka místo vstupu.
+  try {
+    const me = await api('me');
+    if (me && me.ok) { const zpet = OIS.param('zpet'); location.replace(zpet && zpet.startsWith('/mobilni-app/') ? zpet : CONFIG.home); return; }
+    if (me && (me.error === 'banned' || me.error === 'disabled')) { denied(me.error, me); return; }
+    if (me && me.error === 'forbidden') { denied('role', me); return; }
+  } catch (_) {}
+  go('choose', false);
+})();
 </script>
 </body>
 </html>
