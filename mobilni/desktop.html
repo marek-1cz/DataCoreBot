@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050914">
+<title>Mobilní verze · OIS IDPK</title>
+<style>
+:root{
+  --bg:#050914; --blue:#2f6bff; --cyan:#38d6ff; --yellow:#ffc933;
+  --text:#eaf0ff; --muted:#9fb0d6;
+  --glass:rgba(255,255,255,.06); --glass-border:rgba(255,255,255,.14);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  min-height:100dvh;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;
+  display:grid;place-items:center;padding:96px 18px 48px;overflow-x:hidden;
+}
+.aurora{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.aurora span{position:absolute;border-radius:50%;filter:blur(120px)}
+.aurora .a{width:60vw;height:60vw;left:-15vw;top:-15vw;background:rgba(47,107,255,.30)}
+.aurora .b{width:55vw;height:55vw;right:-20vw;top:25vh;background:rgba(14,36,140,.45)}
+.card{
+  width:min(460px,100%);text-align:center;padding:34px 30px 30px;border-radius:28px;
+  background:var(--glass);border:1px solid var(--glass-border);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:0 18px 50px rgba(0,0,0,.35);animation:pagein .7s var(--ease) both;
+}
+@keyframes pagein{from{opacity:0;transform:translateY(14px)}}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--glass-border);font-size:.82rem;color:var(--muted)}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--yellow);box-shadow:0 0 10px var(--yellow)}
+h1{font-size:clamp(1.7rem,6vw,2.3rem);line-height:1.15;letter-spacing:-.02em;margin:18px 0 12px}
+.grad{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+p{color:var(--muted);font-size:.98rem}
+.qr{margin:24px auto 6px;width:170px;padding:12px;background:#fff;border-radius:18px}
+.qr img{display:block;width:100%;height:auto}
+small{display:block;color:var(--muted);font-size:.85rem;margin-top:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:22px;
+  padding:13px 28px;border-radius:999px;font-weight:700;font-size:.98rem;letter-spacing:-.01em;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));color:#031028;text-decoration:none;
+  box-shadow:0 10px 32px rgba(47,107,255,.45);transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(56,214,255,.4)}
+.btn:active{transform:scale(.98)}
+@media (prefers-reduced-motion:reduce){.card{animation:none}}
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><span class="a"></span><span class="b"></span></div>
+<main class="card">
+  <span class="eyebrow"><i></i>Mobilní verze</span>
+  <h1>Pouze pro <span class="grad">mobilní zařízení</span></h1>
+  <p>Tato funkce je dostupná pouze pro mobilní zařízení (Android, iOS). Na počítači palubní panel ani ovladač nespustíte.</p>
+  <div class="qr"><img src="/static/img/mobilni_qr.png" alt="QR kód pro otevření mobilní aplikace v telefonu" width="512" height="512"></div>
+  <small>Naskenujte telefonem a pokračujte v instalaci aplikace.</small>
+  <a class="btn" href="/mobile">Informace o mobilní verzi</a>
+</main>
+</body>
+</html>

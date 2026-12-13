@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#03568a">
 <link rel="manifest" href="/mobilni-app/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/img/ois_mobil_180.png">
+<script>window.__installEvt=window.__installEvt||null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__installEvt=e;});if('serviceWorker' in navigator){navigator.serviceWorker.register('/mobilni-app/sw.js',{scope:'/mobilni-app'}).catch(function(){});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 
 <title>OIS IDPK · Instalace</title>
@@ -191,14 +192,15 @@ OIS.guard('browser');
 /* ======================= instalační tlačítko (skutečná instalace) ======================= */
 const plat = OIS.platform();
 const st = $('#st'), add = $('#add');
-let dp = null;
+let dp = window.__installEvt || null;
 const say = (t, cls) => { st.textContent = t; st.className = 'msg ' + (cls || ''); };
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); dp = e; say('Instalace se spustí jedním klepnutím.'); });
+if (dp) say('Instalace se spustí jedním klepnutím.');
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__installEvt = e; dp = e; say('Instalace se spustí jedním klepnutím.'); });
 addEventListener('appinstalled', () => { dp = null; add.disabled = true; $('#addl').textContent = 'Nainstalováno'; say('Hotovo. Otevři OIS IDPK z ikony na ploše.', 'st-ok'); });
 add.onclick = async () => {
   if (dp) {
     dp.prompt();
-    const r = await dp.userChoice; dp = null;
+    const r = await dp.userChoice; dp = null; window.__installEvt = null;
     say(r.outcome === 'accepted' ? 'Instaluji… za chvíli najdeš ikonu na ploše.' : 'Instalace byla zrušena. Zkus to znovu nebo použij návod níže.');
     return;
   }

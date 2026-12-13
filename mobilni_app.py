@@ -49,7 +49,7 @@ def _check_mobile_auth():
             return {"nick": "Admin Bypass", "role": "SA"}, None
         return None, ("unauth", 401)
     if not _user_can_access_mobile_app(user) and not is_bypass():
-        return None, ("forbidden", 403)
+        return user, ("forbidden", 403)
     return user, None
 
 
@@ -243,6 +243,10 @@ def _is_mobile_request():
 @mobilni_app_bp.route("/mobilni_app")
 def stranka_mobilni_app():
     if not _is_mobile_request():
+        curr_dir = os.path.dirname(os.path.abspath(__file__))
+        desktop_page = os.path.join(curr_dir, "mobilni", "desktop.html")
+        if os.path.isfile(desktop_page):
+            return send_from_directory(os.path.join(curr_dir, "mobilni"), "desktop.html"), 403
         msg = "Tato funkce je podporována pouze pro Android, iOS (mobilní zařízení)."
         render_err = _deps["render_error_page"]
         if render_err:
