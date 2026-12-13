@@ -45,18 +45,54 @@ small{display:block;color:var(--muted);font-size:.85rem;margin-top:4px}
   box-shadow:0 10px 32px rgba(47,107,255,.45);transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
 .btn:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(56,214,255,.4)}
 .btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--glass);border:1px solid var(--glass-border);color:var(--text);box-shadow:none}
+.btn.ghost:hover{background:rgba(255,255,255,.12);box-shadow:none}
+.topbar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:18px;
+  padding:14px 22px;background:rgba(5,9,20,.72);border-bottom:1px solid var(--glass-border);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.topbar .logo{display:inline-flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:700;letter-spacing:.02em}
+.topbar .logo img{width:30px;height:30px;border-radius:8px}
+.topbar nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.topbar nav a{color:var(--muted);text-decoration:none;font-size:.92rem;font-weight:600;padding:8px 14px;border-radius:999px;transition:color .25s,background .25s}
+.topbar nav a:hover{color:var(--text);background:rgba(255,255,255,.08)}
+.topbar nav a.on{color:#031028;background:linear-gradient(135deg,var(--blue),var(--cyan))}
+.backbtn{position:fixed;left:18px;top:76px;z-index:10;display:inline-flex;align-items:center;gap:8px;
+  padding:9px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-border);
+  color:var(--text);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:background .25s,transform .25s}
+.backbtn:hover{background:rgba(255,255,255,.12);transform:translateX(-2px)}
+.pc{margin-top:26px;padding-top:20px;border-top:1px solid var(--glass-border)}
+.pc b{color:var(--text)}
 @media (prefers-reduced-motion:reduce){.card{animation:none}}
 </style>
 </head>
 <body>
 <div class="aurora" aria-hidden="true"><span class="a"></span><span class="b"></span></div>
+<header class="topbar">
+  <a class="logo" href="/"><img src="/static/img/ois_mobil_192.png" alt="">OIS IDPK</a>
+  <nav>
+    <a href="/">Domů</a>
+    <a href="/download">Download</a>
+    <a href="/mobile" class="on">Mobilní verze</a>
+  </nav>
+</header>
+<button class="backbtn" type="button" id="backBtn">‹ Zpět</button>
 <main class="card">
   <span class="eyebrow"><i></i>Mobilní verze</span>
   <h1>Pouze pro <span class="grad">mobilní zařízení</span></h1>
-  <p>Tato funkce je dostupná pouze pro mobilní zařízení (Android, iOS). Na počítači palubní panel ani ovladač nespustíte.</p>
+  <p>Mobilní aplikace je pouze pro mobilní zařízení (Android, iOS). Tato funkce je dostupná jen na telefonech a tabletech, na počítači palubní panel ani ovladač nespustíte.</p>
   <div class="qr"><img src="/static/img/mobilni_qr.png" alt="QR kód pro otevření mobilní aplikace v telefonu" width="512" height="512"></div>
   <small>Naskenujte telefonem a pokračujte v instalaci aplikace.</small>
   <a class="btn" href="/mobile">Informace o mobilní verzi</a>
+  <div class="pc">
+    <p><b>Na počítači</b> je ke stažení desktopová aplikace OIS IDPK.</p>
+    <a class="btn ghost" href="/download">Stáhnout aplikaci pro PC</a>
+  </div>
 </main>
+<script>
+document.getElementById('backBtn').addEventListener('click', function () {
+  if (window.history.length > 1) { window.history.back(); } else { window.location.href = '/'; }
+});
+</script>
 </body>
 </html>
