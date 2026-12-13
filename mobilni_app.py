@@ -32,6 +32,7 @@ _ACTIVITY_LAST_WRITE = {}
 _ANOMALY_EVENTS = []
 _ANOMALY_LAST_REPORT = 0.0
 _ANOMALY_KIND_LAST = {}
+_CLIENT_LOG_TIMES = {}
 
 
 def _prague_now_str():
@@ -670,6 +671,14 @@ def api_mobilni_client_log():
     user, err = _check_mobile_auth()
     if err:
         return jsonify({"error": err[0]}), err[1]
+    _uk = str(user.get("discord_id") or user.get("email") or user.get("nick") or "")
+    _now = time.time()
+    _times = [t for t in _CLIENT_LOG_TIMES.get(_uk, []) if _now - t < 3600]
+    if len(_times) >= 60:
+        _CLIENT_LOG_TIMES[_uk] = _times
+        return jsonify({"ok": False, "error": "rate_limit"}), 429
+    _times.append(_now)
+    _CLIENT_LOG_TIMES[_uk] = _times
     data = request.get_json(silent=True) or {}
     kind = str(data.get("kind") or "error")[:80]
     detail = str(data.get("detail") or "")[:1000]
@@ -759,6 +768,11 @@ def api_mobilni_desktop_line():
 @mobilni_app_bp.route("/zvuky/<path:filename>")
 @mobilni_app_bp.route("/mobilni-app/zvuky/<path:filename>")
 def mobilni_app_zvuky(filename):
+    # Zvuky jsou placeny obsah aplikace: vyzaduji prihlaseni s povolenou roli
+    # (stejne jako linky). Bez guardu si je mohl stahnout kdokoli anonymne.
+    guard = _mobile_download_guard()
+    if guard:
+        return guard
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     zvuky_dir = os.path.join(curr_dir, "static", "zvuky")
     return send_from_directory(zvuky_dir, filename)
@@ -874,7 +888,7 @@ def mobilni_app_icon_180():
 
 @mobilni_app_bp.route("/mobilni-app/sw.js")
 def mobilni_app_sw():
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v8';
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v9';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -893,6 +907,11 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // API odpovedi (vc. prihlaseni/me a linek) nikdy nekachovat — mohly by po
+  // odhlaseni nebo vyprseni session zustat dostupne z cache bez site.
+  if (url.pathname.indexOf('/api/') === 0) return;
+  // Mimo scope /mobilni-app/ nic neinterceptujeme (napr. legacy /zvuky/).
+  if (url.pathname.indexOf('/mobilni-app/') !== 0) return;
   // Manifest, ikony a SW samotny nikdy neinterceptovat ani nekachovat:
   // Chrome si je pro instalovatelnost stahuje primo po siti.
   if (url.pathname.indexOf('manifest.webmanifest') >= 0 || url.pathname.indexOf('/icon-') >= 0 || url.pathname.endsWith('/sw.js')) return;
