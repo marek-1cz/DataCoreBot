@@ -237,8 +237,46 @@ def _mobile_download_guard():
 
 
 _GTFS_ZONE_MAP = None
-_DESKTOP_LINES_CACHE = {"ts": 0.0, "items": None}
+_DESKTOP_LINES_CACHE = {"ts": 0.0, "items": None, "fp": None}
 _DESKTOP_LINE_CACHE = {}  # {fname: (mtime, parsed data)}
+
+
+def _desktop_lines_fingerprint(linky_dir):
+    """Levný otisk slozky linek (nazvy + mtime). Zmeni-li se kterykoli soubor,
+    cache se preparsuje; jinak se parsovani zbytecne neopakuje po vyprseni TTL
+    (drive zustavalo 'Nacitam...' pri navratu na seznam po par minutach)."""
+    try:
+        parts = []
+        for fname in sorted(os.listdir(linky_dir)):
+            if fname.endswith(".txt"):
+                parts.append((fname, os.path.getmtime(os.path.join(linky_dir, fname))))
+        return tuple(parts)
+    except Exception:
+        return None
+
+
+def _load_desktop_lines_items(linky_dir):
+    items = []
+    if os.path.isdir(linky_dir):
+        for fname in sorted(os.listdir(linky_dir)):
+            if not fname.endswith(".txt"):
+                continue
+            try:
+                parsed = _parse_desktop_line_file(os.path.join(linky_dir, fname), fname)
+                if parsed["stops"]:
+                    items.append({
+                        "file": parsed["file"],
+                        "id": parsed["id"],
+                        "short": parsed["short"],
+                        "smer": parsed["smer"],
+                        "zdroj": parsed["zdroj"],
+                        "stops_count": parsed["stops_count"],
+                        "trips_count": parsed["trips_count"],
+                    })
+            except Exception as ex:
+                print(f"[MOBILNI LINKY PARSE ERROR] {fname}: {ex}", flush=True)
+    items.sort(key=lambda x: (int(re.sub(r"\D", "", x["short"]) or 99999), x["file"]))
+    return items
 
 
 def _interp_trip_times(trip_stops):
@@ -667,34 +705,16 @@ def api_mobilni_desktop_lines():
     user, err = _check_mobile_auth()
     if err:
         return jsonify({"error": err[0]}), err[1]
-    cached = _DESKTOP_LINES_CACHE.get("items")
-    if cached is not None and time.time() - _DESKTOP_LINES_CACHE.get("ts", 0) < 600:
-        return jsonify({"lines": cached})
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     linky_dir = os.path.join(curr_dir, "mobilni_linky")
-    items = []
-    if os.path.isdir(linky_dir):
-        for fname in sorted(os.listdir(linky_dir)):
-            if not fname.endswith(".txt"):
-                continue
-            try:
-                parsed = _parse_desktop_line_file(os.path.join(linky_dir, fname), fname)
-                if parsed["stops"]:
-                    items.append({
-                        "file": parsed["file"],
-                        "id": parsed["id"],
-                        "short": parsed["short"],
-                        "smer": parsed["smer"],
-                        "zdroj": parsed["zdroj"],
-                        "stops_count": parsed["stops_count"],
-                        "trips_count": parsed["trips_count"],
-                    })
-            except Exception as ex:
-                print(f"[MOBILNI LINKY PARSE ERROR] {fname}: {ex}", flush=True)
-
-    items.sort(key=lambda x: (int(re.sub(r"\D", "", x["short"]) or 99999), x["file"]))
+    fp = _desktop_lines_fingerprint(linky_dir)
+    cached = _DESKTOP_LINES_CACHE.get("items")
+    if cached is not None and fp is not None and _DESKTOP_LINES_CACHE.get("fp") == fp:
+        return jsonify({"lines": cached})
+    items = _load_desktop_lines_items(linky_dir)
     _DESKTOP_LINES_CACHE["items"] = items
     _DESKTOP_LINES_CACHE["ts"] = time.time()
+    _DESKTOP_LINES_CACHE["fp"] = fp
     return jsonify({"lines": items})
 
 
@@ -923,28 +943,10 @@ def init_mobilni_app(
         try:
             curr_dir = os.path.dirname(os.path.abspath(__file__))
             linky_dir = os.path.join(curr_dir, "mobilni_linky")
-            items = []
-            if os.path.isdir(linky_dir):
-                for fname in sorted(os.listdir(linky_dir)):
-                    if not fname.endswith(".txt"):
-                        continue
-                    try:
-                        parsed = _parse_desktop_line_file(os.path.join(linky_dir, fname), fname)
-                        if parsed["stops"]:
-                            items.append({
-                                "file": parsed["file"],
-                                "id": parsed["id"],
-                                "short": parsed["short"],
-                                "smer": parsed["smer"],
-                                "zdroj": parsed["zdroj"],
-                                "stops_count": parsed["stops_count"],
-                                "trips_count": parsed["trips_count"],
-                            })
-                    except Exception:
-                        pass
-            items.sort(key=lambda x: (int(re.sub(r"\D", "", x["short"]) or 99999), x["file"]))
+            items = _load_desktop_lines_items(linky_dir)
             _DESKTOP_LINES_CACHE["items"] = items
             _DESKTOP_LINES_CACHE["ts"] = time.time()
+            _DESKTOP_LINES_CACHE["fp"] = _desktop_lines_fingerprint(linky_dir)
         except Exception:
             pass
 

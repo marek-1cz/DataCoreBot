@@ -730,6 +730,22 @@ function onQueueDone() { autoCd = false; if (aClassic && ride && ride.phase !== 
 
 const _preloadedSoundUrls = new Set();
 const _preloadedAudios = [];
+const _preloadQueue = [];
+let _preloadActive = 0;
+function _pumpPreload() {
+  while (_preloadActive < 4 && _preloadQueue.length) {
+    const u = _preloadQueue.shift();
+    _preloadActive++;
+    const a = new Audio(); a.preload = 'auto'; a.src = u;
+    _preloadedAudios.push(a);
+    let done = false;
+    const fin = () => { if (done) return; done = true; _preloadActive--; _pumpPreload(); };
+    a.addEventListener('canplay', fin, { once: true });
+    a.addEventListener('error', fin, { once: true });
+    setTimeout(fin, 8000);
+    try { a.load(); } catch (e) { fin(); }
+  }
+}
 function preloadLineSounds(stops) {
   try {
     const urls = [];
@@ -738,10 +754,10 @@ function preloadLineSounds(stops) {
     urls.forEach(u => {
       if (_preloadedSoundUrls.has(u)) return;
       _preloadedSoundUrls.add(u);
-      const a = new Audio(); a.preload = 'auto'; a.src = u; a.load();
-      _preloadedAudios.push(a);
+      _preloadQueue.push(u);
     });
     if (_preloadedAudios.length > 600) _preloadedAudios.splice(0, _preloadedAudios.length - 600);
+    _pumpPreload();
   } catch (e) {}
 }
 function preloadRideSounds(stops) { preloadLineSounds(stops); }
@@ -1029,8 +1045,10 @@ function showLineSearch() {
   let t; input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => doSearch(input.value, list), 250); });
   doSearch('', list);
 }
+let _deskLinesCache = null;
 async function doSearch(q, list) {
-  const my = ++searchSeq; list.replaceChildren(el('div', { class: 'hint' }, 'Načítám…'));
+  const my = ++searchSeq;
+  if (!list.querySelector('.link-suggestion-item')) list.replaceChildren(el('div', { class: 'hint' }, 'Načítám…'));
   const tt = $('list-title'), qq = q.trim().toLowerCase();
   const hl = txt => { txt = String(txt || ''); const i = qq ? txt.toLowerCase().indexOf(qq) : -1; return i < 0 ? [txt] : [txt.slice(0, i), el('span', { class: 'lsi-match' }, txt.slice(i, i + qq.length)), txt.slice(i + qq.length)]; };
   try {
@@ -1038,7 +1056,8 @@ async function doSearch(q, list) {
       const [deskRes, gtfsRes] = await Promise.allSettled([api('/api/mobilni/desktop-lines'), api('/api/jr/search?q=' + encodeURIComponent(q.trim()) + '&stops=0')]);
       if (my !== searchSeq) return;
       setChip('chip-srv', 'ok', '● Server online');
-      const dLines = (deskRes.status === 'fulfilled' ? (deskRes.value.lines || []) : []).filter(l => (l.short + ' ' + (l.smer || '')).toLowerCase().includes(qq));
+      if (deskRes.status === 'fulfilled') _deskLinesCache = deskRes.value.lines || [];
+      const dLines = (deskRes.status === 'fulfilled' ? (deskRes.value.lines || []) : (_deskLinesCache || [])).filter(l => (l.short + ' ' + (l.smer || '')).toLowerCase().includes(qq));
       const gLines = gtfsRes.status === 'fulfilled' ? (gtfsRes.value.lines || []) : [];
       const nodes = [];
       dLines.forEach(l => nodes.push(el('button', { class: 'link-suggestion-item', onclick: () => pickDesktopLine(l) },
@@ -1051,16 +1070,23 @@ async function doSearch(q, list) {
       return list.replaceChildren(...(nodes.length ? nodes : [el('div', { class: 'hint' }, 'Nic nenalezeno.')]));
     }
     if (!showAllGtfs) {
+      const renderDesk = lines => lines.map(l => el('button', { class: 'link-suggestion-item', onclick: () => pickDesktopLine(l) },
+        el('span', { class: 'lsi-badge', style: 'border-color:#22c55e;background:#22c55e33' }, l.short),
+        el('span', { class: 'lsi-meta' }, el('span', {}, l.smer || ('Linka ' + l.short)), el('small', {}, l.zdroj + ' · ' + l.stops_count + ' zast.' + (l.trips_count ? ' · ' + l.trips_count + ' spojů' : '')))));
+      // Při návratu na seznam ukážeme hned poslední známá data z paměti a čerstvá
+      // dosadíme po odpovědi serveru — žádné prázdné „Načítám…“, i kdyby síť zrovna vázla.
+      if (_deskLinesCache && _deskLinesCache.length) {
+        if (tt) tt.textContent = '🚌 ORIGINÁLNÍ LINKY S HLÁŠENÍM (' + _deskLinesCache.length + ')';
+        list.replaceChildren(...renderDesk(_deskLinesCache));
+      }
       const r = await api('/api/mobilni/desktop-lines');
       if (my !== searchSeq) return;
+      _deskLinesCache = r.lines || [];
       setChip('chip-srv', 'ok', '● Server online');
       const lines = r.lines || [];
       if (tt) tt.textContent = '🚌 ORIGINÁLNÍ LINKY S HLÁŠENÍM (' + lines.length + ')';
       if (!lines.length) return list.replaceChildren(el('div', { class: 'hint' }, 'Žádné originální linky nenalezeny.'));
-      const nodes = lines.map(l => el('button', { class: 'link-suggestion-item', onclick: () => pickDesktopLine(l) },
-        el('span', { class: 'lsi-badge', style: 'border-color:#22c55e;background:#22c55e33' }, l.short),
-        el('span', { class: 'lsi-meta' }, el('span', {}, l.smer || ('Linka ' + l.short)), el('small', {}, l.zdroj + ' · ' + l.stops_count + ' zast.' + (l.trips_count ? ' · ' + l.trips_count + ' spojů' : '')))));
-      return list.replaceChildren(...nodes);
+      return list.replaceChildren(...renderDesk(lines));
     }
     const r = await api('/api/jr/featured?count=40');
     if (my !== searchSeq) return;
@@ -1071,7 +1097,7 @@ async function doSearch(q, list) {
     list.replaceChildren(...lines.map(l => { const c = safeColor(l.color); return el('button', { class: 'link-suggestion-item', onclick: () => pickLine(l) },
       el('span', { class: 'lsi-badge', style: c ? `border-color:${c};background:${c}33` : '' }, l.short),
       el('span', { class: 'lsi-meta' }, el('span', {}, l.name || ''))); }));
-  } catch (e) { if (my === searchSeq) { setChip('chip-srv', 'bad', '● Server nedostupný'); list.replaceChildren(...errBox(e).slice(0, 1)); } }
+  } catch (e) { if (my === searchSeq) { setChip('chip-srv', 'bad', '● Server nedostupný'); if (!list.querySelector('.link-suggestion-item')) list.replaceChildren(...errBox(e).slice(0, 1)); } }
 }
 async function pickDesktopLine(l) {
   openSheet('Linka ' + l.short, el('div', { class: 'hint' }, 'Načítám originální linku…'), { back: showLineSearch });
@@ -1098,9 +1124,11 @@ async function pickDesktopLine(l) {
       let focus = null;
       const cnodes = [el('div', { class: 'dir-name' }, formatStopName(start) + ' → ' + formatStopName(dst))];
       items.forEach(it => {
-        const b = el('button', { class: 'link-suggestion-item', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: dst, stops: it.tStops }) },
+        const past = it.dep && it.dep < hhmm;
+        if (!past && !focus) cnodes.push(el('div', { class: 'link-select-section-title' }, 'DALŠÍ SPOJE'));
+        const b = el('button', { class: 'link-suggestion-item', style: past ? 'opacity:.55' : '', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: dst, stops: it.tStops }) },
           el('span', { class: 'lsi-badge' }, it.dep || it.t.id),
-          el('span', { class: 'lsi-meta' }, el('span', {}, 'odjezd ' + formatStopName(start)), el('small', {}, 'spoj ' + it.t.id + (it.arr ? ' · příj. ' + it.arr : ''))));
+          el('span', { class: 'lsi-meta' }, el('span', {}, 'odjezd ' + formatStopName(start)), el('small', {}, 'spoj ' + it.t.id + (it.arr ? ' · příj. ' + it.arr : '') + (past ? ' · již odjel' : ''))));
         if (!focus && it.dep >= hhmm) focus = b;
         cnodes.push(b);
       });
@@ -1170,10 +1198,21 @@ async function pickTrip(line, di, v) {
   const wd = new Date().getDay(), day = wd === 0 ? 'sunday' : wd === 6 ? 'saturday' : 'weekday';
   const noTimes = el('button', { class: 'glass-btn gb-yellow', onclick: () => startRide({ line: line.short, lineId: line.id, dest: v.to, muted: true, stops: v.stops.map(s => ({ name: s.name, type: s.request ? 'z' : 'n', zone: s.zone || '', time: '' })) }) }, 'Bez časů – jen zastávky trasy');
   try {
-    const r = await api(`/api/jr/trips?line=${encodeURIComponent(line.id)}&dir=${di}&day=${day}&variant=${encodeURIComponent(v.id)}`);
-    const trips = (r.trips || []).filter(t => t.stops && t.stops.length);
+    // Načítáme spoje pro všechny typy dnů (jako desktop): dnešní i plánované
+    // z jiných dnů; u dnešních server označí today, ostatní mají „dnes nejede“.
+    const dayTypes = ['weekday', 'saturday', 'sunday'];
+    const results = await Promise.allSettled(dayTypes.map(dt => api(`/api/jr/trips?line=${encodeURIComponent(line.id)}&dir=${di}&day=${dt}&variant=${encodeURIComponent(v.id)}`)));
+    const byId = new Map();
+    results.forEach((res, i) => {
+      if (res.status !== 'fulfilled') return;
+      (res.value.trips || []).forEach(t => {
+        if (!t.stops || !t.stops.length) return;
+        if (!byId.has(t.id) || dayTypes[i] === day) byId.set(t.id, t);
+      });
+    });
+    const trips = [...byId.values()];
     const dayLabel = day === 'weekday' ? 'pracovní den' : day === 'saturday' ? 'sobota' : 'neděle';
-    if (!trips.length) { openSheet('Spoj – ' + dayLabel, [noTimes, el('div', { class: 'hint' }, 'Pro tento den nejsou spoje.')], { back: () => showDirs(line) }); return; }
+    if (!trips.length) { openSheet('Spoj – ' + dayLabel, [noTimes, el('div', { class: 'hint' }, 'Žádné spoje nenalezeny.')], { back: () => showDirs(line) }); return; }
     const mkG = s => ({ name: s.name, type: s.request ? 'z' : 'n', zone: s.zone || '', time: s.time || '' });
     function showTimesG(start, dst) {
       const items = [];
@@ -1189,10 +1228,12 @@ async function pickTrip(line, di, v) {
       let focus = null;
       const cnodes = [el('div', { class: 'dir-name' }, formatStopName(start) + ' → ' + formatStopName(dst))];
       items.forEach(it => {
-        const b = el('button', { class: 'link-suggestion-item', onclick: () => startRide({ line: line.short, lineId: line.id, dest: dst, muted: true, stops: it.segStops }) },
+        const past = it.dep && it.dep < hhmm && it.t.today;
+        if (!past && !focus && it.t.today) cnodes.push(el('div', { class: 'link-select-section-title' }, 'DALŠÍ SPOJE'));
+        const b = el('button', { class: 'link-suggestion-item', style: past ? 'opacity:.55' : '', onclick: () => startRide({ line: line.short, lineId: line.id, dest: dst, muted: true, stops: it.segStops }) },
           el('span', { class: 'lsi-badge' }, it.dep || it.t.dep_time),
-          el('span', { class: 'lsi-meta' }, el('span', {}, 'odjezd ' + formatStopName(start)), el('small', {}, 'příj. ' + it.arr + (it.t.today ? '' : ' · dnes nejede') + (it.t.note ? ' · ' + it.t.note : ''))));
-        if (!focus && it.dep >= hhmm) focus = b;
+          el('span', { class: 'lsi-meta' }, el('span', {}, 'odjezd ' + formatStopName(start)), el('small', {}, 'příj. ' + it.arr + (it.t.today ? (past ? ' · již odjel' : '') : ' · dnes nejede') + (it.t.note ? ' · ' + it.t.note : ''))));
+        if (!focus && it.dep >= hhmm && it.t.today) focus = b;
         cnodes.push(b);
       });
       if (!items.length) cnodes.push(el('div', { class: 'hint err' }, 'Žádné spoje nenalezeny.'));
@@ -1253,6 +1294,7 @@ function showFunctions() {
       el('button', { type: 'button', onclick: () => { setFict(ti.value); showFunctions(); } }, 'NASTAVIT'),
       el('button', { type: 'button', onclick: () => { setFict(''); showFunctions(); } }, 'REÁLNÝ')),
     el('div', { class: 'funk-sec' }, 'JÍZDA'),
+    el('div', { class: 'funk-msg' }, 'Gesta na panelu: ťuk = VYHLÁSIT · dvojťuk = celá obrazovka · swipe nahoru = Funkce · dolů = zavřít/zpět · vlevo = další · vpravo = výběr linky'),
     row('Ztlumit hlášení', !!(ride && ride.muted), () => { if (ride) { ride.muted = !ride.muted; saveRide(); } }),
     row('Náhodná linka po konci jízdy', isRandomContinue, toggleRandomContinue, 'jako na desktopu; vyžaduje automatické hlášení, bez opakování posledních 5'),
     el('button', { class: 'glass-btn gb-red', onclick: () => { if (ride) { clearStop(); saveRide(); render(); log('stop', 'zrušen ručně'); } showFunctions(); } }, 'Zrušit STOP'),
@@ -1423,6 +1465,38 @@ function showSettings() {
   pa.addEventListener('pointerdown', e => { if (mode === 'drive') return; x0 = e.clientX; y0 = e.clientY; clr(); t = setTimeout(() => { t = null; setMode('drive'); try { navigator.vibrate && navigator.vibrate(30); } catch (x) {} }, 700); });
   pa.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 12) clr(); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => pa.addEventListener(ev, clr));
+})();
+/* Gesta na panelu: ťuk = VYHLÁSIT/výběr, dvojťuk = celá obrazovka, swipe nahoru = Funkce,
+   dolů = zavřít/zpět do jízdy, vlevo = další krok hlášení, vpravo = výběr linky. */
+(function () {
+  const pa = document.querySelector('.panel-area');
+  if (!pa) return;
+  pa.style.touchAction = 'none';
+  const vib = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+  const toggleFs = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } catch (e) {} };
+  let sx = 0, sy = 0, st = 0, pid = null;
+  pa.addEventListener('pointerdown', e => { if (pid !== null) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; st = Date.now(); });
+  pa.addEventListener('pointerup', e => {
+    if (pid !== null && e.pointerId !== pid) return;
+    pid = null;
+    if (e.target.closest && e.target.closest('button,input,textarea,select,a')) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
+    const adx = Math.abs(dx), ady = Math.abs(dy);
+    if (Math.max(adx, ady) >= 60) {
+      let name = '';
+      if (adx > ady) { name = dx < 0 ? 'vlevo' : 'vpravo'; if (dx < 0) onMain(); else showLineSearch(); }
+      else if (dy < 0) { name = 'nahoru'; unlockAudio(); showFunctions(); }
+      else { name = 'dolů'; if ($('sheet').classList.contains('open')) closeSheet(); else if (mode !== 'drive') setMode('drive'); }
+      vib(15); log('gesto', 'swipe ' + name);
+      return;
+    }
+    if (dt < 400 && adx < 14 && ady < 14) { unlockAudio(); onMain(); log('gesto', 'ťuk na panel'); }
+  });
+  pa.addEventListener('pointercancel', () => { pid = null; });
+  pa.addEventListener('dblclick', e => {
+    if (e.target.closest && e.target.closest('button,input,textarea,select,a')) return;
+    toggleFs(); log('gesto', 'dvojťuk = celá obrazovka');
+  });
 })();
 let deferredInstall = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; const b = $('gate-install-btn'); if (b) b.style.display = ''; });
