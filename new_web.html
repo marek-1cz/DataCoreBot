@@ -1545,6 +1545,10 @@ body.night .aurora{opacity:.4}
 .mob-row small{display:block;font-weight:500;text-transform:none;font-size:11px;letter-spacing:0;color:rgba(255,255,255,.7)}
 .mob-ok{align-self:flex-start;background:#f4cb17;color:#2b2819;font-size:26px;letter-spacing:.06em;padding:8px 12px 5px;border-radius:8px;margin:6px 0 10px}
 .mob-how{display:grid;grid-template-columns:1.2fr .8fr;gap:22px;align-items:stretch}
+.mob-mobilecta{display:none}
+body.mob-device .mob-mobilecta{display:block}
+body.mob-device .mob-qrbox{display:none}
+.mob-mobilecta .btn{width:100%;justify-content:center}
 .mob-qrbox{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
 .mob-qrbox span{display:block;width:170px;padding:14px;background:#fff;border-radius:18px}
 .mob-qr{width:100%;height:auto}
@@ -2030,6 +2034,10 @@ body.night .aurora{opacity:.4}
         <span class="eyebrow"><i class="y"></i>Mobilní verze</span>
         <h1>OIS IDPK <span class="grad">v telefonu</span></h1>
         <p class="lead" style="margin-top:16px">Aplikace pro Android a iPhone. Instaluje se přímo z prohlížeče, žádný obchod s aplikacemi nepotřebujete, a spouští se z ikony na ploše.</p>
+        <div class="mob-mobilecta" style="max-width:420px;margin:22px auto 0">
+          <a class="btn main" href="/mobilni-app/prihlaseni.html?zpet=/mobilni-app/instalace.html">Stáhnout mobilní aplikaci</a>
+          <p style="color:var(--muted);font-size:14px;margin-top:10px">Přihlas se a pokračuj rovnou v telefonu — bez QR kódu a bez počítače.</p>
+        </div>
       </div>
 
       <div class="card notice mob-lock reveal d1">
@@ -2038,19 +2046,41 @@ body.night .aurora{opacity:.4}
       </div>
 
       <h2 class="reveal">Jak to vypadá</h2>
-      <p class="lead reveal" style="margin-bottom:34px">Náhled úvodní obrazovky, přihlášení a ověření účtu. Vzhled se může ještě měnit.</p>
+      <p class="lead reveal" style="margin-bottom:34px">Panel při jízdě, ovladač pro řidiče a přihlášení s ověřením role. Vzhled jednotlivých zastávek a linek se může ještě měnit.</p>
       <div class="mob-shots">
         <figure class="mob-shot reveal">
-          <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">MOBILNÍ VERZE</span><div class="mob-mark">OIS<br>IDPK</div><div class="mob-t">Přihlas se prosím</div><span class="mob-b">Přihlásit se</span></div></div>
-          <figcaption><b>Úvod</b>Vstup do aplikace</figcaption>
+          <div class="mob-ph"><div class="mob-scr">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="mob-tag">LINKA 736</span><span style="font-size:20px;font-weight:700">14:16</span></div>
+            <div style="margin-top:18px;font-size:11px;letter-spacing:.18em;opacity:.75">PŘÍŠTÍ ZASTÁVKA</div>
+            <div style="font-size:30px;line-height:1.05;font-weight:800;margin:6px 0 10px">Kladruby,<br>Vrbice, rozcestí</div>
+            <div style="display:flex;gap:8px;font-size:11px;font-weight:700"><span style="border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:3px 7px">ZÓNA 141</span><span style="border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:3px 7px">ZPOŽDĚNÍ 0 MIN</span></div>
+            <div style="margin-top:16px;border-top:1px solid rgba(255,255,255,.25);padding-top:10px;font-size:13px;line-height:1.9;opacity:.85">
+              <div style="opacity:.55">✓ Stříbro, aut. st.</div>
+              <div style="opacity:.55">✓ Kladruby, mlýn</div>
+              <div><b>● Kladruby, Zadní</b></div>
+              <div>Benešovice</div>
+              <div>Bor, aut. st.</div>
+            </div>
+            <span class="mob-b" style="margin-top:auto">VYHLÁSIT</span>
+          </div></div>
+          <figcaption><b>Jízda</b>Palubní panel — příští zastávka, zóna i zpoždění</figcaption>
         </figure>
         <figure class="mob-shot reveal d1">
           <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">PŘIHLÁŠENÍ</span><div class="mob-h">Jak se chceš přihlásit?</div><div class="mob-row"><i></i><span>E-mailem<small>Pošleme ti kód</small></span></div><div class="mob-row"><i></i><span>Přes Discord<small>Účtem z Discordu</small></span></div><div class="mob-row"><i></i><span>Jsem přihlášen na webu<small>Propojí se samo</small></span></div></div></div>
           <figcaption><b>Přihlášení</b>E-mail, Discord nebo propojení s webem</figcaption>
         </figure>
         <figure class="mob-shot reveal d2">
-          <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">HOTOVO</span><div class="mob-h" style="margin-bottom:6px">Vítej, Karel</div><div class="mob-ok">Beta tester</div><div class="mob-t" style="font-size:16px;font-weight:500;text-transform:none;opacity:.8">Role ověřena.</div><span class="mob-b" style="margin-top:auto">Vstoupit do aplikace</span></div></div>
-          <figcaption><b>Ověření role</b>Přístup jen s oprávněním</figcaption>
+          <div class="mob-ph"><div class="mob-scr"><span class="mob-tag">OVLADAČ</span><div class="mob-h">Linka 736</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+              <span class="mob-b" style="box-shadow:none">VYHLÁSIT</span>
+              <span style="display:block;text-align:center;background:#b91c1c;color:#fff;border-radius:9px;padding:11px 8px 12px;font-size:15px;letter-spacing:.09em;font-weight:700">STOP</span>
+            </div>
+            <div class="mob-row"><i></i><span>Automatické hlášení<small>Hlásí podle jízdního řádu</small></span></div>
+            <div class="mob-row"><i style="background:#f4cb17"></i><span>Zastávka na znamení<small>Označeno v seznamu zastávek</small></span></div>
+            <div class="mob-row"><i></i><span>Jen panel<small>Velký displej bez tlačítek</small></span></div>
+            <span class="mob-b" style="margin-top:auto;background:#023e63;color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.35)">ZOBRAZIT JEN PANEL</span>
+          </div></div>
+          <figcaption><b>Ovladač</b>Tlačítka pro hlášení, STOP a automatiku</figcaption>
         </figure>
       </div>
 
@@ -2059,15 +2089,21 @@ body.night .aurora{opacity:.4}
         <div class="card reveal">
           <ol class="mob-steps">
             <li><div><b>Získejte přístup</b><p>Mobilní verze je pro <a href="/supporters" data-r="supporters" style="color:var(--cyan);">předplatitele</a> a beta testery.</p></div></li>
-            <li><div><b>Otevřete web v telefonu</b><p>Zadejte datacorebot.koyeb.app v Chrome (Android) nebo Safari (iPhone), nebo naskenujte QR kód — otevře se přihlášení a ověření účtu a poté instalace aplikace.</p></div></li>
+            <li><div><b>Otevřete web v telefonu</b><p>V telefonu klepněte na tlačítko „Stáhnout mobilní aplikaci“ — přihlášení, ověření účtu i instalace proběhnou rovnou v mobilu. Na počítači stačí naskenovat QR kód.</p></div></li>
             <li><div><b>Přidejte aplikaci na plochu</b><p>Aplikace vás krok za krokem provede animovaným návodem. Pak ji otevřete z ikony na ploše a přihlaste se.</p></div></li>
           </ol>
           <div class="mob-cta"><a class="btn main" href="/supporters" data-r="supporters">Chci mobilní verzi</a><a class="btn ghost" href="https://datacorebot.koyeb.app/podpora" target="_blank" rel="noopener">Potřebuji pomoc</a></div>
         </div>
         <div class="card mob-qrbox reveal d1"><span><img class="mob-qr" src="/static/img/mobilni_qr.png?v=3" alt="QR kód pro přihlášení a instalaci mobilní aplikace OIS IDPK" width="512" height="512"></span><small>Naskenujte telefonem — přihlášení a ověření účtu,<br>pak instalace aplikace</small></div>
+        <div class="card mob-mobilecta reveal d1">
+          <h3 style="margin-bottom:10px">Stáhnout přímo v telefonu</h3>
+          <p style="color:var(--muted);margin-bottom:18px">Klepni, přihlas se účtem Beta tester, Developer nebo Superadmin a aplikace se nainstaluje rovnou sem. QR kód ani počítač nepotřebuješ.</p>
+          <a class="btn main" href="/mobilni-app/prihlaseni.html?zpet=/mobilni-app/instalace.html">Stáhnout mobilní aplikaci</a>
+        </div>
       </div>
     </div>
   </section>
+<script>(function(){try{if(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>0&&window.innerWidth<900))document.body.classList.add('mob-device');}catch(e){}})();</script>
 </main>
 
 <main class="page sub" data-page="team">

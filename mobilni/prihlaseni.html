@@ -175,7 +175,10 @@
 
 <script src="app.js"></script>
 <script>
-OIS.guard('installed');
+/* Prihlaseni musi fungovat i v prohlizeci (prichod z QR kodu / webu):
+   zadny guard('installed') — ten by v prohlizeci presmeroval na chranenou
+   instalace.html, ktera neprihlaseneho posle zpatky sem (3 smycka redirectu). */
+setTimeout(() => { const bl = document.getElementById('bootload'); if (bl) bl.hidden = true; }, 6000);
 
 /* ======================= stav ======================= */
 const V = ['choose', 'email', 'code', 'discord', 'web', 'verify', 'ok', 'denied', 'fail'];
