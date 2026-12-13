@@ -447,6 +447,32 @@ def _resolve_line_route_ids(cur, line_id):
         all_rids = [row["route_id"] for row in cur.fetchall()]
         return raw_sn, sn, r["route_long_name"] or "", all_rids
 
+    # 1b. Zastaralé route_id ze statického indexu: GTFS release pri kazde denni
+    # aktualizaci precislovava route_id (napr. R5293 -> R6251), ale staticky
+    # gtfs_routes_index.json muze mit ID z drivjsi DB. Dohledame proto podle
+    # raw_short/zkratky linky z indexu aktualni ID primo v DB.
+    try:
+        if _CACHE_ROUTES is None:
+            _load_routes_index()
+        idx_entry = next((r for r in (_CACHE_ROUTES or []) if str(r.get("id")) == line_id_str), None)
+    except Exception:
+        idx_entry = None
+    if idx_entry:
+        idx_raw = idx_entry.get("raw_short") or ""
+        idx_short = idx_entry.get("short") or ""
+        if idx_raw:
+            cur.execute("SELECT route_id, route_short_name, route_long_name FROM routes WHERE route_short_name = ?", (idx_raw,))
+            rows = cur.fetchall()
+            if rows:
+                return idx_raw, _short_name(idx_raw), rows[0]["route_long_name"] or "", [row["route_id"] for row in rows]
+        if idx_short:
+            cur.execute("SELECT route_id, route_short_name, route_long_name FROM routes")
+            for row in cur.fetchall():
+                if _short_name(row["route_short_name"]) == idx_short:
+                    raw_sn = row["route_short_name"]
+                    cur.execute("SELECT route_id FROM routes WHERE route_short_name = ?", (raw_sn,))
+                    return raw_sn, idx_short, row["route_long_name"] or "", [x["route_id"] for x in cur.fetchall()]
+
     # 2. V mapování z gtfs_line_mapping.json (např. "1" -> "436001", "722" -> "490722")
     if line_id_str in mapping:
         target_raw = mapping[line_id_str]
