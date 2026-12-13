@@ -153,15 +153,15 @@ def _get_color(short_name):
         return "#0ea5e9"
     return "#2f6bff"
 
-def _init_caches():
-    global _CACHE_ROUTES, _CACHE_STOPS
-    if _CACHE_ROUTES is not None and _CACHE_STOPS is not None:
+def _init_routes_cache():
+    """Rychlá cache pouze linek/tras (pro featured a hledání linek, bez těžkého joinu zastávek)."""
+    global _CACHE_ROUTES
+    if _CACHE_ROUTES is not None:
         return
 
     db_path = _get_db_path()
     if not os.path.exists(db_path):
         _CACHE_ROUTES = []
-        _CACHE_STOPS = []
         return
 
     conn = None
@@ -211,8 +211,34 @@ def _init_caches():
             return (0, int(sn)) if sn.isdigit() else (1, sn)
         routes_list.sort(key=_sort_key)
         _CACHE_ROUTES = routes_list
+    except Exception as e:
+        print(f"[JR API CACHE ERROR] {e}", flush=True)
+        _CACHE_ROUTES = _CACHE_ROUTES or []
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
-        # Stops
+
+def _init_stops_cache():
+    """Těžká cache zastávek (GROUP_CONCAT join přes celou DB) — jen když je opravdu potřeba."""
+    global _CACHE_STOPS
+    if _CACHE_STOPS is not None:
+        return
+    _init_routes_cache()
+
+    db_path = _get_db_path()
+    if not os.path.exists(db_path):
+        _CACHE_STOPS = []
+        return
+
+    conn = None
+    try:
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
         cur.execute("""
             SELECT s.name as stop_name, 
                    GROUP_CONCAT(DISTINCT r.route_id || '|' || r.route_short_name || '|' || r.route_long_name) as r_info
@@ -248,8 +274,7 @@ def _init_caches():
             })
         _CACHE_STOPS = stops_list
     except Exception as e:
-        print(f"[JR API CACHE ERROR] {e}", flush=True)
-        _CACHE_ROUTES = _CACHE_ROUTES or []
+        print(f"[JR API STOPS CACHE ERROR] {e}", flush=True)
         _CACHE_STOPS = _CACHE_STOPS or []
     finally:
         if conn is not None:
@@ -258,8 +283,14 @@ def _init_caches():
             except Exception:
                 pass
 
+
+def _init_caches():
+    _init_routes_cache()
+    _init_stops_cache()
+
+
 def get_featured(count=9):
-    _init_caches()
+    _init_routes_cache()
     if not _CACHE_ROUTES:
         return {"lines": [], "all_lines": []}
     import random
@@ -280,8 +311,8 @@ def get_featured(count=9):
     return {"lines": lines, "all_lines": all_lines}
 
 
-def search(q):
-    _init_caches()
+def search(q, include_stops=True):
+    _init_routes_cache()
     if not q or not q.strip():
         return {"lines": [], "stops": []}
     k = _norm(q).strip()
@@ -319,9 +350,11 @@ def search(q):
         "color": item[2]["color"]
     } for item in scored_lines[:15]]
 
-    # Match stops
+    # Match stops (mobilní aplikace posílá include_stops=False — nepotřebuje zastávky v hledání)
+    if include_stops:
+        _init_stops_cache()
     scored_stops = []
-    for s in (_CACHE_STOPS or []):
+    for s in ((_CACHE_STOPS or []) if include_stops else []):
         sn = s["_norm"]
         score = 0
         if sn == k:

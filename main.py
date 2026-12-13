@@ -4544,7 +4544,8 @@ def api_jr_featured():
 def api_jr_search():
     import jr_api
     q = request.args.get('q', '').strip()
-    return jsonify(jr_api.search(q))
+    include_stops = request.args.get('stops', '1') != '0'
+    return jsonify(jr_api.search(q, include_stops=include_stops))
 
 @app.route('/api/jr/line', methods=['GET'])
 def api_jr_line():
