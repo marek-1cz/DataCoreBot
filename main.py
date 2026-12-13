@@ -15717,19 +15717,24 @@ def check_and_download_latest_gtfs():
             data = r.json()
             if data:
                 tag = data[0].get("version_tag")
-                if os.path.exists(".current_gtfs_version"):
-                    with open(".current_gtfs_version", "r") as f:
+                _base_dir = os.path.dirname(os.path.abspath(__file__))
+                _db_path = os.path.join(_base_dir, "gtfs_stops_idpk.db")
+                _ver_path = os.path.join(_base_dir, ".current_gtfs_version")
+                if os.path.exists(_ver_path):
+                    with open(_ver_path, "r") as f:
                         if f.read().strip() == tag:
-                            return 
+                            return
 
                 download_url = f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', 'marek-1cz/DataCoreBot')}/releases/download/{tag}/gtfs_stops_idpk.db"
                 print(f"Stahuji novou GTFS databázi ({tag})...")
-                dl_r = requests.get(download_url, stream=True)
+                dl_r = requests.get(download_url, stream=True, timeout=120)
                 if dl_r.status_code == 200:
-                    with open("gtfs_stops.db", "wb") as f:
+                    _tmp_path = _db_path + ".tmp"
+                    with open(_tmp_path, "wb") as f:
                         for chunk in dl_r.iter_content(chunk_size=8192):
                             f.write(chunk)
-                    with open(".current_gtfs_version", "w") as f:
+                    os.replace(_tmp_path, _db_path)
+                    with open(_ver_path, "w") as f:
                         f.write(tag)
                     print(f"GTFS databáze aktualizována na {tag}.")
                 else:
@@ -15737,10 +15742,18 @@ def check_and_download_latest_gtfs():
     except Exception as e:
         print(f"Chyba při aktualizaci GTFS: {e}")
 
+def _gtfs_update_loop():
+    # Denní GTFS pipeline (GitHub Action 3:00 UTC) publikuje nový release —
+    # kontrolujeme každých 6 hodin, ať se běžící server aktualizuje bez restartu.
+    while True:
+        check_and_download_latest_gtfs()
+        time.sleep(6 * 3600)
+
+
 if __name__ == "__main__":
     token = os.environ.get("DISCORD_TOKEN")
     start_map_background_task()
-    Thread(target=check_and_download_latest_gtfs, daemon=True).start()
+    Thread(target=_gtfs_update_loop, daemon=True).start()
     if token:
         Thread(target=run_discord_bot, args=(token,), daemon=True).start()
     else:

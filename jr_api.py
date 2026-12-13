@@ -22,6 +22,56 @@ _LINE_CACHE = {}
 _TRIPS_CACHE = {}
 _LINE_MAPPING = None
 _REV_LINE_MAPPING = None
+_DB_MTIME = None
+
+
+def _check_db_fresh():
+    """Když se GTFS DB soubor na disku změnil (denní aktualizace), shodí všechny cache."""
+    global _CACHE_ROUTES, _CACHE_STOPS, _DB_MTIME
+    try:
+        mt = os.path.getmtime(_get_db_path())
+    except Exception:
+        return
+    if _DB_MTIME is None:
+        _DB_MTIME = mt
+        return
+    if mt != _DB_MTIME:
+        _DB_MTIME = mt
+        _CACHE_ROUTES = None
+        _CACHE_STOPS = None
+        _LINE_CACHE.clear()
+        _TRIPS_CACHE.clear()
+        print("[JR API] GTFS DB se změnila na disku — cache invalidována.", flush=True)
+
+
+def _load_routes_index():
+    """Načte předgenerovaný seznam 251 tras ze statického JSONu (okamžitý cold start bez DB)."""
+    global _CACHE_ROUTES
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    for p in (os.path.join(curr_dir, "gtfs_routes_index.json"), os.path.join(os.path.dirname(curr_dir), "gtfs_routes_index.json")):
+        try:
+            if os.path.exists(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+                routes = []
+                for r in raw:
+                    routes.append({
+                        "id": r["id"],
+                        "short": r["short"],
+                        "raw_short": r.get("raw_short", ""),
+                        "name": r.get("name", ""),
+                        "color": r.get("color", ""),
+                        "_norm_short": _norm(r["short"]),
+                        "_norm_name": _norm(r.get("name", "")),
+                        "_norm_raw": _norm(r.get("raw_short", "")),
+                        "trip_count": r.get("trip_count", 0),
+                    })
+                if routes:
+                    _CACHE_ROUTES = routes
+                    return True
+        except Exception as e:
+            print(f"[JR API ROUTES INDEX ERROR] {e}", flush=True)
+    return False
 
 def _get_line_mapping():
     global _LINE_MAPPING, _REV_LINE_MAPPING
@@ -156,7 +206,10 @@ def _get_color(short_name):
 def _init_routes_cache():
     """Rychlá cache pouze linek/tras (pro featured a hledání linek, bez těžkého joinu zastávek)."""
     global _CACHE_ROUTES
+    _check_db_fresh()
     if _CACHE_ROUTES is not None:
+        return
+    if _load_routes_index():
         return
 
     db_path = _get_db_path()
@@ -225,6 +278,7 @@ def _init_routes_cache():
 def _init_stops_cache():
     """Těžká cache zastávek (GROUP_CONCAT join přes celou DB) — jen když je opravdu potřeba."""
     global _CACHE_STOPS
+    _check_db_fresh()
     if _CACHE_STOPS is not None:
         return
     _init_routes_cache()
@@ -512,6 +566,7 @@ def resolve_services_for_route(cur, all_rids, day, today_str=None):
 
 
 def get_line(line_id):
+    _check_db_fresh()
     if line_id in _LINE_CACHE:
         return _LINE_CACHE[line_id]
 
@@ -658,6 +713,7 @@ def get_trips(line_id, dir_idx=0, day="weekday", variant_id=None):
         dir_idx = 0
 
     cache_key = (str(line_id), dir_idx, str(day), str(variant_id or ''))
+    _check_db_fresh()
     if cache_key in _TRIPS_CACHE:
         return _TRIPS_CACHE[cache_key]
 

@@ -752,35 +752,50 @@ async function autoStartRandomTrip() {
   if (randomContinueT) { clearTimeout(randomContinueT); randomContinueT = 0; }
   const wasMuted = !!(ride && ride.muted);
   submitRideStats();
-  try {
-    if (!randomPool) { const r = await api('/api/mobilni/desktop-lines'); randomPool = r.lines || []; }
-    if (!randomPool.length) { hint('Žádné linky k dispozici.'); return; }
-    let choices = randomPool.filter(f => !randomHistory.includes(f.file));
-    if (!choices.length) { choices = randomPool; randomHistory = []; }
-    const pick = choices[Math.floor(Math.random() * choices.length)];
-    randomHistory.push(pick.file);
-    if (randomHistory.length > 5) randomHistory.shift();
-    saveRandomState();
-    const d = await api('/api/mobilni/desktop-line?file=' + encodeURIComponent(pick.file));
-    const stops = d.stops || [];
-    if (!stops.length) { hint('Náhodná linka nemá zastávky.'); return; }
-    const stopByName = new Map(stops.map(s => [s.name.toLowerCase(), s]));
-    const mkStop = (s, time) => ({ name: s.display || s.name, type: s.type || 'n', zone: s.zone || '', time: time || '', audio: s.audio || '' });
-    let tStops = null, dest = '';
-    const validTrips = (d.trips || []).filter(t => t.stops && t.stops.length);
-    if (validTrips.length) {
-      const t = validTrips[Math.floor(Math.random() * validTrips.length)];
-      tStops = t.stops.map(ts => { const b = stopByName.get(ts.name.toLowerCase()); return b ? mkStop(b, ts.time) : { name: ts.name, type: ts.type || 'n', zone: ts.zone || '', time: ts.time, audio: ts.audio || '' }; });
-      dest = t.last_stop || tStops[tStops.length - 1].name;
-    } else {
-      const seq = Math.random() < 0.5 ? stops.slice().reverse() : stops;
-      tStops = seq.map(s => mkStop(s));
-      dest = tStops[tStops.length - 1].name;
+  const failedFiles = new Set();
+  let lastErr = null, lastPickFile = '';
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      if (!randomPool || !randomPool.length) { const r = await api('/api/mobilni/desktop-lines'); randomPool = r.lines || []; }
+      if (!randomPool.length) { hint('Žádné linky k dispozici.'); return; }
+      let choices = randomPool.filter(f => f.file && !randomHistory.includes(f.file) && !failedFiles.has(f.file));
+      if (!choices.length) choices = randomPool.filter(f => f.file && !failedFiles.has(f.file));
+      if (!choices.length) { choices = randomPool.filter(f => f.file); randomHistory = []; }
+      if (!choices.length) { hint('Žádné linky k dispozici.'); return; }
+      const pick = choices[Math.floor(Math.random() * choices.length)];
+      lastPickFile = pick.file;
+      const d = await api('/api/mobilni/desktop-line?file=' + encodeURIComponent(pick.file));
+      const stops = d.stops || [];
+      if (!stops.length) { failedFiles.add(pick.file); continue; }
+      const stopByName = new Map(stops.map(s => [s.name.toLowerCase(), s]));
+      const mkStop = (s, time) => ({ name: s.display || s.name, type: s.type || 'n', zone: s.zone || '', time: time || '', audio: s.audio || '' });
+      let tStops = null, dest = '';
+      const validTrips = (d.trips || []).filter(t => t.stops && t.stops.length);
+      if (validTrips.length) {
+        const t = validTrips[Math.floor(Math.random() * validTrips.length)];
+        tStops = t.stops.map(ts => { const b = stopByName.get(ts.name.toLowerCase()); return b ? mkStop(b, ts.time) : { name: ts.name, type: ts.type || 'n', zone: ts.zone || '', time: ts.time, audio: ts.audio || '' }; });
+        dest = t.last_stop || tStops[tStops.length - 1].name;
+      } else {
+        const seq = Math.random() < 0.5 ? stops.slice().reverse() : stops;
+        tStops = seq.map(s => mkStop(s));
+        dest = tStops[tStops.length - 1].name;
+      }
+      if (!tStops || !tStops.length) { failedFiles.add(pick.file); continue; }
+      // Historie až po úspěšném načtení linky
+      randomHistory.push(pick.file);
+      if (randomHistory.length > 5) randomHistory.shift();
+      saveRandomState();
+      if (!wasMuted) preloadLineSounds(tStops);
+      startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: dest, stops: tStops, muted: wasMuted });
+      hint('Náhodná linka: ' + d.short + (wasMuted ? ' (bez zvuku)' : ''));
+      return;
+    } catch (e) {
+      lastErr = e;
+      if (lastPickFile) failedFiles.add(lastPickFile);
+      log('chyba', 'náhodná linka pokus ' + attempt + ': ' + (e && e.message));
     }
-    if (!wasMuted) preloadLineSounds(tStops);
-    startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: dest, stops: tStops, muted: wasMuted });
-    hint('Náhodná linka: ' + d.short + (wasMuted ? ' (bez zvuku)' : ''));
-  } catch (e) { hint('Náhodnou linku se nepodařilo načíst.'); log('chyba', 'náhodná linka ' + e.message); }
+  }
+  hint('Náhodnou linku se nepodařilo načíst' + (lastErr && lastErr.message ? ' (' + lastErr.message + ')' : '') + '. Zkus to prosím znovu.');
 }
 function scheduleRandomContinue() {
   const b = $('btn-random-continue'); if (!b) return;
@@ -919,7 +934,37 @@ function openSheet(title, nodes, opts = {}) {
   $('sheet').classList.toggle('home', !!opts.home); $('sheet').classList.add('open');
 }
 function closeSheet() { $('sheet').classList.remove('open'); }
-async function api(path) { log('api', path); try { return await api0(path); } catch (e) { log('chyba', 'API ' + path + ' – ' + (e.message || e)); throw e; } }
+async function api(path) {
+  log('api', path);
+  _apiLoadingStart();
+  try { return await api0(path); }
+  catch (e) { log('chyba', 'API ' + path + ' – ' + (e.message || e)); throw e; }
+  finally { _apiLoadingEnd(); }
+}
+let _apiLoadingCount = 0, _apiLoadingTimer = 0;
+function _apiLoadingStart() {
+  _apiLoadingCount++;
+  clearTimeout(_apiLoadingTimer);
+  _apiLoadingTimer = setTimeout(() => {
+    if (_apiLoadingCount <= 0) return;
+    let b = $('api-loading');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'api-loading';
+      b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom, 0px) + 86px);z-index:10002;background:#03568a;color:#fff;border-radius:999px;padding:9px 18px;font-size:14px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;';
+      b.textContent = '⏳ Načítání…';
+      document.body.appendChild(b);
+    }
+    b.style.display = 'block';
+  }, 150);
+}
+function _apiLoadingEnd() {
+  _apiLoadingCount = Math.max(0, _apiLoadingCount - 1);
+  if (_apiLoadingCount === 0) {
+    clearTimeout(_apiLoadingTimer);
+    const b = $('api-loading'); if (b) b.style.display = 'none';
+  }
+}
 async function api0(path) {
   const lim = path.indexOf('/api/jr/') === 0 ? 30000 : 20000;
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), lim);

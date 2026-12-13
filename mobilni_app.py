@@ -2,6 +2,7 @@ import json
 import os
 import re
 import sqlite3
+import threading
 import time
 from datetime import datetime, timezone
 from flask import Blueprint, Response, jsonify, redirect, request, send_file, send_from_directory, session
@@ -236,6 +237,8 @@ def _mobile_download_guard():
 
 
 _GTFS_ZONE_MAP = None
+_DESKTOP_LINES_CACHE = {"ts": 0.0, "items": None}
+_DESKTOP_LINE_CACHE = {}  # {fname: (mtime, parsed data)}
 
 
 def _interp_trip_times(trip_stops):
@@ -662,6 +665,9 @@ def api_mobilni_desktop_lines():
     user, err = _check_mobile_auth()
     if err:
         return jsonify({"error": err[0]}), err[1]
+    cached = _DESKTOP_LINES_CACHE.get("items")
+    if cached is not None and time.time() - _DESKTOP_LINES_CACHE.get("ts", 0) < 600:
+        return jsonify({"lines": cached})
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     linky_dir = os.path.join(curr_dir, "mobilni_linky")
     items = []
@@ -685,6 +691,8 @@ def api_mobilni_desktop_lines():
                 print(f"[MOBILNI LINKY PARSE ERROR] {fname}: {ex}", flush=True)
 
     items.sort(key=lambda x: (int(re.sub(r"\D", "", x["short"]) or 99999), x["file"]))
+    _DESKTOP_LINES_CACHE["items"] = items
+    _DESKTOP_LINES_CACHE["ts"] = time.time()
     return jsonify({"lines": items})
 
 
@@ -702,6 +710,14 @@ def api_mobilni_desktop_line():
     if not os.path.isfile(fpath):
         return jsonify({"error": "Linka nebyla nalezena."}), 404
 
+    try:
+        _mtime = os.path.getmtime(fpath)
+    except Exception:
+        _mtime = None
+    _cached_line = _DESKTOP_LINE_CACHE.get(fname)
+    if _cached_line and _mtime is not None and _cached_line[0] == _mtime:
+        return jsonify(_cached_line[1])
+
     data = _parse_desktop_line_file(fpath, fname)
     zm = _gtfs_zone_map()
     if zm:
@@ -711,6 +727,10 @@ def api_mobilni_desktop_line():
         for t in data.get("trips", []):
             for ts in t.get("stops", []):
                 ts["zone"] = zm.get(ts.get("name", ""), "")
+    try:
+        _DESKTOP_LINE_CACHE[fname] = (os.path.getmtime(fpath), data)
+    except Exception:
+        pass
     return jsonify(data)
 
 
@@ -894,3 +914,36 @@ def init_mobilni_app(
     _deps["render_error_page"] = render_error_page
     _deps["on_anomaly"] = on_anomaly
     app.register_blueprint(mobilni_app_bp)
+
+    def _warm_desktop_cache():
+        # Parsování všech desktop linek při prvním požadavku trvá sekundy —
+        # zahřejeme cache na pozadí hned po startu serveru.
+        try:
+            curr_dir = os.path.dirname(os.path.abspath(__file__))
+            linky_dir = os.path.join(curr_dir, "mobilni_linky")
+            items = []
+            if os.path.isdir(linky_dir):
+                for fname in sorted(os.listdir(linky_dir)):
+                    if not fname.endswith(".txt"):
+                        continue
+                    try:
+                        parsed = _parse_desktop_line_file(os.path.join(linky_dir, fname), fname)
+                        if parsed["stops"]:
+                            items.append({
+                                "file": parsed["file"],
+                                "id": parsed["id"],
+                                "short": parsed["short"],
+                                "smer": parsed["smer"],
+                                "zdroj": parsed["zdroj"],
+                                "stops_count": parsed["stops_count"],
+                                "trips_count": parsed["trips_count"],
+                            })
+                    except Exception:
+                        pass
+            items.sort(key=lambda x: (int(re.sub(r"\D", "", x["short"]) or 99999), x["file"]))
+            _DESKTOP_LINES_CACHE["items"] = items
+            _DESKTOP_LINES_CACHE["ts"] = time.time()
+        except Exception:
+            pass
+
+    threading.Thread(target=_warm_desktop_cache, daemon=True).start()
