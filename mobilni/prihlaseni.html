@@ -263,7 +263,8 @@ $('#resend').onclick = async () => { try { await api('emailStart', { email, mode
 // Discord
 async function discord() {
   if (CONFIG.DEMO) { demoTimer = setTimeout(async () => { if (view !== 'discord') return; const f = await api('discordFinish', { code: 'demo' }); token = f.token; verify(); }, 1500); return; }
-  location.href = '/login?next=' + encodeURIComponent('/mobilni-app/prihlaseni.html?auth=discord');
+  const z = OIS.param('zpet'); const back = '/mobilni-app/prihlaseni.html?auth=discord' + (z ? '&zpet=' + encodeURIComponent(z) : '');
+  location.href = '/login?next=' + encodeURIComponent(back);
 }
 // z webu
 async function web() {
@@ -296,7 +297,8 @@ async function verify() {
 function granted(me) {
   $('#ok-hi').textContent = 'Vítej, ' + (me.name || '').split(' ')[0];
   $('#ok-role').textContent = roleName(me.role);
-  $('#enter').href = CONFIG.home; go('ok');
+  const zpet = OIS.param('zpet');
+  $('#enter').href = (zpet && zpet.startsWith('/mobilni-app/')) ? zpet : CONFIG.home; go('ok');
 }
 function denied(why, me) {
   const roles = '<span>' + CONFIG.allowedRoles.map((r) => roleName(r)).join('</span><span>') + '</span>';

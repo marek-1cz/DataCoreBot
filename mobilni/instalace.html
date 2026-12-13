@@ -197,6 +197,14 @@ const say = (t, cls) => { st.textContent = t; st.className = 'msg ' + (cls || ''
 if (dp) say('Instalace se spustí jedním klepnutím.');
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__installEvt = e; dp = e; say('Instalace se spustí jedním klepnutím.'); });
 addEventListener('appinstalled', () => { dp = null; add.disabled = true; $('#addl').textContent = 'Nainstalováno'; say('Hotovo. Otevři OIS IDPK z ikony na ploše.', 'st-ok'); });
+/* SW se mohl registrovat az na teto strance -> po aktivaci obnov stranku jednou, aby Chrome vyhodnotil instalovatelnost */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistration('/mobilni-app/').then((reg) => {
+    const ready = () => { if (!window.__installEvt && !sessionStorage.getItem('ois-inst-retry')) { sessionStorage.setItem('ois-inst-retry', '1'); setTimeout(() => location.reload(), 1500); } };
+    if (reg && reg.active) ready();
+    else if (reg) { const sw = reg.installing || reg.waiting; if (sw) sw.addEventListener('statechange', () => { if (sw.state === 'activated') ready(); }); }
+  }).catch(() => {});
+}
 add.onclick = async () => {
   if (dp) {
     dp.prompt();
@@ -206,7 +214,16 @@ add.onclick = async () => {
   }
   setKind(plat === 'ios' ? 'ios' : 'android');
   $('#how').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  say(plat === 'ios' ? 'Na iPhonu se aplikace přidává přes tlačítko Sdílet. Ukážeme ti jak.' : 'Tvůj prohlížeč neumí instalaci jedním klepnutím. Postupuj podle návodu níže.');
+  if (plat === 'ios') { say('Na iPhonu se aplikace přidává přes tlačítko Sdílet. Ukážeme ti jak.'); }
+  else {
+    let hint = 'Instalaci teď prohlížeč nenabízí. Zkus prosím obnovit tuto stránku, nebo postupuj podle návodu níže.';
+    try {
+      const mr = await fetch('/mobilni-app/manifest.webmanifest', { credentials: 'include' });
+      if (mr.status === 401) hint = 'Nejsi přihlášený. Přihlas se účtem Beta tester, Developer nebo Superadmin a zkus to znovu.';
+      else if (mr.status === 403) hint = 'Tvůj účet nemá roli Beta tester, Developer ani Superadmin, proto aplikaci nelze nainstalovat.';
+    } catch (_) {}
+    say(hint);
+  }
 };
 
 /* ======================= animovaný návod ======================= */

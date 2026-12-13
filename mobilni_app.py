@@ -252,6 +252,15 @@ def stranka_mobilni_app():
         if render_err:
             return render_err(403, "Nepodporované zařízení", msg), 403
         return Response(msg, status=403, mimetype="text/plain; charset=utf-8")
+    user, err = _check_mobile_auth()
+    if err:
+        if err[0] == "unauth":
+            return redirect("/login?next=/mobilni-app")
+        msg = "Do mobilní aplikace mají přístup jen přihlášené účty Beta tester, Developer a Superadmin."
+        render_err = _deps["render_error_page"]
+        if render_err:
+            return render_err(403, "Nepovolený přístup", msg), 403
+        return Response(msg, status=403, mimetype="text/plain; charset=utf-8")
     try:
         curr_dir = os.path.dirname(os.path.abspath(__file__))
         path = os.path.join(curr_dir, "mobilni_app.html")
@@ -287,6 +296,9 @@ def api_mobilni_me():
 
 @mobilni_app_bp.route("/api/mobilni/desktop-lines")
 def api_mobilni_desktop_lines():
+    user, err = _check_mobile_auth()
+    if err:
+        return jsonify({"error": err[0]}), err[1]
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     linky_dir = os.path.join(curr_dir, "mobilni_linky")
     items = []
@@ -315,6 +327,9 @@ def api_mobilni_desktop_lines():
 
 @mobilni_app_bp.route("/api/mobilni/desktop-line")
 def api_mobilni_desktop_line():
+    user, err = _check_mobile_auth()
+    if err:
+        return jsonify({"error": err[0]}), err[1]
     fname = os.path.basename((request.args.get("file") or "").strip())
     if not fname or not fname.endswith(".txt"):
         return jsonify({"error": "Neplatný název souboru linky."}), 400
@@ -371,7 +386,7 @@ def mobilni_shell(page):
             user, err = _check_mobile_auth()
             if err:
                 if err[0] == "unauth":
-                    return redirect("/login?next=/mobilni-app/instalace.html")
+                    return redirect("/mobilni-app/prihlaseni.html?zpet=%2Fmobilni-app%2Finstalace.html")
                 msg = "K instalaci mobilní aplikace je potřeba přihlášený účet Beta tester, Developer nebo Superadmin."
                 render_err = _deps["render_error_page"]
                 if render_err:
