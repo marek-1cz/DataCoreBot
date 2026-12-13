@@ -406,6 +406,7 @@ def mobilni_app_manifest():
         "name": "OIS IDPK Mobil",
         "short_name": "OIS IDPK",
         "description": "Mobilní palubní OIS IDPK aplikace",
+        "id": "/mobilni-app/start.html",
         "start_url": "/mobilni-app/start.html",
         "scope": "/mobilni-app",
         "display": "standalone",
@@ -417,13 +418,19 @@ def mobilni_app_manifest():
                 "src": "/mobilni-app/icon-192.png",
                 "sizes": "192x192",
                 "type": "image/png",
-                "purpose": "any maskable",
+                "purpose": "any",
             },
             {
                 "src": "/mobilni-app/icon-512.png",
                 "sizes": "512x512",
                 "type": "image/png",
-                "purpose": "any maskable",
+                "purpose": "any",
+            },
+            {
+                "src": "/mobilni-app/icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable",
             },
         ],
     }
@@ -466,7 +473,7 @@ def mobilni_app_sw():
     guard = _mobile_download_guard()
     if guard is not None:
         return guard
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v4';
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
