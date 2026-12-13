@@ -374,8 +374,11 @@ _SHELL_PAGES = {"start.html", "prihlaseni.html", "instalace.html", "chyba.html",
 @mobilni_app_bp.route("/mobilni-app/instalace")
 @mobilni_app_bp.route("/mobilni-app/chyba")
 def mobilni_shell_short():
-    page = request.path.rsplit("/", 1)[-1] + ".html"
-    return redirect(f"/mobilni-app/{page}")
+    name = request.path.rsplit("/", 1)[-1]
+    if name == "prihlaseni":
+        # kratka adresa z QR kodu: po prihlaseni a overeni role zpet na instalaci
+        return redirect("/mobilni-app/prihlaseni.html?zpet=/mobilni-app/instalace.html")
+    return redirect(f"/mobilni-app/{name}.html")
 
 
 @mobilni_app_bp.route("/mobilni-app/<path:page>")
