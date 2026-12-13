@@ -216,11 +216,12 @@ add.onclick = async () => {
   $('#how').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   if (plat === 'ios') { say('Na iPhonu se aplikace přidává přes tlačítko Sdílet. Ukážeme ti jak.'); }
   else {
-    let hint = 'Instalaci teď prohlížeč nenabízí. Zkus prosím obnovit tuto stránku, nebo postupuj podle návodu níže.';
+    let hint = 'Prohlížeč teď instalaci nenabízí. Zkus obnovit stránku, nebo použij návod níže.';
     try {
       const mr = await fetch('/mobilni-app/manifest.webmanifest', { credentials: 'include' });
       if (mr.status === 401) hint = 'Nejsi přihlášený. Přihlas se účtem Beta tester, Developer nebo Superadmin a zkus to znovu.';
       else if (mr.status === 403) hint = 'Tvůj účet nemá roli Beta tester, Developer ani Superadmin, proto aplikaci nelze nainstalovat.';
+      else if (mr.status === 200) hint = 'Aplikace je připravená k instalaci, ale prohlížeč teď výzvu neukazuje (už jsi ji dříve odmítl, nebo je potřeba chvíli počkat). Obnov stránku a zkus znovu — výzva se vrátí. Případně použij návod níže.';
     } catch (_) {}
     say(hint);
   }

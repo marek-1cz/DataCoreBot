@@ -553,6 +553,34 @@ function playFile(url) {
     const p = player.play(); if (p) p.catch(() => done(false));
   });
 }
+/* Sdílené statistiky s webem a desktopovou aplikací:
+   relace (playtime/spuštění) přes /api/app_ping a odjeté linky přes /api/submit_stats. */
+let meAppKey = '', meEmail = '', appSessId = '', appPingTimer = 0;
+try { appSessId = localStorage.getItem('idpk_mobil_sess') || ''; } catch (e) {}
+function appPing(action) {
+  if (!meAppKey) return Promise.resolve();
+  return fetch('/api/app_ping', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ discord_id: meAppKey, action: action || 'ping', session_id: appSessId, app_version: 'mobilni' }) })
+    .then(r => r.json()).then(j => { if (j && j.session_id) { appSessId = j.session_id; try { localStorage.setItem('idpk_mobil_sess', appSessId); } catch (e) {} } }).catch(() => {});
+}
+function submitRideStats() {
+  if (!ride || !meAppKey || ride.statsSent) return;
+  const lineToSend = ride.lineId || ride.line;
+  if (!lineToSend || !ride.stops || !ride.stops.length) return;
+  const upto = Math.max((ride.idx || 0) + 1, 1);
+  const stops = ride.stops.slice(0, upto).map(s => s.name).filter(Boolean);
+  if (!stops.length) return;
+  if (!ride.statsTripUid) ride.statsTripUid = 'trip_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+  ride.statsSent = true;
+  try { saveRide(); } catch (e) {}
+  fetch('/api/submit_stats', { method: 'POST', credentials: 'include', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ line: lineToSend, stops: stops, discord_id: meAppKey, email: meEmail, trip_uid: ride.statsTripUid, source: 'mobilni' }) })
+    .then(() => {}).catch(() => { ride.statsSent = false; });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { submitRideStats(); }
+  else if (meAppKey) appPing('ping');
+});
+window.addEventListener('pagehide', () => { submitRideStats(); appPing('stop'); });
+
 const _errSent = {};
 function reportClientError(kind, detail) {
   const d = String(detail || '').slice(0, 1000);
@@ -702,7 +730,7 @@ function preloadRideSounds(stops) {
   } catch (e) {}
 }
 function startRide(o) {
-  ride = Object.assign({ idx: 0, phase: 'driving', stopPressed: false, muted: false }, o); addRecent(o); log('jízda', 'start: linka ' + o.line + ' → ' + o.dest + ' (' + (o.stops || []).length + ' zastávek)');
+  ride = Object.assign({ idx: 0, phase: 'driving', stopPressed: false, muted: false }, o); ride.statsTripUid = o.statsTripUid || ('trip_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9)); ride.statsSent = false; addRecent(o); log('jízda', 'start: linka ' + o.line + ' → ' + o.dest + ' (' + (o.stops || []).length + ' zastávek)');
   if (!muted()) preloadRideSounds(ride.stops);
   clearStop(); debounce = 0; startupWait = true; lastPanelKey = '';
   setTimeout(() => { startupWait = false; if (aClassic && ride) scheduleClassic(); }, 10000);
@@ -721,6 +749,7 @@ function smart() {
     const i = ride.idx, st = ride.stops[i], last = !ride.stops[i + 1];
     if (!muted()) playQueue(qAnnounce(st, last)); else queueDoneSoon();
     ride.phase = last ? 'ended' : 'arrived';
+    if (last) submitRideStats();
   } else {
     const nx = ride.stops[ride.idx + 1];
     if (!muted() && nx) playQueue(qNext(nx)); else queueDoneSoon();
@@ -1301,6 +1330,11 @@ async function bootGate() {
   let me = null;
   try { me = await api0('/api/mobilni/me'); } catch (e) { showLoginGate(); return; }
   if (!me || me.allowed === false) { showForbiddenGate(me && me.role, me && me.error); return; }
+  meAppKey = me.app_key || me.discord_id || (me.email ? 'email-' + me.email : '');
+  meEmail = me.email || '';
+  appPing('start');
+  clearInterval(appPingTimer);
+  appPingTimer = setInterval(() => { if (document.visibilityState === 'visible') appPing('ping'); }, 60000);
   gateShow([...gateTitle('PROJEKT OIS IDPK', 'MOBILNÍ VERZE'), el('div', { style: 'font-size:15px;opacity:.85' }, me.nick ? ('Automatické přihlášení proběhlo ✓ ' + me.nick + ' (' + me.role + ')') : '')]);
   setTimeout(() => { gateHide(); showLineSearch(); }, 1400);
 }

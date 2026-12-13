@@ -151,6 +151,9 @@ def _track_anomaly(kind):
 @mobilni_app_bp.after_request
 def _mobile_security_headers(resp):
     try:
+        path = request.path or ""
+        if path.endswith("/sw.js") or path.endswith("manifest.webmanifest") or "/icon-" in path:
+            return resp
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -599,10 +602,22 @@ def api_mobilni_me():
     if err:
         return jsonify({"error": err[0], "allowed": False, "role": (user or {}).get("role")}), 200
     _record_mobile_activity(user)
+    # Kanonický identifikátor pro sdílené statistiky s desktopem a webem
+    # (stejné pořadí jako _get_user_app_keys v main.py).
+    app_key = ""
+    raw_did = str(user.get("discord_id") or "").strip()
+    if raw_did and raw_did not in ("None", "čeká na odpověd"):
+        app_key = raw_did
+    elif user.get("id") is not None and str(user.get("id")).strip() not in ("", "999999"):
+        app_key = f"email-{user.get('id')}"
+    elif user.get("email"):
+        app_key = f"email-{str(user.get('email')).strip().lower()}"
     return jsonify({
         "nick": user.get("nick") or user.get("email") or "Uživatel",
         "role": user.get("role") or "BT",
         "discord_id": user.get("discord_id") or "",
+        "email": user.get("email") or "",
+        "app_key": app_key,
         "allowed": _user_can_access_mobile_app(user),
     })
 
@@ -755,9 +770,9 @@ def mobilni_shell(page):
 
 @mobilni_app_bp.route("/mobilni-app/manifest.webmanifest")
 def mobilni_app_manifest():
-    guard = _mobile_download_guard()
-    if guard is not None:
-        return guard
+    # Manifest je verejny: Chrome ho pro kontrolu instalovatelnosti stahuje
+    # bez cookies, s 401 by Chrome instalaci nikdy nenabidl. Data aplikace
+    # (linky, zvuky) zustavaji chranena _check_mobile_auth / download guardem.
     manifest = {
         "name": "OIS IDPK Mobil",
         "short_name": "OIS IDPK",
@@ -799,37 +814,25 @@ def mobilni_app_manifest():
 
 @mobilni_app_bp.route("/mobilni-app/icon-192.png")
 def mobilni_app_icon_192():
-    guard = _mobile_download_guard()
-    if guard is not None:
-        return guard
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     return send_file(os.path.join(curr_dir, "static", "img", "ois_mobil_192.png"), mimetype="image/png")
 
 
 @mobilni_app_bp.route("/mobilni-app/icon-512.png")
 def mobilni_app_icon_512():
-    guard = _mobile_download_guard()
-    if guard is not None:
-        return guard
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     return send_file(os.path.join(curr_dir, "static", "img", "ois_mobil_512.png"), mimetype="image/png")
 
 
 @mobilni_app_bp.route("/mobilni-app/icon-180.png")
 def mobilni_app_icon_180():
-    guard = _mobile_download_guard()
-    if guard is not None:
-        return guard
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     return send_file(os.path.join(curr_dir, "static", "img", "ois_mobil_180.png"), mimetype="image/png")
 
 
 @mobilni_app_bp.route("/mobilni-app/sw.js")
 def mobilni_app_sw():
-    guard = _mobile_download_guard()
-    if guard is not None:
-        return guard
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v6';
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v7';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -848,6 +851,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Manifest, ikony a SW samotny nikdy neinterceptovat ani nekachovat:
+  // Chrome si je pro instalovatelnost stahuje primo po siti.
+  if (url.pathname.indexOf('manifest.webmanifest') >= 0 || url.pathname.indexOf('/icon-') >= 0 || url.pathname.endsWith('/sw.js')) return;
 
   // Network-first: vždy stáhne aktuální verzi ze serveru, při výpadku použije cache
   event.respondWith(

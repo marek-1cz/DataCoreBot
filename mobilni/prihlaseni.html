@@ -83,17 +83,24 @@
     <p class="hint" id="demo-hint" hidden>VZOR: správný kód je 123456</p>
   </section>
 
-  <!-- 2c) Discord -->
+  <!-- 2c) Discord DM kód -->
   <section class="view" id="v-discord" hidden>
     <p class="eyebrow">Krok 1 ze 3 · Discord</p>
     <div class="sp1"></div>
-    <h1 class="h1">Otevírám Discord</h1>
+    <h1 class="h1">Kód do soukromé zprávy</h1>
     <div class="sp3"></div>
-    <div class="wait"><span class="mk"></span><span>Čekám na potvrzení</span></div>
+    <p class="lead">Pošleme ti šestimístný kód přímo do DM na Discordu od DataCoreBota.</p>
+    <div class="sp3"></div>
+    <form id="f-discord" novalidate>
+      <div class="field"><label for="dc">Discord ID nebo přezdívka</label><input class="inp" id="dc" type="text" inputmode="text" autocomplete="username" autocapitalize="off" placeholder="Přezdívka nebo ID uživatele"></div>
+      <p class="msg" id="dc-m" role="alert"></p>
+      <div class="sp1"></div>
+      <button class="btn" id="dc-b" type="submit">Poslat kód do DM</button>
+    </form>
     <div class="sp2"></div>
-    <p class="small">Přihlas se na Discordu a potvrď přístup. Pak se sem automaticky vrátíš.</p>
+    <p class="small">Discord ID najdeš v Discordu: Nastavení → Pokročilé → zapnout Vývojářský režim, pak pravý klik na svůj profil → Kopírovat ID uživatele. Musíš být na našem Discord serveru a mít otevřené soukromé zprávy od členů serveru.</p>
     <div class="sp2"></div>
-    <button class="btn line sm" type="button" data-go="choose">Zrušit</button>
+    <button class="link" type="button" data-go="choose">Jiný způsob přihlášení</button>
   </section>
 
   <!-- 2d) z webu -->
@@ -212,6 +219,7 @@ async function api(name, payload) {
     const d = await r.json().catch(() => ({}));
     if (name === 'webSession' || name === 'me') return { ok: !!d.allowed, name: d.nick || '', role: d.role || '', error: d.error || '' };
     if (name === 'emailVerify' && !d.ok) return { ok: false, reason: /vyprs/i.test(d.error || '') || /platnost/i.test(d.error || '') ? 'expired' : 'code' };
+    if (name === 'discordDmVerify' && !d.ok) return { ok: false, reason: d.reason || (/vyprs/i.test(d.error || '') ? 'expired' : 'code') };
     return d;
   }
   await OIS.wait(DEMO.delay);
@@ -219,6 +227,8 @@ async function api(name, payload) {
   if (name === 'emailStart') return { ok: true };
   if (name === 'emailVerify') return payload.code === '123456' ? { ok: true, token: 'demo' } : { ok: false, reason: 'code' };
   if (name === 'discordStart') return { url: '#' };
+  if (name === 'discordDmStart') return { ok: true, nick: 'Karel Novák' };
+  if (name === 'discordDmVerify') return payload.code === '123456' ? { ok: true } : { ok: false, reason: 'code' };
   if (name === 'discordFinish') return { ok: true, token: 'demo' };
   if (name === 'webSession') return DEMO.web ? { ok: true, token: 'demo' } : { ok: false };
   if (name === 'me') return DEMO.account ? { ok: true, name: 'Karel Novák', role: DEMO.role } : { ok: false, reason: 'account' };
@@ -255,7 +265,7 @@ async function submitCode() {
   const code = inputs.map((i) => i.value).join(''); if (code.length < 6 || busy) return;
   busy = true; $('#code-m').className = 'msg'; $('#code-m').textContent = 'Ověřuji…';
   try {
-    const r = await api('emailVerify', { email, code });
+    const r = flow === 'discord_dm' ? await api('discordDmVerify', { discord_id: dcId, code }) : await api('emailVerify', { email, code });
     if (r.ok) { token = r.token; verify(); }
     else { $('#otp').classList.add('err', 'shake'); setTimeout(() => $('#otp').classList.remove('shake'), 450); $('#code-m').className = 'msg err'; $('#code-m').textContent = r.reason === 'expired' ? 'Kód vypršel. Pošli si nový.' : 'Kód nesedí. Zkus to znovu.'; inputs.forEach((i) => (i.value = '')); inputs[0].focus(); }
   } catch (_) { fail('Nepodařilo se ověřit kód', 'Server neodpovídá. Zkus to za chvíli.', () => go('code', false)); }
@@ -263,14 +273,29 @@ async function submitCode() {
 }
 let rs = 0;
 function resendTimer() { clearInterval(rs); let n = 30; const b = $('#resend'); b.disabled = true; const t = () => { b.textContent = n > 0 ? 'Poslat znovu za ' + n + ' s' : 'Poslat znovu'; b.disabled = n > 0; }; t(); rs = setInterval(() => { n--; t(); if (n <= 0) clearInterval(rs); }, 1000); }
-$('#resend').onclick = async () => { try { await api('emailStart', { email, mode: 'code', source: 'web' }); clearOtp(); resendTimer(); $('#code-m').textContent = 'Nový kód je na cestě.'; } catch (_) { $('#code-m').className = 'msg err'; $('#code-m').textContent = 'Odeslání se nepovedlo.'; } };
+$('#resend').onclick = async () => {
+  try {
+    if (flow === 'discord_dm') { await api('discordDmStart', { discord_id: dcId }); clearOtp(); resendTimer(); $('#code-m').textContent = 'Nový kód je v soukromé zprávě na Discordu.'; return; }
+    await api('emailStart', { email, mode: 'code', source: 'web' }); clearOtp(); resendTimer(); $('#code-m').textContent = 'Nový kód je na cestě.'; } catch (_) { $('#code-m').className = 'msg err'; $('#code-m').textContent = 'Odeslání se nepovedlo.'; } };
 
-// Discord
-async function discord() {
-  if (CONFIG.DEMO) { demoTimer = setTimeout(async () => { if (view !== 'discord') return; const f = await api('discordFinish', { code: 'demo' }); token = f.token; verify(); }, 1500); return; }
-  const z = OIS.param('zpet'); const back = '/mobilni-app/prihlaseni.html?auth=discord' + (z ? '&zpet=' + encodeURIComponent(z) : '');
-  location.href = '/login?next=' + encodeURIComponent(back);
-}
+// Discord: kód do soukromé zprávy (žádné OAuth přesměrování na web)
+let dcId = '';
+function discord() { go('discord'); setTimeout(() => { const f = $('#dc'); if (f) f.focus(); }, 60); }
+$('#f-discord').onsubmit = async (e) => {
+  e.preventDefault();
+  const v = $('#dc').value.trim(), m = $('#dc-m');
+  if (v.length < 2) { m.className = 'msg err'; m.textContent = 'Zadej Discord ID nebo přezdívku.'; return; }
+  m.className = 'msg'; m.textContent = '';
+  const b = $('#dc-b'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Posílám do DM';
+  try {
+    const r = await api('discordDmStart', { discord_id: v });
+    if (r && r.ok === false) throw new Error(r.error || 'Nepodařilo se poslat kód.');
+    dcId = v; flow = 'discord_dm';
+    $('#code-to').textContent = 'Kód jsme poslali do soukromé zprávy na Discordu' + (r && r.nick ? ' (účet ' + r.nick + ')' : '') + '.';
+    go('code'); resendTimer(); clearOtp(); $('#otp input').focus();
+  } catch (_) { m.className = 'msg err'; m.textContent = (_ && _.message && _.message !== 'Failed to fetch') ? _.message : 'Kód se nepodařilo poslat. Zkontroluj Discord ID a že máš otevřené soukromé zprávy od členů serveru.'; }
+  b.disabled = false; b.textContent = 'Poslat kód do DM';
+};
 // z webu
 async function web() {
   $('#web-h').textContent = 'Hledám přihlášení z webu'; $('#web-wait').hidden = false; $('#web-no').hidden = true;

@@ -3733,6 +3733,33 @@ def api_submit_stats():
                 except Exception as e_d1_us:
                     print(f"[STATS] D1 user_stats_stops err: {e_d1_us}", flush=True)
 
+    # 3. Perzistentní zápis uživatelských statistik do Turso/Supabase (nezávislý na D1 tieru),
+    # aby odjeté linky a zastávky z desktopu i mobilní aplikace přežily redeploy
+    # a zobrazily se na /ucet (playlog čte user_stats_lines odtud i z lokální SQLite přes max()).
+    if discord_id:
+        try:
+            _sdb = get_db()
+            if _sdb:
+                try:
+                    _ex = _sdb.table("user_stats_lines").select("play_count").eq("discord_id", discord_id).eq("line_name", line).execute().data or []
+                    if _ex:
+                        _sdb.table("user_stats_lines").update({"play_count": int(_ex[0].get("play_count") or 0) + 1}).eq("discord_id", discord_id).eq("line_name", line).execute()
+                    else:
+                        _sdb.table("user_stats_lines").insert({"discord_id": discord_id, "line_name": line, "play_count": 1}).execute()
+                except Exception as e_sul:
+                    print(f"[STATS] Turso user_stats_lines err: {e_sul}", flush=True)
+                for _sn, _cnt in stop_counts.items():
+                    try:
+                        _exs = _sdb.table("user_stats_stops").select("announce_count").eq("discord_id", discord_id).eq("stop_name", _sn).execute().data or []
+                        if _exs:
+                            _sdb.table("user_stats_stops").update({"announce_count": int(_exs[0].get("announce_count") or 0) + _cnt}).eq("discord_id", discord_id).eq("stop_name", _sn).execute()
+                        else:
+                            _sdb.table("user_stats_stops").insert({"discord_id": discord_id, "stop_name": _sn, "announce_count": _cnt}).execute()
+                    except Exception as e_sus:
+                        print(f"[STATS] Turso user_stats_stops err: {e_sus}", flush=True)
+        except Exception:
+            pass
+
     _STATS_SUMMARY_CACHE["ts"] = 0
     return _cors_jsonify({"status": "success", "line": line, "stops_recorded": sum(stop_counts.values())})
 
@@ -7312,6 +7339,169 @@ def api_auth_discord_status():
         return _apply_web_and_admin_cookies(resp, u, new_token)
     return jsonify({"confirmed": False})
 
+def _resolve_discord_dm_user(identifier):
+    """Najde uživatele pro DM kód podle Discord ID, přezdívky nebo app_id."""
+    target = str(identifier or "").strip()
+    if not target:
+        return None
+    try:
+        user = find_user_record(target)
+    except Exception:
+        user = None
+    if not user:
+        return None
+    did = str(user.get("discord_id") or "").strip()
+    if not did.isdigit():
+        return None
+    return user
+
+
+def process_web_auth_discord_dm(identifier, client_ip):
+    """Pošle 6místný přihlašovací kód do soukromé zprávy na Discordu (mobilní aplikace)."""
+    import time as _t
+    if not _rate_limit_check(f'discord_dm_start:{client_ip}', 5, 120):
+        try:
+            note_mobile_anomaly("discord_dm_rate_limit", f"IP: `{client_ip}`")
+        except Exception:
+            pass
+        return {"status": "error", "message": "Příliš mnoho pokusů. Zkuste to za chvíli."}, 429
+    user = _resolve_discord_dm_user(identifier)
+    if not user:
+        return {"status": "error", "message": "Účet jsme nenašli. Zkontroluj Discord ID nebo přezdívku — musíš mít účet propojený s Discordem."}, 404
+    if user.get("is_banned") or user.get("is_deleted"):
+        return {"status": "error", "message": "Tento účet je zablokovaný nebo smazaný."}, 403
+    discord_id = str(user.get("discord_id"))
+    if not _rate_limit_check(f'discord_dm_to:{discord_id}', 3, 600):
+        return {"status": "error", "message": "Na tento účet už jsme kód poslali. Počkej prosím chvíli a zkus to znovu."}, 429
+    db = get_db()
+    if not db:
+        return {"status": "error", "message": "Databáze není dostupná."}, 500
+    code = f"{_secrets.randbelow(1000000):06d}"
+    expiry = int(_t.time()) + 600
+    try:
+        db.table("users").update({"login_token": code, "login_token_expires_at": expiry}).eq("id", user.get("id")).execute()
+    except Exception as e:
+        return {"status": "error", "message": f"Databáze není dostupná: {e}"}, 500
+    _EMAIL_VERIFY_FAILS[f"discord:{discord_id}"] = 0
+
+    async def _send_dm():
+        u = bot.get_user(int(discord_id)) or await bot.fetch_user(int(discord_id))
+        if not u:
+            raise RuntimeError("Discord uživatel nenalezen")
+        embed = discord.Embed(
+            title="🔐 Přihlášení do mobilní aplikace OIS IDPK",
+            description=(
+                "Někdo požádal o přihlášení do mobilní aplikace pod tvým účtem.\n\n"
+                f"**Tvůj ověřovací kód:**\n### {code}\n\n"
+                "Zadej ho v mobilní aplikaci. Kód je platný 10 minut.\n"
+                f"**IP adresa žadatele:** `{client_ip}`\n"
+                "Pokud jsi to nebyl ty, kód nikomu neposílej a nic nedělej — bez něj se nikdo nepřihlásí."
+            ),
+            color=0x38bdf8,
+        )
+        await u.send(embed=embed)
+
+    try:
+        b_loop = get_bot_loop()
+        if not b_loop:
+            raise RuntimeError("Bot neběží")
+        fut = asyncio.run_coroutine_threadsafe(_send_dm(), b_loop)
+        fut.result(timeout=15)
+    except Exception as e:
+        try:
+            db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", user.get("id")).eq("login_token", code).execute()
+        except Exception:
+            pass
+        print(f"[AUTH] Discord DM kód se nepodařilo odeslat: {e}", flush=True)
+        return {"status": "error", "message": "Ověřovací zprávu se nepodařilo poslat. Zkontroluj, že máš na Discordu povolené soukromé zprávy od členů serveru a jsi na našem serveru."}, 502
+    return {"status": "success", "nick": user.get("nick") or ""}, 200
+
+
+@app.route('/api/auth/discord-dm/start', methods=['POST'])
+def api_auth_discord_dm_start():
+    client_ip = _get_client_ip()
+    data = request.get_json(silent=True) or {}
+    identifier = str(data.get('discord_id') or data.get('identifier') or data.get('nick') or '').strip()
+    if not identifier:
+        return jsonify({"ok": False, "error": "Chybí Discord ID nebo přezdívka."}), 400
+    res, code = process_web_auth_discord_dm(identifier, client_ip)
+    if res.get('status') == 'success':
+        return jsonify({"ok": True, "nick": res.get("nick") or ""})
+    return jsonify({"ok": False, "error": res.get('message', 'Chyba')}), code
+
+
+@app.route('/api/auth/discord-dm/verify', methods=['POST'])
+def api_auth_discord_dm_verify():
+    import time as _t
+    data = request.get_json(silent=True) or {}
+    identifier = str(data.get('discord_id') or data.get('identifier') or '').strip()
+    code_in = str(data.get('code') or '').strip()
+    if not identifier or not code_in or _is_reserved_login_token(code_in):
+        return jsonify({"ok": False, "error": "Chybí Discord ID nebo platný ověřovací kód.", "reason": "code"}), 400
+    client_ip = _get_client_ip()
+    user0 = _resolve_discord_dm_user(identifier)
+    if not user0:
+        return jsonify({"ok": False, "error": "Účet jsme nenašli.", "reason": "code"}), 404
+    discord_id = str(user0.get("discord_id"))
+    if not _rate_limit_check(f'discord_dm_verify:{client_ip}:{discord_id}', 10, 300):
+        try:
+            note_mobile_anomaly("discord_dm_verify_rate_limit", f"IP: `{client_ip}`")
+        except Exception:
+            pass
+        return jsonify({"ok": False, "error": "Příliš mnoho pokusů. Zkuste to prosím za chvíli.", "reason": "code"}), 429
+    db = get_db()
+    if not db:
+        return jsonify({"ok": False, "error": "Databáze není dostupná.", "reason": "code"}), 500
+    try:
+        rows = db.table("users").select("*").eq("id", user0.get("id")).execute().data or []
+    except Exception:
+        rows = []
+    if not rows:
+        return jsonify({"ok": False, "error": "Účet jsme nenašli.", "reason": "code"}), 404
+    user = rows[0]
+    expected = str(user.get("login_token") or "").strip()
+    exp = _safe_int(user.get("login_token_expires_at"))
+    fails_key = f"discord:{discord_id}"
+    if not expected or _is_reserved_login_token(expected):
+        return jsonify({"ok": False, "error": "Kód je neplatný nebo již vypršel. Nech si poslat nový.", "reason": "expired"}), 400
+    if exp and _t.time() > exp:
+        try:
+            db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", user.get("id")).execute()
+        except Exception:
+            pass
+        _EMAIL_VERIFY_FAILS.pop(fails_key, None)
+        return jsonify({"ok": False, "error": "Kód vypršel. Nech si poslat nový.", "reason": "expired"}), 400
+    if code_in != expected:
+        fails = _EMAIL_VERIFY_FAILS.get(fails_key, 0) + 1
+        _EMAIL_VERIFY_FAILS[fails_key] = fails
+        if fails >= 5:
+            try:
+                db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", user.get("id")).execute()
+            except Exception:
+                pass
+            _EMAIL_VERIFY_FAILS.pop(fails_key, None)
+            try:
+                note_mobile_anomaly("discord_dm_verify_fails", f"IP: `{client_ip}`")
+            except Exception:
+                pass
+            return jsonify({"ok": False, "error": "Příliš mnoho neplatných pokusů. Nech si poslat nový kód.", "reason": "code"}), 429
+        return jsonify({"ok": False, "error": "Zadaný kód nesouhlasí.", "reason": "code"}), 400
+    if user.get("is_banned") or user.get("is_deleted"):
+        try:
+            db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", user.get("id")).execute()
+        except Exception:
+            pass
+        return jsonify({"ok": False, "error": "Tento účet je zablokovaný nebo smazaný.", "reason": "code"}), 403
+    try:
+        db.table("users").update({"login_token": "", "login_token_expires_at": 0}).eq("id", user.get("id")).execute()
+    except Exception:
+        pass
+    _EMAIL_VERIFY_FAILS.pop(fails_key, None)
+    perm_token = _mint_session_for_user(db, user)
+    resp = jsonify({"ok": True, "name": user.get("nick") or "", "role": user.get("role") or ""})
+    return _apply_web_and_admin_cookies(resp, user, perm_token)
+
+
 @app.route('/api/auth/email/start', methods=['POST'])
 def api_auth_email_start():
     client_ip = _get_client_ip()
@@ -8371,7 +8561,7 @@ def api_ucet_playlog():
             "started_at": st,
             "ended_at": et,
             "minutes": mins,
-            "device": "PC (Windows)",
+            "device": "Mobilní aplikace" if str(r.get("version") or "").startswith("mobilni") else "PC (Windows)",
             "version": r.get("version") or "1.0.0"
         })
 
@@ -8383,7 +8573,7 @@ def api_ucet_playlog():
 
     merged_u_lines = {}
     merged_u_stops = {}
-    if db and user_keys and not EGRESS_SAVE_MODE:
+    if db and user_keys:
         try:
             for x in (db.table("user_stats_lines").select("line_name, play_count").in_("discord_id", user_keys).execute().data or []):
                 ln = x.get("line_name")

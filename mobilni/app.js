@@ -30,6 +30,8 @@ const CONFIG = {
     emailStart: '/api/auth/email/start',
     emailVerify: '/api/auth/email/verify',
     discordStart: '/api/auth/discord/start',
+    discordDmStart: '/api/auth/discord-dm/start',
+    discordDmVerify: '/api/auth/discord-dm/verify',
     discordFinish: '/api/auth/discord/status',
     webSession: '/api/mobilni/me',
     me: '/api/mobilni/me',
