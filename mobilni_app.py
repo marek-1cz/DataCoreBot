@@ -362,6 +362,17 @@ def mobilni_shell_short():
 @mobilni_app_bp.route("/mobilni-app/<path:page>")
 def mobilni_shell(page):
     if page in _SHELL_PAGES:
+        if page == "instalace.html":
+            # instalace (vc. QR ze stranky Mobilni verze) vyzaduje prihlaseny ucet s povolenou roli
+            user, err = _check_mobile_auth()
+            if err:
+                if err[0] == "unauth":
+                    return redirect("/login?next=/mobilni-app/instalace.html")
+                msg = "K instalaci mobilní aplikace je potřeba přihlášený účet Beta tester, Developer nebo Superadmin."
+                render_err = _deps["render_error_page"]
+                if render_err:
+                    return render_err(403, "Nepovolený přístup", msg), 403
+                return Response(msg, status=403, mimetype="text/plain; charset=utf-8")
         curr_dir = os.path.dirname(os.path.abspath(__file__))
         return send_from_directory(os.path.join(curr_dir, "mobilni"), page)
     return Response("Not Found", status=404)
