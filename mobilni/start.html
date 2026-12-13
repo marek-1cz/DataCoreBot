@@ -56,6 +56,13 @@ fetch('/api/mobilni/me', { credentials: 'include' })
     // zablokovaný, aplikace není vypnutá) → rovnou do aplikace, bez přihlašovací
     // obrazovky. Login se tak zobrazí jen při prvním přihlášení na zařízení.
     if (me && me.allowed) location.replace(CONFIG.home);
+    else if (me && (me.error === 'banned' || me.error === 'disabled' || me.error === 'forbidden')) {
+      const note = $('#auto-note');
+      note.hidden = false;
+      note.textContent = me.error === 'banned' ? 'Tvůj účet je zablokovaný.'
+        : me.error === 'disabled' ? 'Mobilní aplikace je momentálně vypnutá správcem.'
+        : 'Tvoje role nemá přístup do mobilní aplikace.';
+    }
   })
   .catch(() => {});
 </script>

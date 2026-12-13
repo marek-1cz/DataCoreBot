@@ -567,7 +567,9 @@ def stranka_mobilni_app():
     user, err = _check_mobile_auth()
     if err:
         if err[0] == "unauth":
-            return redirect("/login?next=/mobilni-app")
+            # Anonymni mobilni navstevnik -> mobilni prihlaseni (ne webovy /login):
+            # po prihlaseni se vrati na start.html, ktery uz rozhodne instalace vs. appka.
+            return redirect("/mobilni-app/prihlaseni.html?zpet=%2Fmobilni-app%2Fstart.html")
         if err[0] == "banned":
             msg = "Tvůj účet je zablokovaný, proto se do mobilní aplikace nemůžeš přihlásit. Pokud si myslíš, že je to chyba, kontaktuj podporu."
         elif err[0] == "disabled":
