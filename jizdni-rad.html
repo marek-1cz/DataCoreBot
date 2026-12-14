@@ -4021,6 +4021,24 @@
       border: 1px solid rgba(56, 214, 255, 0.25);
     }
   </style>
+
+<style id="ois-antislop-shared">
+.ois-nav{border-radius:10px!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:#0d1322!important;border-color:#22304d!important;box-shadow:0 2px 10px rgba(0,0,0,.28)!important}
+.ois-nav a,.nav-pill,.nav-burger{border-radius:8px!important}
+.card,.msheet .mx,.acct-menu,.setpanel{border-radius:12px!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-color-mode="light"] body{background:#f4f6fb!important;color:#0f172a!important}
+html[data-color-mode="light"] .aurora{opacity:.1!important}
+html[data-color-mode="light"] .ois-nav{background:#ffffff!important;border-color:#cbd5e1!important;color:#0f172a!important;box-shadow:0 2px 10px rgba(15,23,42,.08)!important}
+html[data-color-mode="light"] .ois-nav a{color:#0f172a!important}
+html[data-color-mode="light"] .ois-nav a:not(.active):not(.cta):hover{background:#eef2f8!important}
+html[data-color-mode="light"] .ois-nav a.cta{background:#eef2f8!important;color:#0f172a!important;border-color:#cbd5e1!important}
+html[data-color-mode="light"] .nav-pill{background:#eef2f8!important;border-color:#cbd5e1!important;box-shadow:none!important}
+html[data-color-mode="light"] .nav-burger{background:#eef2f8!important;color:#0f172a!important;border-color:#cbd5e1!important}
+html[data-color-mode="light"] .msheet{background:#f4f6fb!important}
+html[data-color-mode="light"] .mx{background:#ffffff!important;border-color:#cbd5e1!important;color:#0f172a!important}
+html[data-color-mode="light"] .card{background:#ffffff!important;border-color:#cbd5e1!important;color:#0f172a!important;box-shadow:0 2px 10px rgba(15,23,42,.06)!important}
+</style>
+
 </head>
 
 <body data-page="jr">
@@ -4059,41 +4077,24 @@
       class="d"></span><span class="e"></span></div>
 
   <!-- ================= HORNÍ SKLENĚNÝ PANEL ================= -->
-  <div class="ois-nav" role="navigation" aria-label="Hlavní navigace"><span class="nav-pill"
-      aria-hidden="true"></span><span class="nav-arr l" aria-hidden="true"><i>‹</i></span>
-    <a class="logo" href="/"><img src="/static/img/datacorebot_pf-lepsi.png" alt="">OIS IDPK</a>
-    <a href="/" data-r="home">Domů</a>
-    <a href="/#/download" data-r="download">Download</a>
-    <a href="/#/team" data-r="team">Náš tým</a>
-    <a href="/#/stats" data-r="stats">Statistiky</a>
-    <a href="/#/supporters" data-r="supporters">Podporovatelé</a>
-    <a href="/#/provoz" data-r="provoz">Provoz IDPK</a>
-    <a href="/mapa">Interaktivní mapa IDPK</a>
-    <a href="/led-panel">LED Panel Simulátor</a>
-    <a href="/podpora" data-r="podpora" style="color:var(--cyan);"><svg viewBox="0 0 24 24"
-        style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;vertical-align:-3px;margin-right:4px;display:inline-block;">
-        <circle cx="12" cy="12" r="9" />
-        <circle cx="12" cy="12" r="4" />
-        <path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54" />
-      </svg>Podpora / Hlášení</a>
-    <a class="cta" href="/#/demo" data-r="demo">Demo verze</a>
-    <span class="nav-arr r" aria-hidden="true"><i>›</i></span>
-    <button class="gearbtn" id="setBtn" type="button" aria-label="Nastavení" aria-haspopup="dialog"><svg
-        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"
-        aria-hidden="true">
-        <path
-          d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z" />
-        <circle cx="12" cy="12" r="3.1" />
-      </svg></button>
-    <button class="acct" id="acctBtn" type="button" aria-label="Účet" aria-haspopup="true" aria-expanded="false"><span
-        class="av" id="acctAv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          style="width:20px;height:20px;">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg></span><span class="an" id="acctName" hidden></span></button>
-    <button class="nav-burger" id="navBurger" type="button" aria-expanded="false" aria-controls="menuSheet"><span
-        id="navLabel">Domů</span><span class="nb-ico" aria-hidden="true"><i></i><i></i></span></button>
-  </div>
+  <div class="ois-nav" role="navigation" aria-label="Hlavní navigace"><span class="nav-pill" aria-hidden="true"></span><span class="nav-arr l" aria-hidden="true"><i>‹</i></span>
+  <a class="logo" href="/" data-r="home"><img src="/static/img/datacorebot_pf-lepsi.png" alt="">OIS IDPK</a>
+  <a href="/" data-r="home">Domů</a>
+  <a href="/download" data-r="download">Download</a>
+  <a href="/mobile" data-r="mobile">Mobilní verze</a>
+  <a href="/team" data-r="team">Náš tým</a>
+  <a href="/stats" data-r="stats">Statistiky</a>
+  <a href="/supporters" data-r="supporters">Podporovatelé</a>
+  <a href="/provoz" data-r="provoz">Provoz IDPK</a>
+  <a href="/mapa">Interaktivní mapa IDPK</a>
+  <a href="/led-panel">LED Panel Simulátor</a>
+  <a href="/podpora" target="_blank" style="color:var(--cyan);"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;vertical-align:-3px;margin-right:4px;display:inline-block;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54"/></svg>Podpora / Hlášení</a>
+  <a class="cta" href="/demo" data-r="demo">Demo verze</a>
+  <span class="nav-arr r" aria-hidden="true"><i>›</i></span>
+  <button class="gearbtn" id="setBtn" type="button" aria-label="Nastavení" aria-haspopup="dialog" onclick="location.href='/#set'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
+  <button class="acct" id="acctBtn" type="button" aria-label="Účet" aria-haspopup="true" aria-expanded="false"><span class="av" id="acctAv"><svg viewBox="0 0 48 48"><use href="#ic-user" width="48" height="48"/></svg></span><span class="an" id="acctName" hidden></span></button>
+  <button class="nav-burger" id="navBurger" type="button" aria-expanded="false" aria-controls="menuSheet"><span id="navLabel">Menu</span><span class="nb-ico" aria-hidden="true"><i></i><i></i></span></button>
+</div>
 
   <div class="acct-menu" id="acctMenu" hidden role="menu">
     <div class="am-head"><span class="av big" id="acctAv2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -4109,19 +4110,35 @@
     <button type="button" id="acctOut">Odhlásit se</button>
   </div>
 
-  <div class="msheet" id="menuSheet" role="dialog" aria-label="Menu stránek">
-    <a href="/" data-r="home">Domů</a>
-    <a href="/#/download" data-r="download">Download</a>
-    <a href="/#/team" data-r="team">Náš tým</a>
-    <a href="/#/stats" data-r="stats">Statistiky</a>
-    <a href="/#/supporters" data-r="supporters">Podporovatelé</a>
-    <a href="/#/provoz" data-r="provoz">Provoz IDPK</a>
-    <a href="/mapa">Interaktivní mapa IDPK</a>
-    <a href="/led-panel">LED Panel Simulátor</a>
-    <a href="/podpora" data-r="podpora" style="color:var(--cyan);">Podpora / Hlášení chyb</a>
-    <a href="/soukromi" data-r="soukromi">Ochrana soukromí & GDPR</a>
-    <a href="/ucet">Můj účet</a>
-  </div>
+  <div class="msheet" id="menuSheet" aria-hidden="true"><div class="mstack">
+    <a class="mx lead" style="--i:0" href="/download" data-r="download" aria-label="Download">
+      <span class="mtx"><small>Software</small><b>Download</b></span>
+      <span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span>
+    </a>
+    <a class="mx lead" style="--i:1" href="/mobile" data-r="mobile" aria-label="Mobilní verze">
+      <span class="mtx"><small>Aplikace</small><b>Mobilní verze</b></span>
+      <span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span>
+    </a>
+    <div class="mrow2">
+      <a class="mx mid" style="--i:1" href="/" data-r="home" aria-label="Domů"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-home" width="48" height="48"/></svg></span><b>Domů</b></a>
+      <a class="mx mid" style="--i:2" href="/supporters" data-r="supporters" aria-label="Podporovatelé"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-star" width="48" height="48"/></svg></span><b>Podporovatelé</b></a>
+    </div>
+    <div class="mrow2">
+      <a class="mx mid" style="--i:3" href="/provoz" data-r="provoz" aria-label="Provoz IDPK"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-light" width="48" height="48"/></svg></span><b>Provoz IDPK</b></a>
+      <a class="mx mid" style="--i:4" href="/mapa" aria-label="Interaktivní mapa IDPK"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-map" width="48" height="48"/></svg></span><b>Interaktivní mapa</b></a>
+    </div>
+    <div class="mrow3">
+      <a class="mx sm" style="--i:4" href="/team" data-r="team" aria-label="Náš tým"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-team" width="48" height="48"/></svg></span><b>Tým</b></a>
+      <a class="mx sm" style="--i:5" href="/stats" data-r="stats" aria-label="Statistiky"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-stats" width="48" height="48"/></svg></span><b>Statistiky</b></a>
+      <a class="mx sm" style="--i:6" href="/led-panel" aria-label="LED Panel Simulátor"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-led" width="48" height="48"/></svg></span><b>LED panel</b></a>
+      <button class="mx sm" style="--i:7" id="setBtnM" type="button" aria-haspopup="dialog" aria-label="Nastavení" onclick="location.href='/#set'"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></span><b>Nastavení</b></button>
+    </div>
+    <a class="mx demo" style="--i:8" href="/demo" data-r="demo" aria-label="Demo verze"><span class="dot"></span><b>Demo verze</b><span class="go s"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span></a>
+    <a class="mx lead" style="--i:9; background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.35); margin-top: 6px;" href="/podpora" target="_blank" aria-label="Podpora a hlášení chyb">
+      <span class="mtx"><small style="color:var(--cyan);">Centrální podpora</small><b style="color:var(--text);"><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px;margin-right:6px;display:inline-block;stroke:currentColor;fill:none;stroke-width:2;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54"/></svg>Nahlásit chybu / Dotaz</b></span>
+      <span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span>
+    </a>
+  </div></div>
   <div id="ois-notices" aria-live="polite" role="region" aria-label="Oznámení"></div>
 
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -5772,6 +5789,27 @@
       })();
     })();
   </script>
+
+
+<script>
+(function(){
+  try{
+    var m=localStorage.getItem('ois-color-mode')||'auto';
+    var sysLight=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches;
+    var isLight=(m==='light')||(m==='auto'&&sysLight);
+    document.documentElement.setAttribute('data-color-mode', isLight?'light':'dark');
+    var lang=localStorage.getItem('ois-lang')||'cs';
+    document.documentElement.lang=lang;
+    if(lang==='en'){
+      var map={'home':'Home','download':'Download','mobile':'Mobile app','team':'Our team','stats':'Statistics','supporters':'Supporters','provoz':'IDPK Live','demo':'Demo version'};
+      document.querySelectorAll('.ois-nav a[data-r]:not(.logo)').forEach(function(a){if(map[a.dataset.r])a.textContent=map[a.dataset.r]});
+      var ma=document.querySelector('.ois-nav a[href="/mapa"]');if(ma)ma.textContent='Interactive IDPK Map';
+      var la=document.querySelector('.ois-nav a[href="/led-panel"]');if(la)la.textContent='LED Panel Simulator';
+      var sa=document.querySelector('.ois-nav a[href="/podpora"]');if(sa){var svg=sa.querySelector('svg');sa.textContent='Support / Report';if(svg)sa.prepend(svg)}
+    }
+  }catch(e){}
+})();
+</script>
 
 </body>
 
