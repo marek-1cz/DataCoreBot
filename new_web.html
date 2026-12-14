@@ -1124,13 +1124,11 @@ html.perf-low #scrollbar,html.perf-min #scrollbar{display:none}
 
 /* ===== v20: nastavení ===== */
 
-.cmdbtn{order:96;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--glass-border);background:rgba(255,255,255,.05);color:var(--muted);font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;flex:none;margin-left:4px;transition:background .25s,color .25s,border-color .25s}
-.cmdbtn svg{width:14px;height:14px;opacity:.85}
-.cmdbtn kbd{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:.72rem;padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.08);color:var(--text)}
-.cmdbtn:hover{background:rgba(255,255,255,.11);color:#fff;border-color:rgba(56,214,255,.35)}
-html[data-color-mode="light"] .cmdbtn{background:rgba(15,23,42,.05);color:var(--muted);border-color:rgba(15,23,42,.12)}
-html[data-color-mode="light"] .cmdbtn kbd{background:rgba(15,23,42,.08);color:var(--text)}
-html[data-color-mode="light"] .cmdbtn:hover{background:rgba(15,23,42,.1);color:var(--text)}
+.cmdbtn{order:96;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.06);color:var(--muted);cursor:pointer;flex:none;margin-left:4px;transition:background .25s,color .25s}
+.cmdbtn svg{width:16px;height:16px}
+.cmdbtn:hover{background:rgba(255,255,255,.13);color:#fff}
+html[data-color-mode="light"] .cmdbtn{background:rgba(15,23,42,.06);color:var(--muted)}
+html[data-color-mode="light"] .cmdbtn:hover{background:rgba(15,23,42,.12);color:var(--text)}
 @media(max-width:1240px){.cmdbtn{display:none!important}}
 
 .gearbtn{display:none}
@@ -1701,7 +1699,6 @@ body.mob-device .mob-qrbox{display:none}
 <!-- ================= HORNÍ PANEL ================= -->
 <div class="ois-nav" role="navigation" aria-label="Hlavní navigace"><span class="nav-pill" aria-hidden="true"></span><span class="nav-arr l" aria-hidden="true"><i>‹</i></span>
   <a class="logo" href="#/" data-r="home"><img src="/static/img/datacorebot_pf-lepsi.png" alt="">OIS IDPK</a>
-  <a href="#/" data-r="home">Domů</a>
   <a href="/download" data-r="download">Download</a>
   <a href="/mobile" data-r="mobile">Mobilní verze</a>
   <a href="/team" data-r="team">Náš tým</a>
@@ -1709,11 +1706,10 @@ body.mob-device .mob-qrbox{display:none}
   <a href="/supporters" data-r="supporters">Podporovatelé</a>
   <a href="/provoz" data-r="provoz">Provoz IDPK</a>
   <a href="/mapa">Interaktivní mapa IDPK</a>
-  <a href="/led-panel">LED Panel Simulátor</a>
-  <a href="/podpora" target="_blank" style="color:var(--cyan);"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;vertical-align:-3px;margin-right:4px;display:inline-block;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54"/></svg>Podpora / Hlášení</a>
+  <a href="/podpora" target="_blank" style="color:var(--text);"><svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:var(--cyan);fill:none;stroke-width:2;vertical-align:-2.5px;margin-right:5px;display:inline-block;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54"/></svg>Podpora</a>
   <a class="cta" href="/demo" data-r="demo">Demo verze</a>
   <span class="nav-arr r" aria-hidden="true"><i>›</i></span>
-  <button class="cmdbtn" id="cmdBtn" type="button" aria-label="Paleta příkazů (Ctrl+K)" title="Rychlé hledání a příkazy (Ctrl+K)" onclick="document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><kbd>Ctrl+K</kbd></button>
+  <button class="cmdbtn" id="cmdBtn" type="button" aria-label="Hledat (Ctrl+K)" title="Rychlé hledání a příkazy (Ctrl+K)" onclick="document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
   <button class="gearbtn" id="setBtn" type="button" aria-label="Nastavení" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
   <button class="acct" id="acctBtn" type="button" aria-label="Účet" aria-haspopup="true" aria-expanded="false"><span class="av" id="acctAv"><svg viewBox="0 0 48 48"><use href="#ic-user" width="48" height="48"/></svg></span><span class="an" id="acctName" hidden></span></button>
   <button class="nav-burger" id="navBurger" type="button" aria-expanded="false" aria-controls="menuSheet"><span id="navLabel">Domů</span><span class="nb-ico" aria-hidden="true"><i></i><i></i></span></button>
@@ -1728,6 +1724,7 @@ body.mob-device .mob-qrbox{display:none}
   <a href="/ucet" id="acctLink" role="menuitem">Můj účet a historie</a>
   <a href="#/stats" id="acctStatsLink" role="menuitem">Moje statistiky</a>
   <a href="#/download" role="menuitem">Stáhnout Launcher</a>
+  <button type="button" role="menuitem" onclick="document.getElementById('acctMenu').hidden=true;document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}))">🔍 Rychlé hledání (Ctrl+K)</button>
   <button type="button" id="acctOut" role="menuitem">Odhlásit se</button>
 </div>
 <div class="swipehint l" id="shL" aria-hidden="true"><span>‹</span><b></b></div><div class="swipehint r" id="shR" aria-hidden="true"><b></b><span>›</span></div>
@@ -2010,6 +2007,20 @@ body.mob-device .mob-qrbox{display:none}
       <details><summary>Odkud jsou data na mapě?</summary><p>Jde o aktuální polohy autobusů IDPK s jízdními řády z Inflow. Stránka není oficiálním webem IDPK a data nemusí být zcela přesná, slouží pouze jako orientační přehled.</p></details>
       <details><summary>Chybí mi moje oblíbená linka. Co teď?</summary><p>Vyhledejte ji výše v části Linky v aplikaci. Pokud v seznamu není, napište nám na <a href="https://discord.gg/vmTagbC9mF">Discordu</a>.</p></details>
       <details><summary>Kdo za projektem stojí?</summary><p>Zakladatel marekk_czz a spoluzakladatel HynekBus. Více informací najdete na stránce <a href="#/team">Náš tým</a>.</p></details>
+    </div>
+  </div>
+</section>
+
+
+<section>
+  <div class="wrap">
+    <div class="card reveal" style="display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap">
+      <div>
+        <span class="kicker" style="margin-bottom:8px">Online nástroj</span>
+        <h3 style="font-size:1.5rem;margin-bottom:6px">LED Panel Simulátor</h3>
+        <p style="max-width:560px">Vyzkoušejte si venkovní i vnitřní LED panel autobusu přímo v prohlížeči. Nastavte si vlastní číslo linky, cílovou stanici nebo testovací režim.</p>
+      </div>
+      <a class="btn main" href="/led-panel">Otevřít LED simulátor →</a>
     </div>
   </div>
 </section>
@@ -4789,7 +4800,12 @@ const OIS_SET=(function(){
     "Interaktivní mapa": "Interactive Map",
     "LED Panel Simulátor": "LED Panel Simulator",
     "LED panel": "LED Panel",
+    "Podpora": "Support",
     "Podpora / Hlášení": "Support / Report",
+    "🔍 Rychlé hledání (Ctrl+K)": "🔍 Quick Search (Ctrl+K)",
+    "Online nástroj": "Online Tool",
+    "Vyzkoušejte si venkovní i vnitřní LED panel autobusu přímo v prohlížeči. Nastavte si vlastní číslo linky, cílovou stanici nebo testovací režim.": "Try the exterior and interior bus LED display right in your browser. Set a custom line number, destination, or test mode.",
+    "Otevřít LED simulátor →": "Open LED Simulator →",
     "Demo verze": "Demo Version",
     "Tým": "Team",
     "Aplikace": "Mobile App",
