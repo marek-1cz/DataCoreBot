@@ -11,7 +11,7 @@
 <script>
 (function(){
   try{
-    var m=localStorage.getItem('ois-color-mode')||'default';
+    var m=localStorage.getItem('ois-color-mode')||'default';if(m==='auto'){m='default';localStorage.setItem('ois-color-mode','default');}
     if(m!=='default'&&m!=='dark'&&m!=='light')m='default';
     document.documentElement.setAttribute('data-color-mode', m);
     var lang=localStorage.getItem('ois-lang')||'cs';
@@ -178,6 +178,33 @@ h2{font-size:clamp(2rem,5vw,3.3rem);margin-bottom:16px}
 .aurora .d{width:30vw;height:30vw;right:5vw;bottom:-10vw;background:rgba(53,208,127,.07)}
 .aurora .e{width:28vw;height:28vw;left:2vw;top:55vh;background:rgba(255,201,51,.05)}
 @keyframes drift{to{transform:translate(6vw,4vh)}}
+
+
+/* Koyeb / Linear feel: jemná technická mřížka v pozadí + tenké oddělovače sekcí */
+.aurora::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);
+  background-size:56px 56px;
+  -webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 18%,#000 20%,transparent 85%);
+  mask-image:radial-gradient(ellipse 80% 60% at 50% 18%,#000 20%,transparent 85%);
+}
+html[data-color-mode="light"] .aurora::after{
+  background-image:linear-gradient(rgba(15,23,42,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(15,23,42,.045) 1px,transparent 1px);
+}
+main.page > section + section{
+  border-top:1px solid rgba(255,255,255,.055);
+}
+html[data-color-mode="light"] main.page > section + section{
+  border-top-color:rgba(15,23,42,.07);
+}
+.card::after{
+  content:"";position:absolute;left:12%;right:12%;top:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);
+}
+html[data-color-mode="light"] .card::after{
+  background:linear-gradient(90deg,transparent,rgba(15,23,42,.12),transparent);
+}
+.stat b,.st-v,.num,[data-num]{font-variant-numeric:tabular-nums}
 
 /* ============ HORNÍ SKLENĚNÝ PANEL ============ */
 .ois-nav{
