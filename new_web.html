@@ -3989,10 +3989,10 @@ let currentPage=null,swapTimer=null,navTimer=null;
 
 /* skleněná pilulka se plynule přesune pod vybranou položku */
 function movePill(key,instant){
-  const a=navEl.querySelector('a[data-r="'+key+'"]:not(.logo)');
+  const a=navEl.querySelector('a[data-r="'+key+'"]:not(.logo)')||navEl.querySelector('a[data-r="'+key+'"]');
   if(!a)return;
   document.querySelectorAll('.ois-nav a').forEach(x=>x.classList.toggle('active',x===a));
-  const lb=document.getElementById('navLabel');if(lb)lb.textContent=a.textContent.trim();
+  const lb=document.getElementById('navLabel');if(lb)lb.textContent=a.classList.contains('logo')?(document.documentElement.lang==='en'?'Home':'Domů'):a.textContent.trim();
   document.querySelectorAll('.msheet .mt').forEach(x=>x.classList.toggle('on',x.dataset.r===key));
   if(instant)pill.classList.add('still');
   pill.style.width=a.offsetWidth+'px';pill.style.height=a.offsetHeight+'px';
