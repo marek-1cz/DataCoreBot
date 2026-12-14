@@ -79,8 +79,78 @@ Mobilní verze desktopové palubní aplikace OIS IDPK. PWA servírovaná z Flask
 - Poslední spuštění v dashboardu
 - Chybové hlášení jedním ťukem
 
-## Ověření
-- `python -m py_compile mobilni_app.py jr_api.py main.py`
-- `node --check mobilni/app.js`
-- Flask sondy: `_mobile_download_guard`, auto-login stavy, fingerprint cache, security scan.
-- Živé sondy: `/mobilni-app/sw.js` (v9), `/mobilni-app/zvuky/*` (401 anonymně), `/api/jr/line?id=...` (200).
+## Provoz a infrastruktura
+- Produkce: Koyeb `https://datacorebot.koyeb.app`, auto-deploy z `main` branch GitHubu (cca 1 minuta po pushi).
+- Repo: `https://github.com/marek-1cz/DataCoreBot.git`.
+- Lokální vývoj: Flask + Discord bot v jednom procesu (`main.py`), port dle env (default 5000/8080).
+- Python 3.11, venv v `DataCoreBot/.venv`, Windows PowerShell 5.1.
+- Ignorované soubory (necommitovat): `d1_budget.json`, `turso_budget.json`, `summary_backup.json`, `launcher-prihlaseni.html`, `.kilocode/`, runtime DB (`mobilni_activity.db`, `mobilni_errors.db`, `gtfs_stops_idpk.db`).
+
+## Proměnné prostředí (tajné — nikdy necommitovat)
+- `DISCORD_TOKEN` — token Discord bota (povinný pro DM a anomaly reporty).
+- `GITHUB_REPOSITORY` — default `marek-1cz/DataCoreBot` (pro GTFS release URL).
+- `DISCORD_GUILD_ID`, `ADMIN_BYPASS_*`, `DATABASE_URL`/`TURSO_*`/`SUPABASE_*` — dle main.py.
+- `KOYEB_*` — deploy config.
+
+## Databáze a schéma
+- `gtfs_stops_idpk.db` (SQLite, read-only URI): tabulky `stops`, `routes`, `trips`, `stop_times`, `calendar`, `calendar_dates`. 518 tras, 2580 zastávek, 9051 spojů, 135164 stop_times.
+- `mobilni_activity.db`: `mobile_activity(user_key TEXT PRIMARY KEY, nick TEXT, last_seen TEXT)`. Klíče: discord_id / id / app_id. Throttle 60s.
+- `mobilni_errors.db`: `client_errors(id, nick, role, kind, detail, url, line_short, ua, created_at)`.
+- `users` (Supabase/Turso): `login_token`, `login_token_expires_at`, `last_active`, `is_online`, `launch_count`, `total_time`, `role`, `is_banned`, `is_deleted`, `discord_id`, `email`.
+- `.current_gtfs_version` — tag posledního staženého releasu.
+
+## Skripty a nástroje (v `C:\Users\marek\AppData\Local\Temp\kilo\`)
+- `gen_routes_index.py` / `gen_routes_index2.py` — generuje `gtfs_routes_index.json` z aktuální DB (spouštět při novém GTFS releasu).
+- `check_js_all.py` — kontrola JS syntaxe všech souborů.
+- `test_autologin.py`, `test_security_scan.py`, `test_fp_cache.py`, `test_stale_id.py`, `test_trips_days.py`, `test_jr_cold2.py`, `test_desktop_cache.py`, `test_fonts.py`, `test_qr_loop.py` — Flask sondy.
+- `make_shots.py`, `process_shots.py` — generování WEBP screenshotů (Chrome 412×880 scale 2, seed jízdy linky 736).
+- `rewrite_random.py` — přepis random trip logiky.
+- `live_gtfs_check.py`, `live_gtfs_line_check.py` — živé sondy.
+
+## Interní detaily implementace
+- `_parse_desktop_line_file()` parsuje `.txt` linky; fuzzy match trip stops (bez diakritiky, expanze zkratek, min. 2 shodné tokeny, práh 0.45).
+- `_interp_trip_times()` interpoluje chybějící časy zastávek.
+- `_gtfs_zone_map()` čte zóny ze stop tabulky (read-only).
+- `_resolve_line_route_ids()` řeší zastaralá route_id přes raw_short z indexu.
+- `_resolve_discord_dm_user()` hledá uživatele podle Discord ID / přezdívky / app_id.
+- `_mint_session_for_user()`, `_apply_web_and_admin_cookies()` — mint session po Discord DM verify.
+- `_invalidate_session_cache(user_id=...)` — okamžitá revokace při BANu.
+- `_record_mobile_activity()` — throttle 60s, zápis do SQLite.
+- `_track_anomaly()` — okno 300s, práh 30/60, report 1×/900s přes Discord `send_log`.
+- `_mobile_security_headers()` — CSP s `unsafe-inline` (nutné pro inline JS), font-src self data.
+
+## Známé omezení a TODO
+- Font panelu: Android bez Windows Bahnschrift; fallback Barlow Condensed (webfont subset woff2).
+- Launcher SHA-256: server neposílá `sha256`/`size`/`filename` v `/api/web/download-status`; setting `launcher_sha256` nenalezen; Content-Length jen když upstream. Týká se jen PC verze.
+- Discord DM frontend (`mobilni/prihlaseni.html` sekce `v-discord`) je zatím mock — backend hotový, frontend needělán.
+- Propojení web+mobil+desktop: `/api/mobilni/me` má app_key/email, ale mobilní `app_ping`/`submit_stats` se stejným `trip_uid` jako desktop ještě nedodělané; playlog zařízení z verze relace (mobilni vs PC).
+- Perzistentní zápis stats linek/zastávek do Turso/Supabase i při ochraně D1 (local_record_stats jen lokální DB).
+- Auto-login v `start.html`/`prihlaseni.html` edity hotové, ale neověřené proti všem stavům (částečně otestováno).
+- GTFS mojibake: `route_long_name` v DB je v Windows-1250 (např. `St��bro`), ale zobrazuje se OK v UI díky UTF-8? Ověřit na živo.
+- Screenshoty na `/mobile` jsou zatím placeholder WEBP; uživatel si udělá vlastní (snadno vyměnitelné 1:1).
+- Otázka „aktualizuje se to po pushi na GitHub samo po minutě?“ — Koyeb auto-deploy + SW network-first + bump verze (v9). Odpověď: ano, cca 1 minuta.
+
+## Návrhy vylepšení pro agenta
+1. Implementovat Discord DM frontend v `mobilni/prihlaseni.html` (formulář Discord ID/přezdívka, endpointy, resend dle flow `discord_dm`).
+2. Dodělat mobilní `app_ping` (start/ping/stop) + `submit_stats` se stejným `trip_uid` jako desktop → sdílené statistiky.
+3. Playlog zařízení z verze relace (mobilni vs PC) místo natvrdo `PC (Windows)`.
+4. Zrušit EGRESS gate pro cloud user stats, perzistentní zápis do Turso/Supabase i při ochraně D1.
+5. Opravit mojibake v `route_long_name` (encoding při importu GTFS).
+6. Přidat endpoint `/api/web/download-status` s `sha256`/`size`/`filename` pro launcher.
+7. Bahnschrift webfont: sjednotit data URI (Barlow 700) vs Barlow Condensed (woff2).
+8. Přidat offline fallback pro GTFS data (cache posledního známého seznamu linek).
+9. Přidat testy pro gesta (unit testy v JS).
+10. Přidat Sentry/error tracking místo vlastního client-log.
+
+## Příkazy pro agenta
+- Kompilace: `python -m py_compile mobilni_app.py jr_api.py main.py`
+- JS check: `node --check mobilni/app.js`
+- Flask sondy: spusť skripty v `C:\Users\marek\AppData\Local\Temp\kilo\test_*.py`
+- Sync appky: `Copy-Item -LiteralPath "C:\Users\marek\Desktop\testa\DataCoreBot\mobilni_app.html" -Destination "C:\Users\marek\Desktop\testa\DataCoreBot\mobilni\mobilni_app.html" -Force`
+- Commit: `git add -- <soubory>; git commit -m "..."; git push`
+- Nikdy necommitovat: `d1_budget.json`, `turso_budget.json`, `summary_backup.json`, `launcher-prihlaseni.html`, `.kilocode/`, runtime DB.
+
+## Kontakt a podpora
+- Web podpora: `https://datacorebot.koyeb.app/podpora`
+- Repo: `https://github.com/marek-1cz/DataCoreBot.git`
+
