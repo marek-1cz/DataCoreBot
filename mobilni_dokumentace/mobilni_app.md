@@ -154,3 +154,29 @@ Mobilní verze desktopové palubní aplikace OIS IDPK. PWA servírovaná z Flask
 - Web podpora: `https://datacorebot.koyeb.app/podpora`
 - Repo: `https://github.com/marek-1cz/DataCoreBot.git`
 
+
+## Zdrojové soubory v této složce (pro agenta)
+- `mobilni_app.py` — Flask blueprint, routy, auth, cache, DB, bezpečnost, SW.
+- `mobilni_app.html` — kanonická aplikace (zdroj pravdy). Kopie v `mobilni/mobilni_app.html` musí být synchronní.
+- `jr_api.py` — GTFS cache, search, get_line, get_trips.
+- `main_mobile_sections.py` — extrahované mobilní sekce z `main.py` (app_ping, submit_stats, discord_dm, /mobile, _get_user_app_keys).
+- `mobilni/` — shell stránky + app.css + app.js.
+- `static_fonts/`, `static_img/` — fonty a ikony/screenshoty.
+- `gtfs_routes_index.json` — statický index tras (251+).
+- Skripty `test_*.py`, `check_*.py`, `gen_*.py`, `live_*.py`, `make_shots.py`, `process_shots.py`, `rewrite_random.py`.
+
+## Instrukce pro agenta
+1. Před úpravou čti vždy kanonický `mobilni_app.html`, pak edituj, pak synchronizuj kopii `mobilni/mobilni_app.html` přes Copy-Item.
+2. Po každé úpravě: `python -m py_compile mobilni_app.py jr_api.py` a `node --check mobilni/app.js` (pokud existuje).
+3. Flask sondy v této složce spouštěj s venv pythonem, upravuj cesty k DataCoreBot rootu (sys.path.insert).
+4. Commituj jen zamýšlené soubory; nikdy `d1_budget.json`, `turso_budget.json`, `summary_backup.json`, `launcher-prihlaseni.html`, `.kilocode/`, runtime DB.
+5. Po pushi ověř živě na `https://datacorebot.koyeb.app` (redeploy cca 1 min).
+6. Při novém GTFS releasu spusť `gen_routes_index2.py` a commitni nový `gtfs_routes_index.json`.
+7. Neupravuj cizí části skriptů bez potvrzení; komunikuj česky a stručně.
+8. Bezpečnost: zvuky a linky vyžadují přihlášení; API odpovědi SW nekešuje; path traversal vrací 404.
+
+## Ověření
+- `python -m py_compile mobilni_app.py jr_api.py main.py`
+- `node --check mobilni/app.js`
+- Flask sondy: `_mobile_download_guard`, auto-login stavy, fingerprint cache, security scan.
+- Živé sondy: `/mobilni-app/sw.js` (v9), `/mobilni-app/zvuky/*` (401 anonymně), `/api/jr/line?id=...` (200).

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03568a">
+<link rel="manifest" href="/mobilni-app/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/static/img/ois_mobil_180.png">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/mobilni-app/sw.js',{scope:'/mobilni-app'}).catch(function(){});}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<title>OIS IDPK · Chyba</title>
+<link rel="stylesheet" href="app.css">
+<!--
+  CHYBOVÁ STRÁNKA. Adresa: chyba.html?kod=404|403|500|offline [&zpet=adresa pro „Zkusit znovu“]
+  • offline: stránka sama sleduje připojení a po jeho návratu pokračuje na „zpet“.
+  • Technické podrobnosti (kód, adresa, čas) jdou zkopírovat a poslat podpoře.
+  • Vhodné i jako offline záložní stránka service workeru.
+-->
+<style>
+.code{display:flex;gap:6px;margin:4px 0 6px}
+.code span{display:grid;place-items:center;width:64px;height:92px;background:var(--y);color:var(--yi);border-radius:10px;font-weight:700;font-size:78px;line-height:1;padding-bottom:6px;animation:flip .6s var(--ease) both}
+.code span:nth-child(2){animation-delay:.08s}.code span:nth-child(3){animation-delay:.16s}
+@keyframes flip{from{transform:rotateX(90deg);opacity:0}}
+.code.word span{width:auto;padding:0 16px 6px;font-size:52px;height:80px;letter-spacing:.06em;text-transform:uppercase}
+.sig{display:flex;align-items:flex-end;gap:7px;height:92px;margin:4px 0 6px}
+.sig i{width:22px;border-radius:4px;background:var(--y);animation:bar 1.6s infinite both}
+.sig i:nth-child(1){height:24px}.sig i:nth-child(2){height:44px;animation-delay:.18s}.sig i:nth-child(3){height:66px;animation-delay:.36s}.sig i:nth-child(4){height:88px;animation-delay:.54s}
+@keyframes bar{0%,12%{opacity:.18}30%,70%{opacity:1}100%{opacity:.18}}
+.sig.on i{animation:none;opacity:1}
+.det{margin-top:6px}
+.det summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:19px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+.det summary::-webkit-details-marker{display:none}
+.det summary::after{content:"+";margin-left:10px;font-size:26px;line-height:1;transition:transform .25s var(--ease)}
+.det[open] summary::after{transform:rotate(45deg)}
+.det pre{font:inherit;font-size:18px;line-height:1.35;white-space:pre-wrap;word-break:break-all;background:var(--bg2);border-radius:10px;padding:12px 14px;color:var(--soft)}
+.stack{display:grid;gap:14px}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="brand"><span class="word">OIS IDPK</span><span class="tag" id="tag">Chyba</span></header>
+  <div class="grow"></div>
+  <div data-rise>
+    <div id="vis"></div>
+    <h1 class="h1" id="h">Něco se pokazilo</h1>
+    <div class="sp2"></div>
+    <p class="lead" id="p">Zkus to prosím znovu.</p>
+    <div class="sp1"></div>
+    <p class="msg" id="live" role="status" aria-live="polite"></p>
+  </div>
+  <div class="grow"></div>
+  <div class="stack">
+    <button class="btn" id="retry" type="button"><span data-i="retry"></span>Zkusit znovu</button>
+    <a class="btn line sm" id="home" href="/mobilni-app/start.html"><span data-i="home"></span>Na začátek</a>
+  </div>
+  <details class="det"><summary>Technické podrobnosti</summary><pre id="tech"></pre><button class="link" id="copy" type="button">Zkopírovat</button></details>
+</main>
+<script src="app.js"></script>
+<script>
+const MAP = {
+  '404': { tag: 'Nenalezeno', h: 'Tady nic není', p: 'Tuhle stránku jsme nenašli. Možná je odkaz starý nebo byla přesunuta.' },
+  '403': { tag: 'Zakázáno', h: 'Sem nemáš přístup', p: 'K této části aplikace nemáš oprávnění. Pokud si myslíš, že je to chyba, napiš nám.' },
+  '500': { tag: 'Chyba serveru', h: 'Chyba na naší straně', p: 'Server má potíže. Není to tvoje vina. Zkus to prosím za chvíli.' },
+  'offline': { tag: 'Offline', h: 'Jsi bez připojení', p: 'Aplikace potřebuje internet. Jakmile se připojení vrátí, pokračuje sama.' },
+};
+const kod = (OIS.param('kod') || '500').toLowerCase();
+const m = MAP[kod] || { tag: 'Chyba', h: 'Něco se pokazilo', p: 'Zkus to prosím znovu.' };
+const back = OIS.param('zpet') || CONFIG.start;
+document.title = 'OIS IDPK · ' + m.tag;
+$('#tag').textContent = m.tag; $('#h').textContent = m.h; $('#p').textContent = m.p;
+$('#vis').innerHTML = kod === 'offline'
+  ? '<div class="sig" id="sig" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
+  : '<div class="code' + (/^\d+$/.test(kod) ? '' : ' word') + '" aria-label="Kód chyby ' + kod + '">' + (/^\d+$/.test(kod) ? kod.split('').map((c) => '<span>' + c + '</span>').join('') : '<span>' + kod + '</span>') + '</div>';
+$('#home').href = CONFIG.start;
+$('#tech').textContent = ['Kód: ' + kod, 'Stránka: ' + (OIS.param('url') || document.referrer || '—'), 'Čas: ' + new Date().toLocaleString('cs-CZ'), 'Zařízení: ' + navigator.userAgent.slice(0, 90)].join('\n');
+$('#copy').onclick = async () => { try { await navigator.clipboard.writeText($('#tech').textContent); $('#copy').textContent = 'Zkopírováno'; } catch (_) {} };
+const retry = () => { if (!navigator.onLine) { $('#live').className = 'msg err'; $('#live').textContent = 'Pořád jsi offline.'; return; } location.href = back; };
+$('#retry').onclick = retry;
+if (kod === 'offline') {
+  $('#live').textContent = 'Čekám na připojení…';
+  addEventListener('online', () => { $('#sig').classList.add('on'); $('#live').className = 'msg'; $('#live').textContent = 'Připojení je zpět. Pokračuji…'; setTimeout(() => (location.href = back), 900); });
+}
+</script>
+</body>
+</html>

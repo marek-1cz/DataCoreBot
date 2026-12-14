@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03568a">
+<link rel="manifest" href="/mobilni-app/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/static/img/ois_mobil_180.png">
+<script>window.__installEvt=window.__installEvt||null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__installEvt=e;});if('serviceWorker' in navigator){navigator.serviceWorker.register('/mobilni-app/sw.js',{scope:'/mobilni-app'}).catch(function(){});}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<title>OIS IDPK · Instalace</title>
+<link rel="stylesheet" href="app.css">
+<!--
+  STRÁNKA „PŘIDEJ SI APLIKACI NA PLOCHU“ (zobrazí se v prohlížeči, ne v nainstalované aplikaci)
+  • Tlačítko „Přidat na plochu“ používá skutečnou instalaci (beforeinstallprompt) tam, kde ji prohlížeč umí (Android/Chrome).
+    Jinde (iPhone, starší prohlížeče) otevře animovaný návod.
+  • Animace ukazují postup na Androidu, na iPhonu a řešení „ikona se nepřidala“ (povolení zástupců).
+  • Je-li aplikace už nainstalovaná (spuštěná z plochy), stránka sama přejde na CONFIG.start (mimo DEMO).
+-->
+<style>
+.tabs{position:relative;display:grid;grid-template-columns:repeat(2,1fr);border-bottom:2px solid var(--line)}
+.tabs button{height:52px;font-weight:700;font-size:23px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);transition:color .25s}
+.tabs button[aria-selected=true]{color:#fff}
+.tabs i{position:absolute;left:0;bottom:-2px;width:50%;height:5px;background:var(--y);border-radius:3px;transition:transform .35s var(--ease)}
+.tabs[data-t="ios"] i{transform:translateX(100%)}
+.fixtag{display:none}
+.how[data-mode=fix] .tabs{display:none}
+.how[data-mode=fix] .fixtag{display:block}
+.phwrap{display:flex;justify-content:center;margin:24px 0 20px}
+
+/* ---------- telefon (jednoduchý, plochý) ---------- */
+.ph{position:relative;width:248px;height:496px;flex:none;border-radius:34px;background:#0b141c;padding:7px;box-shadow:0 0 0 2px rgba(255,255,255,.14)}
+.scr{position:relative;width:100%;height:100%;border-radius:28px;overflow:hidden;background:#000;font-family:system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;color:#202124;font-size:11px;line-height:1.2;user-select:none}
+.scr *{box-sizing:border-box}
+.lay{position:absolute;inset:0}
+.fing{position:absolute;left:0;top:0;width:36px;height:36px;margin:0;z-index:30;pointer-events:none;transform:translate(150px,430px);transition:transform .85s cubic-bezier(.45,.05,.25,1)}
+.fing::before{content:"";position:absolute;inset:3px;border-radius:50%;background:rgba(255,255,255,.88);border:3px solid #17242f;transition:transform .12s}
+.fing::after{content:"";position:absolute;inset:3px;border-radius:50%;border:3px solid #fff;opacity:0}
+.fing.tap::before{transform:scale(.74)}
+.fing.tap::after{animation:ring .5s ease-out}
+@keyframes ring{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(2)}}
+.nofx .fing,.nofx .pop,.nofx .sl{transition:none!important}
+.pop{opacity:0;transition:opacity .22s,transform .3s var(--ease);pointer-events:none}
+.pop.on{opacity:1;transform:none}
+
+/* společné: ikona aplikace v mock-upu */
+.aico{display:grid;place-items:center;border-radius:22%;background:#03568a;color:#f4cb17;font-family:"Barlow Condensed",sans-serif;font-weight:700;letter-spacing:.04em}
+.mini{position:absolute;inset:0;background:#03568a;color:#fff;font-family:"Barlow Condensed",sans-serif}
+.mini .w{position:absolute;left:14px;top:20px;font-weight:700;font-size:30px;line-height:.92;text-transform:uppercase;letter-spacing:.02em}
+.mini .t{position:absolute;left:14px;top:80px;background:#f4cb17;color:#2b2819;font-weight:700;font-size:9px;letter-spacing:.2em;padding:2px 5px;border-radius:3px}
+.mini .l{position:absolute;left:14px;right:14px;height:6px;border-radius:3px;background:rgba(255,255,255,.4)}
+.mini .b{position:absolute;left:14px;right:14px;top:150px;height:34px;border-radius:8px;background:#f4cb17;box-shadow:0 3px 0 #c9a70f;display:grid;place-items:center;color:#2b2819;font-weight:700;font-size:13px;letter-spacing:.09em}
+
+/* ---------- Android / Chrome ---------- */
+.a-sb{position:absolute;left:0;right:0;top:0;height:24px;background:#16191c;color:#fff;font-size:10px;padding:5px 12px 0}
+.a-tb{position:absolute;left:0;right:0;top:24px;height:44px;background:#16191c}
+.a-tb .home{position:absolute;left:9px;top:12px;width:20px;height:20px;border:2px solid #fff;border-radius:4px 4px 3px 3px;opacity:.85}
+.a-tb .url{position:absolute;left:38px;right:72px;top:7px;height:30px;border-radius:15px;background:#2a2d31;color:#e8eaed;font-size:10px;padding:9px 12px;white-space:nowrap;overflow:hidden}
+.a-tb .tabs2{position:absolute;right:38px;top:12px;width:20px;height:20px;border:2px solid #fff;border-radius:5px;color:#fff;font-size:9px;text-align:center;padding-top:2px;font-weight:700}
+.a-dots{position:absolute;right:6px;top:6px;width:28px;height:32px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px}
+.a-dots i{width:4px;height:4px;border-radius:50%;background:#fff}
+.a-pg{position:absolute;left:0;right:0;top:68px;bottom:22px;overflow:hidden}
+.a-nav{position:absolute;left:0;right:0;bottom:0;height:22px;background:#000}
+.a-menu{position:absolute;right:6px;top:56px;width:166px;padding:6px 0;border-radius:12px;background:#fff;transform:scale(.85);transform-origin:100% 0;z-index:10;color:#202124}
+.a-menu div{height:25px;padding:6px 14px;font-size:11px;white-space:nowrap}
+.a-menu .tg{transition:background .2s}
+.a-menu .tg.hi{background:#dfe9fb}
+.a-scrim{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:12;opacity:0;transition:opacity .25s;pointer-events:none}
+.a-scrim.on{opacity:1}
+.a-dlg{position:absolute;left:16px;right:16px;top:150px;padding:14px 14px 10px;border-radius:16px;background:#fff;z-index:14;transform:scale(.92)}
+.a-dlg h6{font-size:12px;font-weight:600;margin-bottom:10px}
+.a-dlg .r{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.a-dlg .r .aico{width:34px;height:34px;font-size:12px}
+.a-dlg .r b{display:block;font-size:11px;font-weight:600}.a-dlg .r span{font-size:9.5px;color:#5f6368}
+.a-dlg .bt{display:flex;justify-content:flex-end;gap:18px;font-size:11px;font-weight:600;color:#1a63d8}
+.a-dlg .bt span{padding:6px 4px}
+.a-home{background:#0e2b41;opacity:0;transition:opacity .35s;pointer-events:none;z-index:20}
+.a-home.on{opacity:1}
+.grid{position:absolute;left:12px;right:12px;top:44px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px 8px}
+.grid .c{display:flex;flex-direction:column;align-items:center;gap:5px;height:50px}
+.grid .c i{width:38px;height:38px;border-radius:10px;background:#27465d}
+.grid .c u{width:28px;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}
+.grid .c:nth-child(3n) i{background:#3a5a72}.grid .c:nth-child(4n+2) i{background:#2f5068}
+.grid .c .aico{width:38px;height:38px;font-size:13px}
+.grid .c em{font-style:normal;color:#fff;font-size:9.5px;line-height:1;margin-top:-1px;font-weight:500}
+.grid .new{transform:scale(.3)}.grid .new.on{transform:none}
+.dock{position:absolute;left:14px;right:14px;bottom:30px;height:52px;border-radius:20px;background:rgba(255,255,255,.12);display:flex;justify-content:space-around;align-items:center}
+.dock i{width:34px;height:34px;border-radius:10px;background:#3a5a72}
+.a-app,.i-app{z-index:40;opacity:0;transform:scale(.12);transition:opacity .3s,transform .55s var(--ease)}
+.a-app.on,.i-app.on{opacity:1;transform:none}
+
+/* ---------- iPhone / Safari ---------- */
+.i-sb{position:absolute;left:0;right:0;top:0;height:30px;background:#03568a;color:#fff;font-weight:600;font-size:11px;padding:8px 18px 0;z-index:2}
+.i-pg{position:absolute;inset:0 0 70px 0;overflow:hidden}
+.i-tb{position:absolute;left:0;right:0;bottom:0;height:70px;background:#f2f2f7;border-top:1px solid #d1d1d6}
+.i-tb .url{position:absolute;left:12px;right:12px;top:7px;height:24px;border-radius:9px;background:#e3e3e8;text-align:center;font-size:10px;padding-top:6px;color:#3c3c43}
+.i-ico{position:absolute;bottom:7px;width:30px;height:26px;display:grid;place-items:center}
+.i-ico svg{width:20px;height:20px;stroke:#1a73e8;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.i-scrim{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;transition:opacity .3s;pointer-events:none;z-index:10}
+.i-scrim.on{opacity:1}
+.i-sheet{position:absolute;left:0;right:0;bottom:0;height:300px;border-radius:16px 16px 0 0;background:#f2f2f7;z-index:12;transform:translateY(100%);transition:transform .45s var(--ease);padding:10px 12px;overflow:hidden}
+.i-sheet.on{transform:none}
+.i-sheet .hd{display:flex;gap:9px;align-items:center;padding:4px 4px 10px;border-bottom:1px solid #d1d1d6;margin-bottom:10px}
+.i-sheet .hd .aico{width:30px;height:30px;font-size:11px}
+.i-sheet .hd b{display:block;font-size:11px;font-weight:600}.i-sheet .hd span{font-size:9.5px;color:#6c6c70}
+.i-list{background:#fff;border-radius:11px;overflow:hidden;transition:transform .5s var(--ease)}
+.i-list div{height:34px;padding:10px 12px;font-size:11.5px;border-bottom:1px solid #ececf0;display:flex;justify-content:space-between;color:#111}
+.i-list div:last-child{border:0}
+.i-list .tg{transition:background .2s}.i-list .tg.hi{background:#dfe9fb}
+.i-add{position:absolute;left:0;right:0;bottom:0;height:372px;border-radius:16px 16px 0 0;background:#f2f2f7;z-index:14;transform:translateY(100%);transition:transform .45s var(--ease);padding:12px}
+.i-add.on{transform:none}
+.i-add .top{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;margin-bottom:14px}
+.i-add .top b{font-weight:600;font-size:12px;color:#000}
+.i-add .top .c{color:#1a63d8}.i-add .okb{color:#1a63d8;font-weight:700;padding:6px 4px;transition:transform .12s}
+.i-add .box{background:#fff;border-radius:11px;padding:10px;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.i-add .box .aico{width:44px;height:44px;font-size:15px;flex:none}
+.i-add .box b{display:block;font-size:12px;font-weight:600;padding-bottom:5px;border-bottom:1px solid #e0e0e4;margin-bottom:5px}
+.i-add .box span{font-size:9.5px;color:#6c6c70}
+.i-add .row{background:#fff;border-radius:11px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#111}
+.sw{position:relative;width:34px;height:20px;border-radius:10px;background:#d1d1d6;transition:background .3s;flex:none}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .3s var(--ease)}
+.sw.on{background:#34c759}.sw.on::after{transform:translateX(14px)}
+.i-home{background:#1b3c5d;opacity:0;transition:opacity .35s;pointer-events:none;z-index:20}
+.i-home.on{opacity:1}
+
+/* ---------- Nastavení (povolení zástupců) ---------- */
+.f-pgs{position:absolute;left:0;top:24px;bottom:0;width:400%;display:flex;transition:transform .5s var(--ease)}
+.f-pg{width:25%;height:100%;background:#f1f3f4;padding:12px 10px}
+.f-sb{position:absolute;left:0;right:0;top:0;height:24px;background:#f1f3f4;font-size:10px;padding:5px 12px 0;color:#202124;z-index:2}
+.f-pg h5{font-size:17px;font-weight:600;margin:4px 4px 12px}
+.f-pg .it{background:#fff;border-radius:12px;padding:0 12px;height:38px;display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;font-size:11.5px;transition:background .2s}
+.f-pg .it.hi{background:#dfe9fb}
+.f-pg .it .d{width:18px;height:18px;border-radius:5px;background:#c9d1d9;margin-right:9px;flex:none}
+.f-pg .it span{flex:1;display:flex;align-items:center}
+.f-pg .it.s{height:44px}
+.f-note{position:absolute;left:12px;right:12px;bottom:14px;background:#202124;color:#fff;border-radius:10px;padding:9px 11px;font-size:10px;z-index:5;transform:translateY(20px)}
+
+/* ---------- kroky ---------- */
+.stp{list-style:none;border-top:2px solid var(--line);margin-top:4px}
+.stp li{display:grid;grid-template-columns:42px 1fr;gap:12px;align-items:start;padding:12px 0;border-bottom:2px solid var(--line);color:var(--mute);cursor:pointer;transition:color .25s}
+.stp li b{display:grid;place-items:center;width:42px;height:42px;border-radius:9px;border:2px solid var(--line);font-weight:700;font-size:22px;color:inherit;transition:background .25s,color .25s,border-color .25s}
+.stp li strong{display:block;font-weight:700;font-size:24px;line-height:1.05;letter-spacing:.03em;text-transform:uppercase;padding-top:9px}
+.stp li p{max-height:0;overflow:hidden;font-size:20px;line-height:1.22;color:var(--soft);transition:max-height .4s var(--ease),margin .4s}
+.stp li.cur{color:#fff}.stp li.cur b{background:var(--y);border-color:var(--y);color:var(--yi)}
+.stp li.cur p{max-height:120px;margin-top:6px}
+.stp li.done b{border-color:#fff;color:#fff}
+.note2{margin-top:12px}
+.st-ok{color:var(--y)}
+@media (max-width:359px){.ph{transform:scale(.9);transform-origin:top center;margin-bottom:-44px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="brand"><span class="word">OIS IDPK</span><span class="tag">Mobilní verze</span></header>
+  <div class="sp4"></div>
+  <section data-rise>
+    <p class="eyebrow">Instalace</p>
+    <div class="sp1"></div>
+    <h1 class="h1">Přidej si aplikaci na plochu</h1>
+    <div class="sp2"></div>
+    <p class="lead">Tato aplikace běží pouze jako nainstalovaná aplikace. Otevři ji pak z ikony na ploše.</p>
+  </section>
+  <div class="sp3"></div>
+  <button class="btn" id="add" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span id="addl">Přidat na plochu</span></button>
+  <p class="msg" id="st" role="status" aria-live="polite"></p>
+
+  <section class="how" id="how" data-mode="main">
+    <div class="sp2"></div>
+    <p class="eyebrow fixtag" style="color:var(--y)">Nejde to? Povol zástupce</p>
+    <div class="tabs" id="tabs" data-t="android" role="tablist">
+      <button type="button" role="tab" data-k="android" aria-selected="true">Android</button>
+      <button type="button" role="tab" data-k="ios" aria-selected="false">iPhone</button>
+      <i></i>
+    </div>
+    <div class="phwrap"><div class="ph"><div class="scr" id="scr"></div></div></div>
+    <ol class="stp" id="stp"></ol>
+    <div class="sp2"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 22px">
+      <button class="link" id="replay" type="button">Přehrát znovu</button>
+      <button class="link" id="fix" type="button">Ikona se nepřidala?</button>
+    </div>
+    <p class="small note2" id="note"></p>
+  </section>
+  <div class="sp4"></div>
+</main>
+
+<script src="app.js"></script>
+<script>
+OIS.guard('browser');
+
+/* ======================= instalační tlačítko (skutečná instalace) ======================= */
+const plat = OIS.platform();
+const st = $('#st'), add = $('#add');
+let dp = window.__installEvt || null;
+const say = (t, cls) => { st.textContent = t; st.className = 'msg ' + (cls || ''); };
+if (dp) say('Instalace se spustí jedním klepnutím.');
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__installEvt = e; dp = e; say('Instalace se spustí jedním klepnutím.'); });
+addEventListener('appinstalled', () => { dp = null; add.disabled = true; $('#addl').textContent = 'Nainstalováno'; say('Hotovo. Otevři OIS IDPK z ikony na ploše.', 'st-ok'); });
+/* SW se mohl registrovat az na teto strance -> po aktivaci obnov stranku jednou, aby Chrome vyhodnotil instalovatelnost */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistration('/mobilni-app/').then((reg) => {
+    const ready = () => { if (!window.__installEvt && !sessionStorage.getItem('ois-inst-retry')) { sessionStorage.setItem('ois-inst-retry', '1'); setTimeout(() => location.reload(), 1500); } };
+    if (reg && reg.active) ready();
+    else if (reg) { const sw = reg.installing || reg.waiting; if (sw) sw.addEventListener('statechange', () => { if (sw.state === 'activated') ready(); }); }
+  }).catch(() => {});
+}
+add.onclick = async () => {
+  if (dp) {
+    dp.prompt();
+    const r = await dp.userChoice; dp = null; window.__installEvt = null;
+    say(r.outcome === 'accepted' ? 'Instaluji… za chvíli najdeš ikonu na ploše.' : 'Instalace byla zrušena. Zkus to znovu nebo použij návod níže.');
+    return;
+  }
+  setKind(plat === 'ios' ? 'ios' : 'android');
+  $('#how').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  if (plat === 'ios') { say('Na iPhonu se aplikace přidává přes tlačítko Sdílet. Ukážeme ti jak.'); }
+  else {
+    let hint = 'Prohlížeč teď instalaci nenabízí. Zkus obnovit stránku, nebo použij návod níže.';
+    try {
+      const mr = await fetch('/mobilni-app/manifest.webmanifest', { credentials: 'include' });
+      if (mr.status === 401) hint = 'Nejsi přihlášený. Přihlas se účtem Beta tester, Developer nebo Superadmin a zkus to znovu.';
+      else if (mr.status === 403) hint = 'Tvůj účet nemá roli Beta tester, Developer ani Superadmin, proto aplikaci nelze nainstalovat.';
+      else if (mr.status === 200) hint = 'Aplikace je připravená k instalaci, ale prohlížeč teď výzvu neukazuje (už jsi ji dříve odmítl, nebo je potřeba chvíli počkat). Obnov stránku a zkus znovu — výzva se vrátí. Případně použij návod níže.';
+    } catch (_) {}
+    say(hint);
+  }
+};
+
+/* ======================= animovaný návod ======================= */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ICO = { share: '<svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>', back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', fwd: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', book: '<svg viewBox="0 0 24 24"><path d="M5 4h14v17l-7-4-7 4z"/></svg>', tabs: '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a1 1 0 0 1 1 1v11"/></svg>' };
+const MINI = '<div class="mini"><div class="w">OIS<br>IDPK</div><div class="t">MOBILNÍ VERZE</div><div class="l" style="top:104px"></div><div class="l" style="top:118px;right:60px"></div><div class="b">PŘIDAT NA PLOCHU</div></div>';
+const HOMEGRID = (cls, extra) => '<div class="grid">' + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => i === 5 ? '<div class="c new pop ' + cls + '"><div class="aico">OIS</div><em>OIS IDPK</em></div>' : '<div class="c"><i></i><u></u></div>').join('') + '</div><div class="dock"><i></i><i></i><i></i><i></i></div>' + (extra || '');
+const PH = {
+  android: '<div class="lay a-br"><div class="a-sb">23:05</div><div class="a-tb"><div class="home"></div><div class="url">datacorebot.koyeb.app</div><div class="tabs2">3</div><div class="a-dots"><i></i><i></i><i></i></div></div><div class="a-pg" style="background:#03568a">' + MINI + '</div><div class="a-nav"></div>' +
+    '<div class="a-scrim"></div><div class="a-menu pop"><div>Nová karta</div><div>Nová anonymní karta</div><div>Historie</div><div>Stažené soubory</div><div class="tg">Nainstalovat aplikaci</div><div>Sdílet…</div><div>Nastavení</div></div>' +
+    '<div class="a-dlg pop a-d1"><h6>Nainstalovat aplikaci?</h6><div class="r"><div class="aico">OIS</div><div><b>OIS IDPK</b><span>datacorebot.koyeb.app</span></div></div><div class="bt"><span>Zrušit</span><span class="ok">Nainstalovat</span></div></div>' +
+    '<div class="a-dlg pop a-d2"><h6>Přidat na plochu</h6><div class="r"><div class="aico">OIS</div><div><b>OIS IDPK</b><span>Dlouze stiskni pro přesunutí</span></div></div><div class="bt"><span>Zrušit</span><span class="ok">Přidat</span></div></div></div>' +
+    '<div class="lay a-home">' + HOMEGRID('a-new') + '</div><div class="lay a-app">' + MINI + '</div><div class="fing"></div>',
+  ios: '<div class="lay"><div class="i-sb"><span>23:05</span></div><div class="i-pg">' + MINI + '</div><div class="i-tb"><div class="url">datacorebot.koyeb.app</div><div class="i-ico" style="left:14px">' + ICO.back + '</div><div class="i-ico" style="left:62px;opacity:.4">' + ICO.fwd + '</div><div class="i-ico i-share" style="left:109px">' + ICO.share + '</div><div class="i-ico" style="left:156px">' + ICO.book + '</div><div class="i-ico" style="left:204px">' + ICO.tabs + '</div></div>' +
+    '<div class="i-scrim"></div>' +
+    '<div class="i-sheet"><div class="hd"><div class="aico">OIS</div><div><b>OIS IDPK</b><span>datacorebot.koyeb.app</span></div></div><div class="i-list" id="il"><div>Kopírovat</div><div>Přidat do oblíbených</div><div>Přidat do čtecího seznamu</div><div class="tg"><span>Přidat na plochu</span><span style="font-size:14px;line-height:1">+</span></div><div>Najít na stránce</div></div></div>' +
+    '<div class="i-add"><div class="top"><span class="c">Zrušit</span><b>Přidat na plochu</b><span class="okb">Přidat</span></div><div class="box"><div class="aico">OIS</div><div><b>OIS IDPK</b><span>datacorebot.koyeb.app</span></div></div><div class="row"><span>Otevřít jako webovou aplikaci</span><div class="sw on tgl"></div></div></div></div>' +
+    '<div class="lay i-home">' + HOMEGRID('i-new') + '</div><div class="lay i-app">' + MINI + '</div><div class="fing"></div>',
+  fix: '<div class="f-sb">23:05</div><div class="f-pgs" id="fp">' +
+    '<div class="f-pg"><h5>Nastavení</h5><div class="it"><span><i class="d"></i>Wi‑Fi</span></div><div class="it"><span><i class="d"></i>Displej</span></div><div class="it f-apps"><span><i class="d"></i>Aplikace</span></div><div class="it"><span><i class="d"></i>Baterie</span></div><div class="it"><span><i class="d"></i>Oznámení</span></div></div>' +
+    '<div class="f-pg"><h5>Aplikace</h5><div class="it"><span><i class="d"></i>Fotoaparát</span></div><div class="it f-br"><span><i class="d" style="background:#4c8bf5"></i>Chrome</span></div><div class="it"><span><i class="d"></i>Hodiny</span></div><div class="it"><span><i class="d"></i>Kalendář</span></div></div>' +
+    '<div class="f-pg"><h5>Chrome</h5><div class="it"><span>Oznámení</span></div><div class="it f-other"><span>Další oprávnění</span></div><div class="it"><span>Úložiště</span></div><div class="it"><span>Využití baterie</span></div></div>' +
+    '<div class="f-pg"><h5>Další oprávnění</h5><div class="it"><span>Zobrazit na zamčené obrazovce</span><div class="sw"></div></div><div class="it s f-sc"><span>Zástupce na ploše</span><div class="sw f-sw"></div></div><div class="it"><span>Spuštění na pozadí</span><div class="sw"></div></div></div></div>' +
+    '<div class="f-note pop">Zástupce povolen. Teď zopakuj instalaci.</div><div class="fing"></div>',
+};
+const STEPS = {
+  android: [
+    { t: 'Otevři menu', d: 'V prohlížeči klepni na tři tečky vpravo nahoře.', run: async (c) => { await c.fing('.a-dots'); await c.tap(); c.on('.a-menu'); await c.sl(1000); } },
+    { t: 'Přidat na plochu', d: 'Vyber „Nainstalovat aplikaci“ nebo „Přidat na plochu“ (podle telefonu).', run: async (c) => { await c.fing('.a-menu .tg'); c.on('.a-menu .tg', 'hi'); await c.sl(250); await c.tap(); c.off('.a-menu'); c.on('.a-scrim'); c.on('.a-d1'); await c.sl(1000); } },
+    { t: 'Potvrď instalaci', d: 'Klepni na „Nainstalovat“.', run: async (c) => { await c.fing('.a-d1 .ok'); await c.tap(); c.off('.a-d1'); c.on('.a-d2'); await c.sl(1000); } },
+    { t: 'Přidej ikonu', d: 'Telefon se zeptá na umístění ikony. Klepni na „Přidat“.', run: async (c) => { await c.fing('.a-d2 .ok'); await c.tap(); c.off('.a-d2'); c.off('.a-scrim'); await c.sl(250); c.on('.a-home'); await c.sl(700); c.on('.a-new'); await c.sl(900); } },
+    { t: 'Otevři z plochy', d: 'Aplikaci od teď spouštěj z nové ikony OIS IDPK.', run: async (c) => { await c.fing('.a-new'); c.origin('.a-app', '.a-new'); await c.tap(); c.on('.a-app'); await c.sl(1500); } },
+  ],
+  ios: [
+    { t: 'Otevři Sdílet', d: 'V Safari klepni na tlačítko Sdílet dole na liště.', run: async (c) => { await c.fing('.i-share'); await c.tap(); c.on('.i-scrim'); c.on('.i-sheet'); await c.sl(1000); } },
+    { t: 'Přidat na plochu', d: 'Najdi v nabídce „Přidat na plochu“ a klepni na ni.', run: async (c) => { c.L('#il').style.transform = 'translateY(-14px)'; await c.sl(500); await c.fing('.i-list .tg'); c.on('.i-list .tg', 'hi'); await c.sl(250); await c.tap(); c.off('.i-sheet'); c.on('.i-add'); await c.sl(1000); } },
+    { t: 'Potvrď', d: 'Nech zapnuté „Otevřít jako webovou aplikaci“ (pokud se nabízí) a klepni na „Přidat“.', run: async (c) => { await c.fing('.i-add .tgl'); await c.sl(500); await c.fing('.i-add .okb'); await c.tap(); c.off('.i-add'); c.off('.i-scrim'); await c.sl(250); c.on('.i-home'); await c.sl(700); c.on('.i-new'); await c.sl(900); } },
+    { t: 'Otevři z plochy', d: 'Aplikaci od teď spouštěj z nové ikony OIS IDPK.', run: async (c) => { await c.fing('.i-new'); c.origin('.i-app', '.i-new'); await c.tap(); c.on('.i-app'); await c.sl(1500); } },
+  ],
+  fix: [
+    { t: 'Nastavení → Aplikace', d: 'Otevři Nastavení telefonu a vyber „Aplikace“.', run: async (c) => { await c.fing('.f-apps'); c.on('.f-apps', 'hi'); await c.sl(250); await c.tap(); c.page(1); await c.sl(800); } },
+    { t: 'Vyber prohlížeč', d: 'Najdi prohlížeč, ve kterém instaluješ (např. Chrome).', run: async (c) => { await c.fing('.f-br'); c.on('.f-br', 'hi'); await c.sl(250); await c.tap(); c.page(2); await c.sl(800); } },
+    { t: 'Další oprávnění', d: 'Otevři „Další oprávnění“.', run: async (c) => { await c.fing('.f-other'); c.on('.f-other', 'hi'); await c.sl(250); await c.tap(); c.page(3); await c.sl(800); } },
+    { t: 'Povol zástupce', d: 'Zapni „Zástupce na ploše“ (u některých telefonů „Vytvořit zástupce“). Potom zopakuj instalaci.', run: async (c) => { await c.fing('.f-sw'); await c.tap(); c.on('.f-sw'); await c.sl(400); c.on('.f-note'); await c.sl(1400); } },
+  ],
+};
+const NOTES = { android: 'Názvy položek v menu se liší podle telefonu a verze prohlížeče.', ios: 'Na iPhonu postupuj v prohlížeči Safari.', fix: 'Platí hlavně pro telefony Xiaomi / HyperOS a podobné. Názvy položek se liší podle výrobce.' };
+
+let kind = plat === 'ios' ? 'ios' : 'android', mode = 'main', tok = 0, fast = false, vis = true, idx = 0;
+const scr = $('#scr');
+const cur = () => (mode === 'fix' ? 'fix' : kind);
+function renderSteps() {
+  const S = STEPS[cur()];
+  $('#stp').innerHTML = S.map((s, i) => '<li data-n="' + i + '"><b>' + (i + 1) + '</b><div><strong>' + s.t + '</strong><p>' + s.d + '</p></div></li>').join('');
+  $('#note').textContent = NOTES[cur()];
+}
+function mark(i) {
+  idx = i;
+  $$('#stp li').forEach((li, k) => { li.classList.toggle('cur', k === i); li.classList.toggle('done', k < i); });
+}
+function ctx(t) {
+  const L = (s) => scr.querySelector(s);
+  const sl = (ms) => new Promise((res, rej) => setTimeout(() => (t === tok ? res() : rej('x')), fast ? 0 : ms));
+  const F = () => L('.fing');
+  return {
+    L, sl,
+    on: (s, c = 'on') => L(s).classList.add(c),
+    off: (s, c = 'on') => L(s).classList.remove(c),
+    async fing(sel) {
+      const e = L(sel), r = e.getBoundingClientRect(), p = scr.getBoundingClientRect();
+      const k = p.width / scr.offsetWidth || 1;
+      const x = (r.left - p.left + r.width * .55) / k - 18, y = (r.top - p.top + r.height * .55) / k - 18;
+      F().style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      await sl(900);
+    },
+    async tap() { F().classList.add('tap'); await sl(280); F().classList.remove('tap'); },
+    origin(to, from) { const e = L(from), r = e.getBoundingClientRect(), p = scr.getBoundingClientRect(); L(to).style.transformOrigin = (r.left - p.left + r.width / 2) + 'px ' + (r.top - p.top + r.height / 2) + 'px'; },
+    page(n) { L('#fp').style.transform = 'translateX(' + (-25 * n) + '%)'; },
+  };
+}
+async function play(from = 0) {
+  const t = ++tok, k = cur(), S = STEPS[k];
+  scr.innerHTML = PH[k];
+  scr.parentNode.classList.add('nofx'); fast = true;
+  mark(from);
+  try {
+    const c = ctx(t);
+    for (let i = 0; i < from; i++) await S[i].run(c);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    fast = false; scr.parentNode.classList.remove('nofx');
+    if (reduce) { fast = true; scr.parentNode.classList.add('nofx'); await S[from].run(c); mark(from); return; }
+    for (let i = from; i < S.length; i++) {
+      while (!vis || document.hidden) await new Promise((r) => setTimeout(r, 300));
+      if (t !== tok) return;
+      mark(i); await S[i].run(c);
+    }
+    mark(S.length); await c.sl(2600);
+    if (t === tok) play(0);
+  } catch (e) { if (e !== 'x') console.error(e); }
+}
+function setKind(k) {
+  kind = k; mode = 'main';
+  $('#tabs').dataset.t = k; $$('#tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.k === k));
+  $('#how').dataset.mode = 'main'; $('#fix').hidden = k !== 'android'; $('#fix').textContent = 'Ikona se nepřidala?';
+  renderSteps(); play(0);
+}
+$$('#tabs button').forEach((b) => (b.onclick = () => setKind(b.dataset.k)));
+$('#replay').onclick = () => play(0);
+$('#fix').onclick = () => {
+  mode = mode === 'fix' ? 'main' : 'fix';
+  $('#how').dataset.mode = mode;
+  $('#fix').textContent = mode === 'fix' ? 'Zpět na postup' : 'Ikona se nepřidala?';
+  renderSteps(); play(0);
+};
+$('#stp').onclick = (e) => { const li = e.target.closest('li'); if (li) play(+li.dataset.n); };
+new IntersectionObserver((en) => { vis = en[0].isIntersecting; }, { threshold: .25 }).observe($('#scr'));
+setKind(kind);
+</script>
+</body>
+</html>

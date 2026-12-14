@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03568a">
+<link rel="manifest" href="/mobilni-app/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/static/img/ois_mobil_180.png">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/mobilni-app/sw.js',{scope:'/mobilni-app'}).catch(function(){});}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<title>OIS IDPK · Přihlášení</title>
+<link rel="stylesheet" href="app.css">
+<!--
+  PŘIHLÁŠENÍ + OVĚŘENÍ ROLE
+  Cesty přihlášení: e-mail (kód z e-mailu), Discord, „Jsem přihlášen na webu“ (propojí se samo).
+  Potom se ověří role. Dovnitř smí jen role v CONFIG.allowedRoles (BETA_TESTER, DEVELOPER, SUPERADMIN);
+  ostatní uvidí chybu. Smlouva s backendem je popsaná v app.js (nahoře).
+  Zkušební panel „VZOR“ vpravo dole (CONFIG.DEMO) umí vynutit role, chyby i jednotlivé obrazovky.
+-->
+<style>
+.sign.big{font-size:44px;padding:14px 22px 10px;margin:4px 0 14px;border-radius:12px}
+.who{font-weight:700;font-size:40px;line-height:1;text-transform:uppercase}
+.hint{color:var(--mute);font-size:18px;margin-top:10px}
+.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+.wait{display:flex;align-items:center;gap:16px;min-height:84px;border-top:2px solid var(--line);border-bottom:2px solid var(--line);font-weight:600;font-size:24px;letter-spacing:.04em;text-transform:uppercase}
+.wait .mk{border-color:var(--y);border-top-color:transparent;animation:spin .8s linear infinite}
+.btn .spin{width:24px;height:24px;border-radius:50%;border:3px solid rgba(43,40,25,.3);border-top-color:var(--yi);animation:spin .8s linear infinite}
+.stack{display:grid;gap:14px}
+.who small{display:block;font-weight:500;font-size:20px;color:var(--soft);text-transform:none;letter-spacing:0;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="bootload" id="bootload"><span class="spin" aria-hidden="true"></span><p>Načítání…</p></div>
+<main class="app">
+  <header class="brand"><button class="back" id="back" type="button"><span data-i="back"></span>Zpět</button><span class="tag" id="tag">Přihlášení</span></header>
+  <div class="stepbar" id="sb" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="sp3"></div>
+
+  <!-- 1) výběr způsobu -->
+  <section class="view" id="v-choose">
+    <div data-rise>
+      <p class="eyebrow">Krok 1 ze 3</p>
+      <h1 class="h1">Jak se chceš přihlásit?</h1>
+    </div>
+    <div class="sp3"></div>
+    <div class="opts" data-rise>
+      <button class="opt" type="button" data-go="email"><span class="ic"><i data-i="mail"></i></span><div><b><span style="white-space:nowrap">E-mailem</span></b><span>Pošleme ti šestimístný kód</span></div><span class="go"><i data-i="go"></i></span></button>
+      <button class="opt" type="button" data-go="discord"><span class="ic"><i data-i="chat"></i></span><div><b>Přes Discord</b><span>Přihlášení účtem z Discordu</span></div><span class="go"><i data-i="go"></i></span></button>
+      <button class="opt" type="button" data-go="web"><span class="ic"><i data-i="web"></i></span><div><b>Jsem přihlášen na webu</b><span>Propojí se samo · <em class="pill" style="margin-left:2px">Nejrychlejší</em></span></div></button>
+    </div>
+    <div class="sp2"></div>
+    <p class="small">Dovnitř se dostanou jen role Beta tester, Developer a Superadmin. Role ověříme po přihlášení.</p>
+  </section>
+
+  <!-- 2a) e-mail -->
+  <section class="view" id="v-email" hidden>
+    <p class="eyebrow">Krok 1 ze 3 · E-mail</p>
+    <div class="sp1"></div>
+    <h1 class="h1">Tvůj e-mail</h1>
+    <div class="sp3"></div>
+    <form id="f-email" novalidate>
+      <div class="field"><label for="em">E-mailová adresa</label><input class="inp" id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="jmeno@email.cz"></div>
+      <p class="msg" id="em-m" role="alert"></p>
+      <div class="sp1"></div>
+      <button class="btn" id="em-b" type="submit">Poslat kód</button>
+    </form>
+  </section>
+
+  <!-- 2b) kód z e-mailu -->
+  <section class="view" id="v-code" hidden>
+    <p class="eyebrow">Krok 1 ze 3 · Kód</p>
+    <div class="sp1"></div>
+    <h1 class="h1">Zadej kód z <span style="white-space:nowrap">e-mailu</span></h1>
+    <div class="sp1"></div>
+    <p class="lead" id="code-to">Poslali jsme ho na tvůj e-mail.</p>
+    <div class="sp3"></div>
+    <div class="otp" id="otp"><input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Číslice 1"><input inputmode="numeric" maxlength="1" aria-label="Číslice 2"><input inputmode="numeric" maxlength="1" aria-label="Číslice 3"><input inputmode="numeric" maxlength="1" aria-label="Číslice 4"><input inputmode="numeric" maxlength="1" aria-label="Číslice 5"><input inputmode="numeric" maxlength="1" aria-label="Číslice 6"></div>
+    <p class="msg" id="code-m" role="alert"></p>
+    <div class="sp1"></div>
+    <button class="link" id="resend" type="button" disabled>Poslat znovu</button>
+    <p class="hint" id="demo-hint" hidden>VZOR: správný kód je 123456</p>
+  </section>
+
+  <!-- 2c) Discord DM kód -->
+  <section class="view" id="v-discord" hidden>
+    <p class="eyebrow">Krok 1 ze 3 · Discord</p>
+    <div class="sp1"></div>
+    <h1 class="h1">Kód do soukromé zprávy</h1>
+    <div class="sp3"></div>
+    <p class="lead">Pošleme ti šestimístný kód přímo do DM na Discordu od DataCoreBota.</p>
+    <div class="sp3"></div>
+    <form id="f-discord" novalidate>
+      <div class="field"><label for="dc">Discord ID nebo přezdívka</label><input class="inp" id="dc" type="text" inputmode="text" autocomplete="username" autocapitalize="off" placeholder="Přezdívka nebo ID uživatele"></div>
+      <p class="msg" id="dc-m" role="alert"></p>
+      <div class="sp1"></div>
+      <button class="btn" id="dc-b" type="submit">Poslat kód do DM</button>
+    </form>
+    <div class="sp2"></div>
+    <p class="small">Discord ID najdeš v Discordu: Nastavení → Pokročilé → zapnout Vývojářský režim, pak pravý klik na svůj profil → Kopírovat ID uživatele. Musíš být na našem Discord serveru a mít otevřené soukromé zprávy od členů serveru.</p>
+    <div class="sp2"></div>
+    <button class="link" type="button" data-go="choose">Jiný způsob přihlášení</button>
+  </section>
+
+  <!-- 2d) z webu -->
+  <section class="view" id="v-web" hidden>
+    <p class="eyebrow">Krok 1 ze 3 · Web</p>
+    <div class="sp1"></div>
+    <h1 class="h1" id="web-h">Hledám přihlášení z webu</h1>
+    <div class="sp3"></div>
+    <div class="wait" id="web-wait"><span class="mk"></span><span>Propojuji účet</span></div>
+    <div id="web-no" hidden>
+      <div class="panel"><h3>Na webu nejsi přihlášený</h3><p>Přihlas se na webu ve stejném prohlížeči a pak to zkus znovu.</p></div>
+      <div class="sp2"></div>
+      <div class="stack">
+        <a class="btn" id="web-open" target="_blank" rel="noopener">Otevřít web</a>
+        <button class="btn line sm" id="web-retry" type="button"><span data-i="retry"></span>Zkusit znovu</button>
+        <button class="link" type="button" data-go="choose">Jiný způsob přihlášení</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3) ověření role -->
+  <section class="view" id="v-verify" hidden>
+    <p class="eyebrow">Krok 2 ze 3 · Ověření</p>
+    <div class="sp1"></div>
+    <h1 class="h1">Ověřuji roli</h1>
+    <div class="sp3"></div>
+    <ul class="checks" id="chk">
+      <li data-k="acc"><span class="mk"></span>Účet<small></small></li>
+      <li data-k="role"><span class="mk"></span>Role<small></small></li>
+      <li data-k="perm"><span class="mk"></span>Přístup<small></small></li>
+    </ul>
+  </section>
+
+  <!-- 4a) povoleno -->
+  <section class="view" id="v-ok" hidden>
+    <p class="eyebrow">Krok 3 ze 3 · Hotovo</p>
+    <div class="sp2"></div>
+    <div class="who"><small id="ok-hi">Vítej</small></div>
+    <div class="sign big" id="ok-role">Beta tester</div>
+    <p class="lead">Role ověřena. Můžeš vstoupit do aplikace.</p>
+    <div class="grow"></div>
+    <div class="sp3"></div>
+    <a class="btn" id="enter" href="start.html">Vstoupit do aplikace <span data-i="go"></span></a>
+  </section>
+
+  <!-- 4b) zamítnuto -->
+  <section class="view" id="v-denied" hidden>
+    <p class="eyebrow">Ověření selhalo</p>
+    <div class="sp2"></div>
+    <div class="panel bad" role="alert">
+      <h3 id="dn-h">Přístup zamítnut</h3>
+      <p id="dn-p">Tvoje role nemá do aplikace přístup.</p>
+      <div class="roles" id="dn-roles"></div>
+    </div>
+    <div class="sp2"></div>
+    <p class="small" id="dn-s">Pokud si myslíš, že je to chyba, napiš nám.</p>
+    <div class="grow"></div>
+    <div class="sp3"></div>
+    <div class="stack">
+      <button class="btn" id="dn-retry" type="button"><span data-i="retry"></span>Zkusit znovu</button>
+      <button class="btn line sm" id="dn-out" type="button">Odhlásit se</button>
+      <a class="link" id="dn-help" target="_blank" rel="noopener">Napsat podpoře</a>
+    </div>
+  </section>
+
+  <!-- 4c) obecná chyba -->
+  <section class="view" id="v-fail" hidden>
+    <p class="eyebrow">Něco se nepovedlo</p>
+    <div class="sp2"></div>
+    <div class="panel bad" role="alert"><h3 id="fl-h">Nepodařilo se připojit</h3><p id="fl-p">Zkontroluj připojení k internetu a zkus to znovu.</p></div>
+    <div class="grow"></div>
+    <div class="sp3"></div>
+    <div class="stack">
+      <button class="btn" id="fl-retry" type="button"><span data-i="retry"></span>Zkusit znovu</button>
+      <button class="link" type="button" data-go="choose">Jiný způsob přihlášení</button>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+<script>
+/* Prihlaseni musi fungovat i v prohlizeci (prichod z QR kodu / webu):
+   zadny guard('installed') — ten by v prohlizeci presmeroval na chranenou
+   instalace.html, ktera neprihlaseneho posle zpatky sem (3 smycka redirectu). */
+setTimeout(() => { const bl = document.getElementById('bootload'); if (bl) bl.hidden = true; }, 6000);
+
+/* ======================= stav ======================= */
+const V = ['choose', 'email', 'code', 'discord', 'web', 'verify', 'ok', 'denied', 'fail'];
+const STEP = { choose: 0, email: 0, code: 0, discord: 0, web: 0, verify: 1, ok: 2, denied: 1, fail: 0 };
+const TAGS = { verify: 'Ověření', ok: 'Hotovo', denied: 'Zamítnuto', fail: 'Chyba' };
+let view = 'choose', prev = [], email = '', token = '', flow = 'choose', demoTimer = 0;
+const DEMO = { role: 'BETA_TESTER', web: true, account: true, server: true, delay: 900 };
+
+function go(v, push = true) {
+  const bl = $('#bootload'); if (bl) bl.hidden = true;
+  if (push && view !== v && !['verify', 'ok'].includes(v)) prev.push(view);
+  if (v === 'choose') prev = [];
+  V.forEach((k) => ($('#v-' + k).hidden = k !== v));
+  const el = $('#v-' + v); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  view = v;
+  $$('#sb i').forEach((i, k) => i.classList.toggle('on', k <= STEP[v]));
+  $('#tag').textContent = TAGS[v] || 'Přihlášení';
+  $('#back').style.visibility = ['choose', 'verify', 'ok'].includes(v) ? 'hidden' : 'visible';
+  OIS.rise(el);
+  const f = el.querySelector('input'); if (f && !OIS.platform().match(/ios|android/)) f.focus();
+}
+$('#back').onclick = () => { clearTimeout(demoTimer); go(prev.pop() || 'choose', false); };
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (!b) return; const t = b.dataset.go; clearTimeout(demoTimer); if (t === 'choose') { go('choose'); return; } start(t); });
+
+/* ======================= API (v DEMO simulace) ======================= */
+async function api(name, payload) {
+  if (!CONFIG.DEMO) {
+    const url = CONFIG.api[name], opt = { headers: { 'Content-Type': 'application/json' }, credentials: 'include' };
+    if (payload && name !== 'discordStart' && name !== 'webSession' && name !== 'me') { opt.method = 'POST'; opt.body = JSON.stringify(payload); }
+    const r = await fetch(url, opt); if (!r.ok && r.status >= 500) throw new Error('server');
+    const d = await r.json().catch(() => ({}));
+    if (name === 'webSession' || name === 'me') return { ok: !!d.allowed, name: d.nick || '', role: d.role || '', error: d.error || '' };
+    if (name === 'emailVerify' && !d.ok) return { ok: false, reason: /vyprs/i.test(d.error || '') || /platnost/i.test(d.error || '') ? 'expired' : 'code' };
+    if (name === 'discordDmVerify' && !d.ok) return { ok: false, reason: d.reason || (/vyprs/i.test(d.error || '') ? 'expired' : 'code') };
+    return d;
+  }
+  await OIS.wait(DEMO.delay);
+  if (!DEMO.server) throw new Error('server');
+  if (name === 'emailStart') return { ok: true };
+  if (name === 'emailVerify') return payload.code === '123456' ? { ok: true, token: 'demo' } : { ok: false, reason: 'code' };
+  if (name === 'discordStart') return { url: '#' };
+  if (name === 'discordDmStart') return { ok: true, nick: 'Karel Novák' };
+  if (name === 'discordDmVerify') return payload.code === '123456' ? { ok: true } : { ok: false, reason: 'code' };
+  if (name === 'discordFinish') return { ok: true, token: 'demo' };
+  if (name === 'webSession') return DEMO.web ? { ok: true, token: 'demo' } : { ok: false };
+  if (name === 'me') return DEMO.account ? { ok: true, name: 'Karel Novák', role: DEMO.role } : { ok: false, reason: 'account' };
+}
+const fail = (h, p, retry) => { $('#fl-h').textContent = h; $('#fl-p').textContent = p; $('#fl-retry').onclick = retry; go('fail', false); };
+
+/* ======================= cesty přihlášení ======================= */
+function start(kind) {
+  flow = kind;
+  if (kind === 'email') { go('email'); }
+  if (kind === 'discord') { go('discord'); discord(); }
+  if (kind === 'web') { go('web'); web(); }
+}
+// e-mail
+$('#f-email').onsubmit = async (e) => {
+  e.preventDefault();
+  const v = $('#em').value.trim(), m = $('#em-m');
+  if (!/^\S+@\S+\.\S+$/.test(v)) { $('#em').classList.add('err'); m.className = 'msg err'; m.textContent = 'Zadej platný e-mail.'; $('#em').parentNode.classList.add('shake'); setTimeout(() => $('#em').parentNode.classList.remove('shake'), 450); return; }
+  $('#em').classList.remove('err'); m.textContent = '';
+  const b = $('#em-b'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Posílám';
+  try { await api('emailStart', { email: v, mode: 'code', source: 'web' }); email = v; $('#code-to').textContent = 'Poslali jsme ho na ' + v + '.'; go('code'); resendTimer(); $('#demo-hint').hidden = !CONFIG.DEMO; clearOtp(); $('#otp input').focus(); }
+  catch (_) { m.className = 'msg err'; m.textContent = 'E-mail se nepodařilo odeslat. Zkus to znovu.'; }
+  b.disabled = false; b.textContent = 'Poslat kód';
+};
+const inputs = $$('#otp input');
+const clearOtp = () => { inputs.forEach((i) => (i.value = '')); $('#otp').classList.remove('err'); $('#code-m').textContent = ''; };
+inputs.forEach((inp, i) => {
+  inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(-1); if (inp.value && inputs[i + 1]) inputs[i + 1].focus(); submitCode(); });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Backspace' && !inp.value && inputs[i - 1]) { inputs[i - 1].focus(); inputs[i - 1].value = ''; } });
+  inp.addEventListener('paste', (e) => { const t = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); if (!t) return; e.preventDefault(); t.split('').forEach((c, k) => (inputs[k].value = c)); inputs[Math.min(t.length, 5)].focus(); submitCode(); });
+});
+let busy = false;
+async function submitCode() {
+  const code = inputs.map((i) => i.value).join(''); if (code.length < 6 || busy) return;
+  busy = true; $('#code-m').className = 'msg'; $('#code-m').textContent = 'Ověřuji…';
+  try {
+    const r = flow === 'discord_dm' ? await api('discordDmVerify', { discord_id: dcId, code }) : await api('emailVerify', { email, code });
+    if (r.ok) { token = r.token; verify(); }
+    else { $('#otp').classList.add('err', 'shake'); setTimeout(() => $('#otp').classList.remove('shake'), 450); $('#code-m').className = 'msg err'; $('#code-m').textContent = r.reason === 'expired' ? 'Kód vypršel. Pošli si nový.' : 'Kód nesedí. Zkus to znovu.'; inputs.forEach((i) => (i.value = '')); inputs[0].focus(); }
+  } catch (_) { fail('Nepodařilo se ověřit kód', 'Server neodpovídá. Zkus to za chvíli.', () => go('code', false)); }
+  busy = false;
+}
+let rs = 0;
+function resendTimer() { clearInterval(rs); let n = 30; const b = $('#resend'); b.disabled = true; const t = () => { b.textContent = n > 0 ? 'Poslat znovu za ' + n + ' s' : 'Poslat znovu'; b.disabled = n > 0; }; t(); rs = setInterval(() => { n--; t(); if (n <= 0) clearInterval(rs); }, 1000); }
+$('#resend').onclick = async () => {
+  try {
+    if (flow === 'discord_dm') { await api('discordDmStart', { discord_id: dcId }); clearOtp(); resendTimer(); $('#code-m').textContent = 'Nový kód je v soukromé zprávě na Discordu.'; return; }
+    await api('emailStart', { email, mode: 'code', source: 'web' }); clearOtp(); resendTimer(); $('#code-m').textContent = 'Nový kód je na cestě.'; } catch (_) { $('#code-m').className = 'msg err'; $('#code-m').textContent = 'Odeslání se nepovedlo.'; } };
+
+// Discord: kód do soukromé zprávy (žádné OAuth přesměrování na web)
+let dcId = '';
+function discord() { go('discord'); setTimeout(() => { const f = $('#dc'); if (f) f.focus(); }, 60); }
+$('#f-discord').onsubmit = async (e) => {
+  e.preventDefault();
+  const v = $('#dc').value.trim(), m = $('#dc-m');
+  if (v.length < 2) { m.className = 'msg err'; m.textContent = 'Zadej Discord ID nebo přezdívku.'; return; }
+  m.className = 'msg'; m.textContent = '';
+  const b = $('#dc-b'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Posílám do DM';
+  try {
+    const r = await api('discordDmStart', { discord_id: v });
+    if (r && r.ok === false) throw new Error(r.error || 'Nepodařilo se poslat kód.');
+    dcId = v; flow = 'discord_dm';
+    $('#code-to').textContent = 'Kód jsme poslali do soukromé zprávy na Discordu' + (r && r.nick ? ' (účet ' + r.nick + ')' : '') + '.';
+    go('code'); resendTimer(); clearOtp(); $('#otp input').focus();
+  } catch (_) { m.className = 'msg err'; m.textContent = (_ && _.message && _.message !== 'Failed to fetch') ? _.message : 'Kód se nepodařilo poslat. Zkontroluj Discord ID a že máš otevřené soukromé zprávy od členů serveru.'; }
+  b.disabled = false; b.textContent = 'Poslat kód do DM';
+};
+// z webu
+async function web() {
+  $('#web-h').textContent = 'Hledám přihlášení z webu'; $('#web-wait').hidden = false; $('#web-no').hidden = true;
+  try {
+    const r = await api('webSession');
+    if (r.ok) { token = r.token; verify(); return; }
+    $('#web-h').textContent = 'Nenašli jsme přihlášení'; $('#web-wait').hidden = true; $('#web-no').hidden = false; $('#web-open').href = CONFIG.webLogin;
+  } catch (_) { fail('Web neodpovídá', 'Zkus to za chvíli nebo zvol jiný způsob.', web); }
+}
+$('#web-retry').onclick = web;
+
+/* ======================= ověření role ======================= */
+const roleName = (r) => (ROLE_LABEL[r] || r || 'neznámá');
+async function verify() {
+  go('verify');
+  const li = (k) => $('#chk [data-k=' + k + ']'), set = (k, st, t) => { li(k).className = st; li(k).querySelector('small').textContent = t || ''; };
+  ['acc', 'role', 'perm'].forEach((k) => set(k, ''));
+  set('acc', 'on', 'hledám…');
+  let me;
+  try { me = await api('me'); } catch (_) { return fail('Nepodařilo se ověřit účet', 'Server neodpovídá. Zkus to znovu.', verify); }
+  if (!me || !me.ok) { set('acc', 'bad', me && me.error === 'banned' ? 'zablokován' : me && me.role ? roleName(me.role) : 'nenalezen'); await OIS.wait(500); return denied(me && me.error === 'banned' ? 'banned' : me && me.error === 'disabled' ? 'disabled' : me && me.role ? 'role' : 'noaccount', me || {}); }
+  set('acc', 'ok', me.name); await OIS.wait(CONFIG.DEMO ? 450 : 150);
+  set('role', 'on', 'kontroluji…'); await OIS.wait(CONFIG.DEMO ? 700 : 150);
+  if (!CONFIG.allowedRoles.includes(me.role)) { set('role', 'bad', roleName(me.role)); await OIS.wait(600); return denied('role', me); }
+  set('role', 'ok', roleName(me.role)); await OIS.wait(CONFIG.DEMO ? 350 : 100);
+  set('perm', 'on', ''); await OIS.wait(CONFIG.DEMO ? 450 : 100); set('perm', 'ok', 'povolen'); await OIS.wait(CONFIG.DEMO ? 450 : 150);
+  granted(me);
+}
+function granted(me) {
+  $('#ok-hi').textContent = 'Vítej, ' + (me.name || '').split(' ')[0];
+  $('#ok-role').textContent = roleName(me.role);
+  const zpet = OIS.param('zpet');
+  $('#enter').href = (zpet && zpet.startsWith('/mobilni-app/')) ? zpet : CONFIG.home; go('ok');
+}
+function denied(why, me) {
+  const roles = '<span>' + CONFIG.allowedRoles.map((r) => roleName(r)).join('</span><span>') + '</span>';
+  $('#dn-roles').innerHTML = roles;
+  if (why === 'noaccount') { $('#dn-h').textContent = 'Účet nenalezen'; $('#dn-p').textContent = 'K těmto údajům jsme nenašli žádný účet. Přihlas se jinak nebo se nejdřív zaregistruj na webu.'; $('#dn-s').textContent = 'Přístup mají jen tyto role:'; }
+  else if (why === 'banned') { $('#dn-h').textContent = 'Účet je zablokovaný'; $('#dn-p').textContent = 'Tvůj účet byl zablokován správcem, proto se do aplikace nemůžeš přihlásit. Pokud si myslíš, že je to chyba, napiš podpoře.'; $('#dn-s').textContent = ''; }
+  else if (why === 'disabled') { $('#dn-h').textContent = 'Aplikace je vypnutá'; $('#dn-p').textContent = 'Mobilní aplikace je momentálně vypnutá správcem. Zkus to prosím později.'; $('#dn-s').textContent = ''; }
+  else { $('#dn-h').textContent = 'Přístup zamítnut'; $('#dn-p').textContent = 'Tvoje role je „' + roleName(me.role) + '“. Do aplikace se dostanou jen tyto role:'; $('#dn-s').textContent = 'Pokud si myslíš, že je to chyba, napiš nám. Roli ti může změnit správce.'; }
+  $('#dn-help').href = CONFIG.support; go('denied', false);
+}
+$('#dn-retry').onclick = verify;
+$('#dn-out').onclick = () => { token = ''; email = ''; go('choose'); };
+
+/* ======================= zkušební panel ======================= */
+const roleBtn = (r, n) => [n, () => { DEMO.role = r; DEMO.account = true; DEMO.server = true; verify(); }];
+OIS.dev([
+  { title: 'ROLE (spustí ověření)', items: [roleBtn('BETA_TESTER', 'Beta tester'), roleBtn('DEVELOPER', 'Developer'), roleBtn('SUPERADMIN', 'Superadmin'), roleBtn('USER', 'Uživatel'), roleBtn('SUPPORTER', 'Předplatitel')] },
+  { title: 'CHYBY', items: [['Účet nenalezen', () => { DEMO.account = false; DEMO.server = true; verify(); }], ['Server nedostupný', () => { DEMO.server = false; verify(); setTimeout(() => (DEMO.server = true), 2500); }], ['Web nepřihlášen', () => { DEMO.web = false; start('web'); setTimeout(() => (DEMO.web = true), 2500); }]] },
+  { title: 'OBRAZOVKY', items: ['choose', 'email', 'code', 'discord', 'verify', 'ok', 'denied', 'fail'].map((k) => [k, () => { if (k === 'ok') granted({ name: 'Karel Novák', role: 'BETA_TESTER' }); else if (k === 'denied') denied('role', { role: 'USER' }); else if (k === 'verify') { $$('#chk li').forEach((l) => (l.className = '')); go('verify'); } else go(k); }]) },
+]);
+if (OIS.param('auth') === 'discord') start('web');
+else if (CONFIG.DEMO) go('choose', false);
+else (async () => {
+  // Už dřívější přihlášení na tomto zařízení: platná session → rovnou do aplikace.
+  // Login obrazovka se tak ukáže jen poprvé. Zablokovaný účet, vypnutá aplikace
+  // nebo odebraná role → denied obrazovka místo vstupu.
+  try {
+    const me = await api('me');
+    if (me && me.ok) { const zpet = OIS.param('zpet'); location.replace(zpet && zpet.startsWith('/mobilni-app/') ? zpet : CONFIG.home); return; }
+    if (me && (me.error === 'banned' || me.error === 'disabled')) { denied(me.error, me); return; }
+    if (me && me.error === 'forbidden') { denied('role', me); return; }
+  } catch (_) {}
+  go('choose', false);
+})();
+</script>
+</body>
+</html>

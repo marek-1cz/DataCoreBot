@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050914">
+<title>Mobilní verze · OIS IDPK</title>
+<style>
+:root{
+  --bg:#050914; --blue:#2f6bff; --cyan:#38d6ff; --yellow:#ffc933;
+  --text:#eaf0ff; --muted:#9fb0d6;
+  --glass:rgba(255,255,255,.06); --glass-border:rgba(255,255,255,.14);
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  min-height:100dvh;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;
+  display:grid;place-items:center;padding:96px 18px 48px;overflow-x:hidden;
+}
+.aurora{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.aurora span{position:absolute;border-radius:50%;filter:blur(120px)}
+.aurora .a{width:60vw;height:60vw;left:-15vw;top:-15vw;background:rgba(47,107,255,.30)}
+.aurora .b{width:55vw;height:55vw;right:-20vw;top:25vh;background:rgba(14,36,140,.45)}
+.card{
+  width:min(460px,100%);text-align:center;padding:34px 30px 30px;border-radius:28px;
+  background:var(--glass);border:1px solid var(--glass-border);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:0 18px 50px rgba(0,0,0,.35);animation:pagein .7s var(--ease) both;
+}
+@keyframes pagein{from{opacity:0;transform:translateY(14px)}}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--glass-border);font-size:.82rem;color:var(--muted)}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--yellow);box-shadow:0 0 10px var(--yellow)}
+h1{font-size:clamp(1.7rem,6vw,2.3rem);line-height:1.15;letter-spacing:-.02em;margin:18px 0 12px}
+.grad{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+p{color:var(--muted);font-size:.98rem}
+.qr{margin:24px auto 6px;width:170px;padding:12px;background:#fff;border-radius:18px}
+.qr img{display:block;width:100%;height:auto}
+small{display:block;color:var(--muted);font-size:.85rem;margin-top:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:22px;
+  padding:13px 28px;border-radius:999px;font-weight:700;font-size:.98rem;letter-spacing:-.01em;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));color:#031028;text-decoration:none;
+  box-shadow:0 10px 32px rgba(47,107,255,.45);transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(56,214,255,.4)}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:var(--glass);border:1px solid var(--glass-border);color:var(--text);box-shadow:none}
+.btn.ghost:hover{background:rgba(255,255,255,.12);box-shadow:none}
+.topbar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:18px;
+  padding:14px 22px;background:rgba(5,9,20,.72);border-bottom:1px solid var(--glass-border);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.topbar .logo{display:inline-flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:700;letter-spacing:.02em}
+.topbar .logo img{width:30px;height:30px;border-radius:8px}
+.topbar nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.topbar nav a{color:var(--muted);text-decoration:none;font-size:.92rem;font-weight:600;padding:8px 14px;border-radius:999px;transition:color .25s,background .25s}
+.topbar nav a:hover{color:var(--text);background:rgba(255,255,255,.08)}
+.topbar nav a.on{color:#031028;background:linear-gradient(135deg,var(--blue),var(--cyan))}
+.backbtn{position:fixed;left:18px;top:76px;z-index:10;display:inline-flex;align-items:center;gap:8px;
+  padding:9px 16px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-border);
+  color:var(--text);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:background .25s,transform .25s}
+.backbtn:hover{background:rgba(255,255,255,.12);transform:translateX(-2px)}
+.pc{margin-top:26px;padding-top:20px;border-top:1px solid var(--glass-border)}
+.pc b{color:var(--text)}
+@media (prefers-reduced-motion:reduce){.card{animation:none}}
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><span class="a"></span><span class="b"></span></div>
+<header class="topbar">
+  <a class="logo" href="/"><img src="/static/img/ois_mobil_192.png" alt="">OIS IDPK</a>
+  <nav>
+    <a href="/">Domů</a>
+    <a href="/download">Download</a>
+    <a href="/mobile" class="on">Mobilní verze</a>
+  </nav>
+</header>
+<button class="backbtn" type="button" id="backBtn">‹ Zpět</button>
+<main class="card">
+  <span class="eyebrow"><i></i>Mobilní verze</span>
+  <h1>Pouze pro <span class="grad">mobilní zařízení</span></h1>
+  <p>Mobilní aplikace je pouze pro mobilní zařízení (Android, iOS). Na počítači ji nespustíte, tam si ale můžete stáhnout desktopovou aplikaci OIS IDPK pro Windows.</p>
+  <div class="qr"><img src="/static/img/mobilni_qr.png?v=3" alt="QR kód pro přihlášení a instalaci mobilní aplikace v telefonu" width="512" height="512"></div>
+  <small>Naskenujte telefonem — otevře se přihlášení a ověření účtu, poté se vrátíte k instalaci aplikace.</small>
+  <a class="btn" href="/mobile">Informace o mobilní verzi</a>
+  <div class="pc">
+    <p><b>Na počítači</b> si můžete stáhnout desktopovou aplikaci OIS IDPK pro Windows.</p>
+    <a class="btn ghost" href="/download">Stáhnout aplikaci pro PC</a>
+  </div>
+</main>
+<script>
+document.getElementById('backBtn').addEventListener('click', function () {
+  if (window.history.length > 1) { window.history.back(); } else { window.location.href = '/'; }
+});
+</script>
+</body>
+</html>

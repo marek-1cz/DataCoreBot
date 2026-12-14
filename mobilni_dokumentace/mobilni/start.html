@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03568a">
+<link rel="manifest" href="/mobilni-app/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/static/img/ois_mobil_180.png">
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/mobilni-app/sw.js',{scope:'/mobilni-app'}).catch(function(){});}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<title>OIS IDPK</title>
+<link rel="stylesheet" href="app.css">
+<!-- ÚVODNÍ OBRAZOVKA nainstalované aplikace. Tlačítko vede na přihlášení.
+     Mimo nainstalovanou aplikaci (a mimo DEMO) pošle na instalaci. -->
+<style>
+.mark{font-weight:700;text-transform:uppercase;font-size:clamp(104px,34vw,168px);line-height:.8;letter-spacing:.01em;margin-left:-4px}
+.mark .ln{display:block;overflow:hidden;padding-top:.04em}
+.mark .ln span{display:block;animation:up .85s var(--ease) both}
+.mark .ln:nth-child(2) span{animation-delay:.12s}
+@keyframes up{from{transform:translateY(105%)}}
+.net{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:16px;letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+.net i{width:10px;height:10px;background:var(--y);transition:background .3s}
+.net.off i{background:var(--bad)}
+.hello{font-weight:700;font-size:38px;line-height:1;text-transform:uppercase;letter-spacing:.01em}
+.meta{display:flex;justify-content:space-between;gap:12px;border-top:2px solid var(--line);margin-top:26px;padding-top:12px;font-size:17px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="brand"><span class="tag">Mobilní verze</span><span class="net" id="net"><i></i><span>Online</span></span></header>
+  <div class="grow"></div>
+  <img src="/static/img/ois_mobil_192.png" alt="Ikona aplikace OIS IDPK" width="84" height="84" style="border-radius:20px;margin-bottom:18px">
+  <h1 class="mark" aria-label="OIS IDPK"><span class="ln"><span>OIS</span></span><span class="ln"><span>IDPK</span></span></h1>
+  <div class="sp3"></div>
+  <div data-rise>
+    <p class="hello">Přihlas se prosím</p>
+    <p class="small" id="auto-note" hidden style="margin:10px 0 0;line-height:1.5;opacity:.9"></p>
+    <div class="sp2"></div>
+    <a class="btn" id="go" href="prihlaseni.html">Přihlásit se <span data-i="go"></span></a>
+    <div class="meta"><span>Přístup jen pro vybrané role</span><span id="ver">OIS IDPK</span></div>
+  </div>
+</main>
+<script src="app.js"></script>
+<script>
+OIS.guard('installed');
+const net = $('#net');
+const upd = () => { net.classList.toggle('off', !navigator.onLine); net.lastChild.textContent = navigator.onLine ? 'Online' : 'Offline'; };
+addEventListener('online', upd); addEventListener('offline', upd); upd();
+// offline: tlačítko místo přihlášení ukáže chybovou stránku
+$('#go').addEventListener('click', (e) => { if (!navigator.onLine) { e.preventDefault(); location.href = CONFIG.error + '?kod=offline&zpet=' + encodeURIComponent(CONFIG.login); } });
+fetch('/api/mobilni/me', { credentials: 'include' })
+  .then(r => r.json())
+  .then(me => {
+    // Přihlášení už proběhlo dříve a session stále platí (role OK, účet není
+    // zablokovaný, aplikace není vypnutá) → rovnou do aplikace, bez přihlašovací
+    // obrazovky. Login se tak zobrazí jen při prvním přihlášení na zařízení.
+    if (me && me.allowed) location.replace(CONFIG.home);
+    else if (me && (me.error === 'banned' || me.error === 'disabled' || me.error === 'forbidden')) {
+      const note = $('#auto-note');
+      note.hidden = false;
+      note.textContent = me.error === 'banned' ? 'Tvůj účet je zablokovaný.'
+        : me.error === 'disabled' ? 'Mobilní aplikace je momentálně vypnutá správcem.'
+        : 'Tvoje role nemá přístup do mobilní aplikace.';
+    }
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
