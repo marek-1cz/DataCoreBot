@@ -11,9 +11,8 @@
 <script>
 (function(){
   try{
-    var m=localStorage.getItem('ois-color-mode')||'auto';
-    var sysLight=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches;
-    var isLight=(m==='light')||(m==='auto'&&sysLight);
+    var m=localStorage.getItem('ois-color-mode')||'dark';
+    var isLight=(m==='light');
     document.documentElement.setAttribute('data-color-mode', isLight?'light':'dark');
     var lang=localStorage.getItem('ois-lang')||'cs';
     document.documentElement.lang=lang;
@@ -100,8 +99,8 @@ if(t)document.documentElement.classList.add('ios');})();
    BARVY – změníš tady na jednom místě
    ========================================================= */
 :root{
-  --bg:#0b101d;            /* hluboká břidlicová místo čisté černé */
-  --navy:#11192e;          /* tmavě modrá */
+  --bg:#050812;            /* hluboká noční tmavomodro-černá */
+  --navy:#0a122b;          /* tmavě modrá */
   --blue:#3b76ff;          /* hlavní modrá */
   --cyan:#38d6ff;          /* akcentová azurová */
   --yellow:#ffc933;        /* žlutá (LED panel, zvýraznění) */
@@ -1714,9 +1713,8 @@ body.mob-device .mob-qrbox{display:none}
   <div class="sethead"><h4>Nastavení</h4><button type="button" id="setClose" aria-label="Zavřít">&times;</button></div>
   <h5 data-i18n="set.appearance">Vzhled</h5>
   <div class="setrow" id="setColorMode" style="margin-bottom:8px;">
-    <button type="button" class="chip" data-cm="auto" aria-pressed="true" data-i18n="set.modeAuto">Auto</button>
-    <button type="button" class="chip" data-cm="dark" aria-pressed="false" data-i18n="set.modeDark">Tmavý</button>
-    <button type="button" class="chip" data-cm="light" aria-pressed="false" data-i18n="set.modeLight">Světlý</button>
+    <button type="button" class="chip" data-cm="dark" aria-pressed="true">Tmavý</button>
+    <button type="button" class="chip" data-cm="light" aria-pressed="false">Světlý</button>
   </div>
   <div class="setrow" id="setAcc"><button type="button" class="sw" data-acc="modrá" style="--c:#2f6bff" aria-label="Modrá"></button><button type="button" class="sw" data-acc="zelená" style="--c:#1fae6b" aria-label="Zelená"></button><button type="button" class="sw" data-acc="žlutá" style="--c:#e6a700" aria-label="Žlutá"></button></div>
   <div class="setrow"><button type="button" class="chip" id="setNight" aria-pressed="false" data-i18n="set.night">Noční obloha</button><button type="button" class="chip" id="setCalm" aria-pressed="false" data-i18n="set.calm">Zakázat animace</button></div>
@@ -4706,7 +4704,7 @@ const OIS_SET=(function(){
 </script>
 
 <script>
-/* ===== Světlý/Tmavý režim + Jazyk (CS / EN) ===== */
+/* ===== Světlý/Tmavý režim + Kompletní překlad stránky (CS / EN) ===== */
 (function(){
   const root = document.documentElement;
   const store = {
@@ -4714,90 +4712,351 @@ const OIS_SET=(function(){
     set: (k, v) => { try { localStorage.setItem(k, v); } catch(e) {} }
   };
 
-  function resolveLight(mode) {
-    if (mode === 'light') return true;
-    if (mode === 'dark') return false;
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-  }
-
   function applyColorMode(mode) {
-    if (!['auto', 'dark', 'light'].includes(mode)) mode = 'auto';
+    if (mode !== 'light' && mode !== 'dark') mode = 'dark';
     store.set('ois-color-mode', mode);
-    const isLight = resolveLight(mode);
+    const isLight = (mode === 'light');
     root.setAttribute('data-color-mode', isLight ? 'light' : 'dark');
     const tc = document.querySelector('meta[name="theme-color"]');
-    if (tc) tc.setAttribute('content', isLight ? '#f5f7fb' : '#0b101d');
+    if (tc) tc.setAttribute('content', isLight ? '#f5f7fb' : '#050812');
     document.querySelectorAll('#setColorMode [data-cm]').forEach(b => {
       b.setAttribute('aria-pressed', b.dataset.cm === mode ? 'true' : 'false');
     });
   }
 
-  const DICT = {
-    en: {
-      'nav.home': 'Home', 'nav.download': 'Download', 'nav.mobile': 'Mobile app',
-      'nav.team': 'Our team', 'nav.stats': 'Statistics', 'nav.supporters': 'Supporters',
-      'nav.provoz': 'IDPK Live', 'nav.map': 'Interactive IDPK Map',
-      'nav.led': 'LED Panel Simulator', 'nav.support': 'Support / Report', 'nav.demo': 'Demo version',
-      'set.title': 'Settings', 'set.appearance': 'Appearance',
-      'set.modeAuto': 'Auto', 'set.modeDark': 'Dark', 'set.modeLight': 'Light',
-      'set.night': 'Night sky', 'set.calm': 'Disable animations', 'set.lang': 'Language',
-      'hero.kicker': 'Independent community project',
-      'hero.lead': 'Passenger information system for Plzeň Region buses: onboard passenger displays and interactive live traffic map. Built with focus on real-world accuracy.',
-      'hero.cta1': 'Get software', 'hero.cta2': 'Demo version'
-    },
-    cs: {
-      'nav.home': 'Domů', 'nav.download': 'Download', 'nav.mobile': 'Mobilní verze',
-      'nav.team': 'Náš tým', 'nav.stats': 'Statistiky', 'nav.supporters': 'Podporovatelé',
-      'nav.provoz': 'Provoz IDPK', 'nav.map': 'Interaktivní mapa IDPK',
-      'nav.led': 'LED Panel Simulátor', 'nav.support': 'Podpora / Hlášení', 'nav.demo': 'Demo verze',
-      'set.title': 'Nastavení', 'set.appearance': 'Vzhled',
-      'set.modeAuto': 'Auto', 'set.modeDark': 'Tmavý', 'set.modeLight': 'Světlý',
-      'set.night': 'Noční obloha', 'set.calm': 'Zakázat animace', 'set.lang': 'Jazyk',
-      'hero.kicker': 'Nezávislý komunitní projekt',
-      'hero.lead': 'Informační systém pro autobusy Plzeňského kraje: vnitřní panely pro cestující a interaktivní mapa provozu. Projekt s důrazem na věrnost skutečnému provozu.',
-      'hero.cta1': 'Získat software', 'hero.cta2': 'Demo verze'
-    }
+  const EN = {
+    // Nav & mobile menu
+    "Domů": "Home",
+    "Download": "Download",
+    "Mobilní verze": "Mobile App",
+    "Náš tým": "Our Team",
+    "Statistiky": "Statistics",
+    "Podporovatelé": "Supporters",
+    "Provoz IDPK": "IDPK Live",
+    "Interaktivní mapa IDPK": "Interactive IDPK Map",
+    "Interaktivní mapa": "Interactive Map",
+    "LED Panel Simulátor": "LED Panel Simulator",
+    "LED panel": "LED Panel",
+    "Podpora / Hlášení": "Support / Report",
+    "Demo verze": "Demo Version",
+    "Tým": "Team",
+    "Aplikace": "Mobile App",
+    "Centrální podpora": "Central Support",
+    "Nahlásit chybu / Dotaz": "Report a Bug / Question",
+    "Nepřihlášen": "Not signed in",
+    "Přihlášen přes DataCoreBot": "Signed in via DataCoreBot",
+    "Můj účet a historie": "My Account & History",
+    "Moje statistiky": "My Statistics",
+    "Stáhnout Launcher": "Download Launcher",
+    "Odhlásit se": "Sign out",
+    // Settings
+    "Nastavení": "Settings",
+    "Vzhled": "Appearance",
+    "Tmavý": "Dark",
+    "Světlý": "Light",
+    "Noční obloha": "Night sky",
+    "Zakázat animace": "Disable animations",
+    "Jazyk": "Language",
+    "Kód": "Code",
+    "Použít": "Apply",
+    "Neplatný kód.": "Invalid code.",
+    "Výkon stránky": "Page Performance",
+    "Automaticky": "Automatic",
+    "Změří zařízení při prvním načtení a podle plynulosti si profil upraví sama": "Measures your device on first load and adjusts the profile automatically",
+    "Plný vzhled": "Full Quality",
+    "Zamknout – všechny animace": "Lock – all animations enabled",
+    "Vyvážený": "Balanced",
+    "Zamknout – doporučeno pro mobily": "Lock – recommended for mobile",
+    "Úsporný": "Power Saver",
+    "Zamknout – základní přechody": "Lock – basic transitions",
+    "Minimální": "Minimal",
+    "Zamknout – bez animací": "Lock – no animations",
+    "GDPR & Soukromí": "GDPR & Privacy",
+    // Home: Hero & Overview
+    "Nezávislý komunitní projekt": "Independent community project",
+    "Projekt": "Project",
+    "Informační systém pro autobusy Plzeňského kraje: vnitřní panely pro cestující a interaktivní mapa provozu. Projekt s důrazem na věrnost skutečnému provozu.": "Passenger information system for Plzeň Region buses: onboard passenger displays and an interactive live traffic map, built for real-world accuracy.",
+    "Získat software": "Get Software",
+    "Informační systém v autobuse": "Onboard Bus Display",
+    "Aplikace vnitřního informačního panelu pro cestující": "Interior passenger information display application",
+    "Interaktivní mapa provozu": "Interactive Traffic Map",
+    "Aktuální polohy vozidel v Plzeňském kraji": "Live vehicle positions across the Plzeň Region",
+    "Rozšířené funkce a databáze": "Extended Features & Database",
+    "DataCoreBot databáze a pokročilé možnosti nad rámec běžného panelu": "DataCoreBot database and advanced capabilities beyond a standard display",
+    "Co to": "What is",
+    "vlastně je?": "it really?",
+    "Software, který věrně simuluje vnitřní informační systémy v autobusech.": "Software that faithfully simulates interior passenger information systems in buses.",
+    "Panel jako v autobuse": "Just like a real bus display",
+    "Vzhled i chování vycházejí ze skutečných informačních panelů v autobusech Plzeňského kraje. Software zobrazuje zastávky, průběh celé linky i další informace, které cestující běžně vidí během jízdy.": "Both the look and behavior are modeled after real onboard displays in Plzeň Region buses. It shows stops, the full route progression, and other live trip details.",
+    "Sledujte aktuální polohu spojů v Plzeňském kraji v reálném čase. Kliknutím na vozidlo zobrazíte celou trasu linky, typ vozidla, SPZ i aktuální zpoždění. Nechybí chytrá upozornění ani možnost přizpůsobit si vzhled mapy a filtrů podle sebe.": "Track buses across the Plzeň Region in real time. Click any vehicle to see its full route, vehicle model, license plate, and current delay, complete with smart alerts and customizable filters.",
+    "Spustit interaktivní mapu": "Open Interactive Map",
+    "Nezávislý projekt": "Independent Project",
+    "OIS IDPK není oficiálním produktem ani službou dopravců či organizací veřejné dopravy a s nimi nijak nespolupracuje. Vzniká jako komunitní projekt z nadšení pro dopravní technologie.": "OIS IDPK is not an official product of any transit authority or carrier and has no affiliation with them. It is built as a community project out of passion for transit technology.",
+    "Běží na DataCoreBot": "Powered by DataCoreBot",
+    "O chod systému se stará naše vlastní databáze DataCoreBot. Uchovává všechna systémová data i uživatelské předvolby a zajišťuje stabilní provoz, rychlé načítání informací a hladký chod celého projektu.": "The system runs on our custom DataCoreBot backend, storing system data and user preferences while ensuring fast loading and reliable operation.",
+    // Home: Lines, Map, Gallery, Demo, FAQ
+    "Linky v aplikaci": "Supported Lines",
+    "Je mezi nimi": "Is your line",
+    "vaše linka?": "included?",
+    "Aplikace obsahuje": "The app includes",
+    "linek z GTFS IDPK (": "lines from IDPK GTFS (",
+    "se zvukovým hlášením 🔊). Zadejte číslo linky nebo město na trase a ihned zjistíte, zda je v seznamu a zda má nahraný zvuk.": "with voice announcements 🔊). Enter a line number or town along the route to check availability and audio.",
+    "Náhodná linka": "Random line",
+    "Panel můžete posouvat prstem nebo myší. Klepnutím na číslo linky ji vyhledáte. Po chvíli se panel opět sám rozjede.": "Drag the ticker with your mouse or finger. Click any line number to search it.",
+    "Grafika neodpovídá trasám v realitě": "Map schematic does not represent exact real-world geography",
+    "Živý provoz příměstských autobusů v Plzeňském kraji": "Live suburban bus traffic in the Plzeň Region",
+    "Interaktivní": "Interactive",
+    "mapa vozidel": "vehicle map",
+    "Sledujte autobusy v Plzeňském kraji na mapě a jejich pohyb v reálném čase.": "Watch buses in the Plzeň Region move on the map in real time.",
+    "Jedná se o reálnou polohu meziměstských autobusů (a okrajově i vlaků v omezené míře). Na mapě lze vidět více informací a detailů než na původních stránkách, odkud data pocházejí:": "Displays real-time positions of regional buses (and limited train data), offering richer details than the original source feeds:",
+    "Vyzkoušet mapu": "Try the Map",
+    "Ukázky": "App",
+    "z aplikace": "previews",
+    "Při posouvání stránky se galerie plynule pohybuje. Kliknutím obrázek zvětšíte.": "The gallery scrolls smoothly as you move down the page. Click any image to enlarge.",
+    "Panel": "Display",
+    "Linka 723 · Aktuální zastávka": "Line 723 · Current stop",
+    "Zvětšit ↗": "Enlarge ↗",
+    "Trasa": "Route",
+    "Linka 722 · Průběh zastávek": "Line 722 · Stop sequence",
+    "Znamení": "Stop Request",
+    "Linka 760 · Zastavíme": "Line 760 · Stopping",
+    "Zpoždění": "Delay",
+    "Linka 735 · Reálný čas i odchylka": "Line 735 · Live time & deviation",
+    "Editor vlastních linek & zvuků": "Custom line & announcement editor",
+    "Ovladač": "Controller",
+    "Výběr spoje & ovládání za jízdy": "Trip selection & live controls",
+    "V PŘÍPRAVĚ": "WORK IN PROGRESS",
+    "Ve vývoji": "In Development",
+    "Vyzkoušejte": "Try the",
+    "online verzi": "online version",
+    "Aplikace se skládá ze dvou částí: panelu pro cestující a ovladače. V ovladači se nastaví linka a panel začne zobrazovat zastávky. Jde o simulaci reálného vnitřního informačního panelu pro cestující.": "The app consists of two parts: the passenger display and the driver controller. Pick a line in the controller and the display updates stops automatically.",
+    "Online verze není v nejbližší době plánována.": "An online web version is not planned in the near future.",
+    "Panel pro cestující": "Passenger Display",
+    "Zatím nedostupné": "Unavailable",
+    "Zde bude panel pro cestující": "Passenger display preview",
+    "Zobrazuje aktuální a příští zastávku a průběh linky, stejně jako v autobuse.": "Shows the current and next stop along with the route progression, just like on a bus.",
+    "Zde bude ovladač": "Driver controller preview",
+    "Po zadání linky a směru se panel automaticky přepne.": "Once you enter a line and direction, the display switches automatically.",
+    "Otevřete ovladač": "Open the controller",
+    "Ovladač je „řidičská“ část aplikace.": "The controller is the driver-side part of the app.",
+    "Nastavte linku": "Select a line",
+    "Vyberte linku a směr, ostatní se nastaví automaticky.": "Choose a line and direction; everything else configures automatically.",
+    "Sledujte panel": "Watch the display",
+    "Panel zobrazuje zastávky stejně jako ve skutečném autobuse.": "The display shows stops just like in a real bus.",
+    "Poháněno systémem": "Powered by",
+    "Celá infrastruktura, od databází po ověřování uživatelů, běží na systému DataCoreBot. Stará se o rychlou synchronizaci dat, ochranu přes Hardware ID (HWID) a nepřetržitý chod palubních počítačů.": "The entire infrastructure—from databases to user authentication—runs on DataCoreBot, handling fast data sync, Hardware ID (HWID) protection, and reliable onboard operation.",
+    "Nápověda": "Help",
+    "Časté": "Frequently Asked",
+    "otázky": "Questions",
+    "Co je OIS IDPK?": "What is OIS IDPK?",
+    "Software, který věrně simuluje vnitřní informační panely v autobusech Plzeňského kraje. Zobrazuje zastávky, průběh celé linky i další informace, které cestující běžně vidí během jízdy.": "Software that faithfully simulates interior passenger displays on Plzeň Region buses, showing stops, route progress, and live trip info.",
+    "Je to oficiální projekt?": "Is this an official project?",
+    "Ne. Projekt není oficiálním produktem ani službou dopravců či organizací veřejné dopravy a s nimi nijak nespolupracuje. Jde o nezávislý komunitní projekt.": "No. It is an independent community project and is not affiliated with any public transit authority or carrier.",
+    "Jak aplikace funguje?": "How does the app work?",
+    "Skládá se ze dvou částí: panelu pro cestující a ovladače. V ovladači se nastaví linka a panel začne zobrazovat zastávky.": "It has two parts: the passenger display and the controller. You set the line in the controller and the display shows the stops.",
+    "Jak software získám?": "How do I get the software?",
+    "Na stránce": "On the",
+    ". Po kliknutí na Stáhnout se přihlásíte přes Discord ID nebo e-mail a stažení se odemkne.": "page. Click Download, sign in with Discord ID or email, and the download will unlock.",
+    "Proč je potřeba přihlášení?": "Why is sign-in required?",
+    "Z důvodu ochrany projektu a samotného softwaru. Přihlášení umožňuje kontrolovat přístup a brání zneužití či neautorizovanému šíření.": "To protect the project and software from abuse or unauthorized distribution.",
+    "Co je DataCoreBot?": "What is DataCoreBot?",
+    "Systém, na kterém běží celá infrastruktura, od databází po ověřování uživatelů. Stará se o rychlou synchronizaci dat, ochranu přes Hardware ID (HWID) a nepřetržitý chod palubních počítačů.": "The backend powering the whole infrastructure—databases, auth, fast data sync, and HWID protection.",
+    "Odkud jsou data na mapě?": "Where does the map data come from?",
+    "Jde o aktuální polohy autobusů IDPK s jízdními řády z Inflow. Stránka není oficiálním webem IDPK a data nemusí být zcela přesná, slouží pouze jako orientační přehled.": "Live bus positions and timetables from public IDPK/Inflow feeds. This is an unofficial overview and data is for informational purposes only.",
+    "Chybí mi moje oblíbená linka. Co teď?": "My favorite line is missing. What now?",
+    "Vyhledejte ji výše v části Linky v aplikaci. Pokud v seznamu není, napište nám na": "Search for it in Supported Lines above. If it's missing, let us know on",
+    "Kdo za projektem stojí?": "Who is behind the project?",
+    "Zakladatel marekk_czz a spoluzakladatel HynekBus. Více informací najdete na stránce": "Founder marekk_czz and co-founder HynekBus. Learn more on the",
+    // Download page
+    "Stáhni si": "Download",
+    "Oficiální instalátor a správce aktualizací softwaru OIS IDPK. Před stažením je nutné se přihlásit (nejrychleji e-mailem bez hesla nebo přes Discord), aby byl přístup pod kontrolou a projekt chráněn před zneužitím.": "Official installer and updater for OIS IDPK. Sign in (passwordless email or Discord) before downloading to keep access protected.",
+    "Stahování je dočasně pozastaveno": "Downloads are temporarily paused",
+    "Raději dočasně pozastavujeme stahování, než abychom riskovali poškození dat.": "We've temporarily paused downloads to avoid any risk of corrupted data.",
+    "Sledujte novinky na našem": "Follow updates on our",
+    "Přihlásit se a stáhnout": "Sign in & Download",
+    "Načítám aktuální stav stahování…": "Loading download status…",
+    "Instalátor a automatické aktualizace": "Installer & Automatic Updates",
+    "Vždy nejnovější verze přímo z Dashboardu": "Always the latest version straight from the Dashboard",
+    "Automatické patche a instalace aplikace OIS IDPK": "Automatic patches and OIS IDPK installation",
+    "Komunitní linky, mapy a synchronizace dat": "Community lines, maps, and data sync",
+    "Ochrana účtu a Hardware ID (HWID)": "Account & Hardware ID (HWID) protection",
+    "Připojování k serveru…": "Connecting to server…",
+    "Staženo": "Downloaded",
+    "Rychlost": "Speed",
+    "Zbývá": "Remaining",
+    "Uplynulo": "Elapsed",
+    "Soubor": "File",
+    "Velikost": "Size",
+    "Doba stahování": "Download time",
+    "Průměrná rychlost": "Average speed",
+    "Dokončeno": "Completed",
+    "Klikněte na Stáhnout": "Click Download",
+    "Otevře se přihlašovací okno.": "A sign-in dialog will open.",
+    "Přihlaste se": "Sign in",
+    "Zadejte e-mail bez hesla nebo Discord účet.": "Enter your email (passwordless) or Discord account.",
+    "Potvrďte a stáhněte": "Confirm & Download",
+    "Po potvrzení se Launcher automaticky stáhne.": "Once confirmed, the Launcher downloads automatically.",
+    "Ukázky aplikace": "App Previews",
+    "Jak software": "What the software",
+    "vypadá": "looks like",
+    // Mobile page
+    "OIS IDPK": "OIS IDPK",
+    "v telefonu": "on your phone",
+    "Pro předplatitele a beta testery": "For subscribers & beta testers",
+    "Mobilní verze je určena pro předplatitele projektu a beta testery. Přístup se odemkne po přihlášení účtem, který má oprávnění — na počítači stačí naskenovat QR kód, v telefonu můžete instalovat rovnou jedním klepnutím.": "The mobile version is available for project subscribers and beta testers. Access unlocks after signing in with an authorized account.",
+    "Stát se předplatitelem": "Become a Supporter",
+    "Jak to vypadá": "How it looks",
+    "Skutečné obrazovky aplikace — palubní panel při jízdě, výběr linky a přihlášení s ověřením role.": "Actual app screens — live onboard display, line picker, and role-verified sign-in.",
+    "Jízda": "Ride",
+    "Palubní panel — příští zastávka, zóna i zpoždění": "Onboard display — next stop, zone, and delay",
+    "Linky": "Lines",
+    "Vyhledávání a výběr spoje": "Trip search and selection",
+    "Přihlášení": "Sign-in",
+    "E-mail, Discord nebo propojení s webem": "Email, Discord, or web account link",
+    "Jak ji získat": "How to get it",
+    "Získejte přístup": "Get Access",
+    "Mobilní verze je pro": "The mobile app is for",
+    "předplatitele": "subscribers",
+    "a beta testery.": "and beta testers.",
+    "Otevřete web v telefonu": "Open the site on your phone",
+    "V telefonu klepněte na tlačítko „Stáhnout mobilní aplikaci“ — přihlášení, ověření účtu i instalace proběhnou rovnou v mobilu. Na počítači stačí naskenovat QR kód.": "Tap 'Download Mobile App' on your phone to sign in and install directly, or scan the QR code from your PC.",
+    "Přidejte aplikaci na plochu": "Add to Home Screen",
+    "Aplikace vás krok za krokem provede animovaným návodem. Pak ji otevřete z ikony na ploše a přihlaste se.": "Follow the step-by-step guide to add the app icon to your home screen and sign in.",
+    "Chci mobilní verzi": "Get Mobile Version",
+    "Naskenujte telefonem — přihlášení a ověření účtu,": "Scan with your phone — sign in and verify,",
+    "pak instalace aplikace": "then install the app",
+    "Stáhnout přímo v telefonu": "Download directly on phone",
+    "Klepni, přihlas se účtem Beta tester, Developer nebo Superadmin a aplikace se nainstaluje rovnou sem. QR kód ani počítač nepotřebuješ.": "Tap to sign in with a Beta tester, Developer, or Superadmin account and install directly on this device.",
+    // Team page
+    "Lidé za projektem": "People behind the project",
+    "Náš": "Our",
+    "tým": "Team",
+    "Lidé, kteří stojí za projektem a zajišťují jeho provoz a vývoj.": "The people building and maintaining the project.",
+    "„Zakladatel a majitel projektu“": "“Founder and project owner”",
+    "„Spoluzakladatel projektu.“": "“Project co-founder.”",
+    // Stats page
+    "Data z provozu": "Live Telemetry",
+    "Globální": "Global",
+    "statistiky": "Statistics",
+    "Vyhledejte své jméno a zobrazí se pouze vaše statistiky.": "Search your username to view your personal stats.",
+    "Zobrazit": "Show",
+    "Statistiky uživatele": "User Statistics",
+    "← Globální statistiky": "← Global Statistics",
+    "🚌 Linky řidiče": "🚌 Driver's Lines",
+    "Odjeté linky uživatele": "Completed lines by user",
+    "záznamy od 1×": "entries from 1×",
+    "🚏 Zastávky řidiče": "🚏 Driver's Stops",
+    "Vyhlášené zastávky uživatele": "Announced stops by user",
+    "Zobrazeny jsou pouze statistiky tohoto uživatele": "Showing statistics for this user only",
+    "Celkově nahráno": "Total Time",
+    "Celkově spuštěno": "Total Launches",
+    "Odjetých linek": "Lines Driven",
+    "Vyhlášených zastávek": "Stops Announced",
+    "Aktivních uživatelů": "Active Users",
+    "Dnešní rekordman v čase": "Today's Top Time",
+    "Neznámý · 0 min": "Unknown · 0 min",
+    "Dnešní nejvíce spuštění": "Today's Most Launches",
+    "Neznámý · 0×": "Unknown · 0×",
+    "⏱️ Žebříček času": "⏱️ Time Leaderboard",
+    "TOP 5 · Nahraný čas": "TOP 5 · Time Played",
+    "hráči s nejvíce odehranými hodinami": "players with the most hours",
+    "🚀 Žebříček aktivity": "🚀 Activity Leaderboard",
+    "TOP 5 · Počet spuštění": "TOP 5 · Launch Count",
+    "hráči s nejvíce spuštěními aplikace": "players with the most launches",
+    "🚌 Žebříček linek": "🚌 Lines Leaderboard",
+    "Odjeté linky": "Lines Driven",
+    "všechny odjeté linky od 1×": "all completed lines from 1×",
+    "🚏 Žebříček zastávek": "🚏 Stops Leaderboard",
+    "Vyhlášené zastávky": "Stops Announced",
+    "všechny vyhlášené zastávky od 1×": "all announced stops from 1×",
+    "Data se synchronizují v reálném čase z palubních počítačů a systému DataCoreBot": "Data syncs in real time from onboard units and DataCoreBot",
+    // Supporters page
+    "Podpora projektu": "Support the Project",
+    "Projekt vzniká ve volném čase a je neoficiální. Pokud se vám líbí, můžete vývoj podpořit a získat vylepšenou verzi softwaru.": "This unofficial project is built in our free time. If you enjoy it, you can support development and unlock enhanced perks.",
+    "🏆 Přejít do Síně slávy": "🏆 Go to Hall of Fame",
+    "☕ Podpořit": "☕ Support",
+    "Jak podpora funguje": "How support works",
+    "Podpora je": "Support is a",
+    "jednorázová platba": "one-time payment",
+    "a výhody zůstávají trvale. Role a přístup na Discordu přiděluje majitel projektu ručně po přijetí platby, proto může aktivace chvíli trvat.": "and perks remain permanent. Discord roles and access are granted manually after payment, so activation may take a moment.",
+    "Podporovatel": "Supporter",
+    "Role Beta Tester a PODPOROVATEL na Discordu": "Beta Tester & SUPPORTER roles on Discord",
+    "Dřívější přístup k novým verzím": "Early access to new releases",
+    "Přístup k nevěřejným buildům": "Access to private builds",
+    "Jméno v softwaru i na stránce": "Your name in the app and on the website",
+    "Podpořit za $3": "Support for $3",
+    "🔥 Nejlepší poměr": "🔥 Best Value",
+    "Velký podporovatel": "Great Supporter",
+    "Vše z úrovně Podporovatel": "Everything in Supporter",
+    "Vlastní linka na žádost (po domluvě na Discordu)": "Custom line on request (via Discord)",
+    "Prioritní podpora": "Priority support",
+    "Poděkování od autora": "Personal shoutout from the author",
+    "Role VELKÝ PODPOROVATEL": "GREAT SUPPORTER role",
+    "Podpořit za $9": "Support for $9",
+    "👑 Prestiž": "👑 Prestige",
+    "Mega podporovatel": "Mega Supporter",
+    "Vše z úrovně Velký podporovatel": "Everything in Great Supporter",
+    "Zvýrazněné jméno mezi hlavními podporovateli": "Highlighted name among top supporters",
+    "Osobní poděkování": "Personal thank-you",
+    "Možnost spolupráce nebo pomoci s vaším projektem": "Option to collaborate or get help with your project",
+    "Role MEGA PODPOROVATEL": "MEGA SUPPORTER role",
+    "Podpořit za $15": "Support for $15",
+    "Děkujeme": "Thank You",
+    "Každá podpora pomáhá hradit provoz databáze a serverů a umožňuje projekt dále rozvíjet. Děkujeme, že jste jeho součástí.": "Every contribution helps cover database and server costs and keeps the project growing. Thank you for being part of it.",
+    "Síň": "Hall of",
+    "slávy": "Fame",
+    "Načítám Síň slávy…": "Loading Hall of Fame…",
+    // Provoz page
+    "Důležité upozornění": "Important Notice",
+    "Tato stránka není oficiálním webem IDPK, organizátora dopravy ani žádného dopravce. Veškerý obsah je neoficiální a data nemusí být zcela přesná, slouží pouze jako orientační přehled.": "This page is not an official website of IDPK or any transit carrier. All content is unofficial and provided for informational purposes only.",
+    "Přehled provozu": "Traffic Overview",
+    "Provoz": "Live",
+    "Vyberte sekci.": "Choose a section.",
+    "Aktuální polohy autobusů IDPK s jízdními řády z Inflow.": "Live IDPK bus locations with timetables from Inflow.",
+    "Otevřít mapu →": "Open Map →",
+    "Databáze autobusů": "Bus Database",
+    "SPZ záznamy a historie odjetých spojů všech linek IDPK.": "License plate records and trip history across all IDPK lines.",
+    "Otevřít databázi →": "Open Database →",
+    "Jízdní řády IDPK": "IDPK Timetables",
+    "Vyhledávač a prohlížeč GTFS dat pro všechny linky.": "GTFS timetable search and browser for all lines.",
+    "Otevřít jízdní řády →": "Open Timetables →",
+    "← Zpět na hlavní stránku": "← Back to Home"
   };
+
+  const textNodes = [];
+  function collectTextNodes() {
+    if (textNodes.length) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        const p = n.parentElement;
+        if (!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.closest('svg')) return NodeFilter.FILTER_REJECT;
+        const norm = n.nodeValue.replace(/\s+/g, ' ').trim();
+        if (!norm || !EN[norm]) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let node;
+    while ((node = w.nextNode())) {
+      textNodes.push({ node, cs: node.nodeValue, key: node.nodeValue.replace(/\s+/g, ' ').trim() });
+    }
+  }
 
   function applyLang(lang) {
     if (lang !== 'en' && lang !== 'cs') lang = 'cs';
     store.set('ois-lang', lang);
     root.lang = lang;
-    const d = DICT[lang];
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const k = el.getAttribute('data-i18n');
-      if (d[k]) el.textContent = d[k];
+    collectTextNodes();
+    textNodes.forEach(item => {
+      if (lang === 'en') {
+        const lead = item.cs.match(/^\s*/)[0];
+        const trail = item.cs.match(/\s*$/)[0];
+        item.node.nodeValue = lead + EN[item.key] + trail;
+      } else {
+        item.node.nodeValue = item.cs;
+      }
     });
-    const navMap = {
-      'home': 'nav.home', 'download': 'nav.download', 'mobile': 'nav.mobile',
-      'team': 'nav.team', 'stats': 'nav.stats', 'supporters': 'nav.supporters',
-      'provoz': 'nav.provoz', 'demo': 'nav.demo'
-    };
-    document.querySelectorAll('.ois-nav a[data-r]:not(.logo)').forEach(a => {
-      const k = navMap[a.dataset.r];
-      if (k && d[k]) a.textContent = d[k];
-    });
-    const mapA = document.querySelector('.ois-nav a[href="/mapa"]');
-    if (mapA) mapA.textContent = d['nav.map'];
-    const ledA = document.querySelector('.ois-nav a[href="/led-panel"]');
-    if (ledA) ledA.textContent = d['nav.led'];
-    const supA = document.querySelector('.ois-nav a[href="/podpora"]');
-    if (supA) {
-      const svg = supA.querySelector('svg');
-      supA.textContent = d['nav.support'];
-      if (svg) supA.prepend(svg);
-    }
-    const sh = document.querySelector('#setPanel .sethead h4');
-    if (sh) sh.textContent = d['set.title'];
-    const hk = document.querySelector('.hero .kicker');
-    if (hk) hk.textContent = d['hero.kicker'];
-    const hl = document.querySelector('.hero .lead');
-    if (hl) hl.textContent = d['hero.lead'];
-    const hc1 = document.querySelector('.hero a.btn.main');
-    if (hc1) hc1.textContent = d['hero.cta1'];
-    const hc2 = document.querySelector('.hero a.btn.ghost');
-    if (hc2) hc2.textContent = d['hero.cta2'];
-
+    const ci = document.getElementById('setCodeIn');
+    if (ci) ci.placeholder = lang === 'en' ? 'Enter code' : 'Zadejte kód';
     document.querySelectorAll('#setLangRow [data-lang]').forEach(b => {
       b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false');
     });
@@ -4810,13 +5069,7 @@ const OIS_SET=(function(){
     if (lg) { applyLang(lg.dataset.lang); return; }
   });
 
-  if (window.matchMedia) {
-    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
-      if ((store.get('ois-color-mode') || 'auto') === 'auto') applyColorMode('auto');
-    });
-  }
-
-  applyColorMode(store.get('ois-color-mode') || 'auto');
+  applyColorMode(store.get('ois-color-mode') || 'dark');
   applyLang(store.get('ois-lang') || 'cs');
 })();
 </script>
