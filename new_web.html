@@ -1123,6 +1123,16 @@ html.perf-low #scrollbar,html.perf-min #scrollbar{display:none}
 
 
 /* ===== v20: nastavení ===== */
+
+.cmdbtn{order:96;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--glass-border);background:rgba(255,255,255,.05);color:var(--muted);font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;flex:none;margin-left:4px;transition:background .25s,color .25s,border-color .25s}
+.cmdbtn svg{width:14px;height:14px;opacity:.85}
+.cmdbtn kbd{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:.72rem;padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.08);color:var(--text)}
+.cmdbtn:hover{background:rgba(255,255,255,.11);color:#fff;border-color:rgba(56,214,255,.35)}
+html[data-color-mode="light"] .cmdbtn{background:rgba(15,23,42,.05);color:var(--muted);border-color:rgba(15,23,42,.12)}
+html[data-color-mode="light"] .cmdbtn kbd{background:rgba(15,23,42,.08);color:var(--text)}
+html[data-color-mode="light"] .cmdbtn:hover{background:rgba(15,23,42,.1);color:var(--text)}
+@media(max-width:1240px){.cmdbtn{display:none!important}}
+
 .gearbtn{display:none}
 @media(min-width:1241px){
   .gearbtn{display:grid;place-items:center;order:99;width:38px;height:38px;margin-left:4px;border-radius:50%;border:0;background:rgba(255,255,255,.06);color:#b9c8ee;cursor:pointer;flex:none;transition:transform .5s var(--ease),background .3s,color .3s}
@@ -1703,6 +1713,7 @@ body.mob-device .mob-qrbox{display:none}
   <a href="/podpora" target="_blank" style="color:var(--cyan);"><svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;vertical-align:-3px;margin-right:4px;display:inline-block;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54"/></svg>Podpora / Hlášení</a>
   <a class="cta" href="/demo" data-r="demo">Demo verze</a>
   <span class="nav-arr r" aria-hidden="true"><i>›</i></span>
+  <button class="cmdbtn" id="cmdBtn" type="button" aria-label="Paleta příkazů (Ctrl+K)" title="Rychlé hledání a příkazy (Ctrl+K)" onclick="document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><kbd>Ctrl+K</kbd></button>
   <button class="gearbtn" id="setBtn" type="button" aria-label="Nastavení" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
   <button class="acct" id="acctBtn" type="button" aria-label="Účet" aria-haspopup="true" aria-expanded="false"><span class="av" id="acctAv"><svg viewBox="0 0 48 48"><use href="#ic-user" width="48" height="48"/></svg></span><span class="an" id="acctName" hidden></span></button>
   <button class="nav-burger" id="navBurger" type="button" aria-expanded="false" aria-controls="menuSheet"><span id="navLabel">Domů</span><span class="nb-ico" aria-hidden="true"><i></i><i></i></span></button>

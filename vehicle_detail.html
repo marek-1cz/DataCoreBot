@@ -670,6 +670,38 @@ table.ois-table tr:last-child td{border-bottom:none;}
 .nav-pill::after{content:"";position:absolute;left:50%;bottom:3px;width:20px;height:2px;border-radius:2px;background:var(--cyan,#38d6ff);transform:translateX(-50%)}
 .ois-nav a.active{color:#fff!important}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<script>
+(function(){
+  try{
+    var m=localStorage.getItem('ois-color-mode')||'default';
+    if(m==='auto'){m='default';localStorage.setItem('ois-color-mode','default');}
+    if(m!=='default'&&m!=='dark'&&m!=='light')m='default';
+    document.documentElement.setAttribute('data-color-mode', m);
+  }catch(e){}
+})();
+</script>
+<style id="ois-unified-theme">
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
+h1,h2,h3{font-family:"Space Grotesk","Plus Jakarta Sans",system-ui,sans-serif!important;letter-spacing:-.025em}
+html[data-color-mode="default"] body{background:#050812}
+html[data-color-mode="dark"] body{background:#0c0d10!important;color:#f1f5f9!important}
+html[data-color-mode="dark"] .aurora .a,html[data-color-mode="dark"] .aurora .b,html[data-color-mode="dark"] .aurora .c{background:rgba(120,130,150,.12)!important}
+html[data-color-mode="light"] body{background:#f5f7fb!important;color:#0f172a!important}
+html[data-color-mode="light"] .aurora{opacity:.14!important}
+html[data-color-mode="light"] .ois-nav{background:rgba(255,255,255,.88)!important;border-color:rgba(15,23,42,.1)!important;color:#0f172a!important;box-shadow:0 6px 22px rgba(15,23,42,.08)!important}
+html[data-color-mode="light"] .ois-nav a{color:#0f172a!important}
+html[data-color-mode="light"] .ois-nav a.active{color:#1d4ed8!important}
+html[data-color-mode="light"] .nav-pill{background:rgba(29,78,216,.08)!important}
+html[data-color-mode="light"] .nav-pill::after{background:#1d4ed8!important}
+html[data-color-mode="light"] .nav-burger{background:rgba(15,23,42,.06)!important;color:#0f172a!important;border-color:rgba(15,23,42,.12)!important}
+html[data-color-mode="light"] .msheet{background:rgba(245,247,251,.95)!important}
+html[data-color-mode="light"] .mx{background:rgba(255,255,255,.94)!important;border-color:rgba(15,23,42,.1)!important;color:#0f172a!important}
+html[data-color-mode="light"] .card{background:rgba(255,255,255,.9)!important;border-color:rgba(15,23,42,.1)!important;color:#0f172a!important;box-shadow:0 4px 18px rgba(15,23,42,.06)!important}
+.card{box-shadow:0 2px 10px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.06)!important}
+</style>
 </head>
 <body>
 
@@ -709,7 +741,7 @@ table.ois-table tr:last-child td{border-bottom:none;}
   <span class="nav-arr r" aria-hidden="true"><i>›</i></span>
   <button class="gearbtn" id="setBtn" type="button" aria-label="Nastavení" aria-haspopup="dialog" onclick="location.href='/#set'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
   <button class="acct" id="acctBtn" type="button" aria-label="Účet" aria-haspopup="true" aria-expanded="false"><span class="av" id="acctAv"><svg viewBox="0 0 48 48"><use href="#ic-user" width="48" height="48"/></svg></span><span class="an" id="acctName" hidden></span></button>
-  <button class="nav-burger" id="navBurger" type="button" aria-expanded="false" aria-controls="menuSheet"><span id="navLabel">Menu</span><span class="nb-ico" aria-hidden="true"><i></i><i></i></span></button>
+  <button class="nav-burger" id="navBurger" type="button" aria-expanded="false" aria-controls="menuSheet"><span id="navLabel">Detail vozu</span><span class="nb-ico" aria-hidden="true"><i></i><i></i></span></button>
 </div>
 <div class="msheet" id="menuSheet" aria-hidden="true"><div class="mstack">
     <a class="mx lead" style="--i:0" href="/download" data-r="download" aria-label="Download">
