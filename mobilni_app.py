@@ -577,7 +577,7 @@ def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
         "file": filename,
         "id": line_raw or filename,
         "short": short,
-        "smer": smer or (stops[-1]["name"] if stops else ""),
+        "smer": smer or (stops[0]["display"] + " → " + stops[-1]["display"] if len(stops) >= 2 else (stops[0]["display"] if stops else "")),
         "zdroj": zdroj or ("VLASTNÍ" if "custom" in filename else "ORIGINÁL"),
         "stops_count": len(stops),
         "trips_count": len(trips),
