@@ -4,7 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#05070f">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<script>
+(function(){
+  try{
+    var m=localStorage.getItem('ois-color-mode')||'auto';
+    var sysLight=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches;
+    var isLight=(m==='light')||(m==='auto'&&sysLight);
+    document.documentElement.setAttribute('data-color-mode', isLight?'light':'dark');
+    var lang=localStorage.getItem('ois-lang')||'cs';
+    document.documentElement.lang=lang;
+  }catch(e){}
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -85,28 +100,57 @@ if(t)document.documentElement.classList.add('ios');})();
    BARVY – změníš tady na jednom místě
    ========================================================= */
 :root{
-  --bg:#05070f;            /* černá */
-  --navy:#0a1230;          /* tmavě modrá */
-  --blue:#2f6bff;          /* hlavní modrá */
-  --cyan:#38d6ff;          /* světlá modrá */
+  --bg:#0b101d;            /* hluboká břidlicová místo čisté černé */
+  --navy:#11192e;          /* tmavě modrá */
+  --blue:#3b76ff;          /* hlavní modrá */
+  --cyan:#38d6ff;          /* akcentová azurová */
   --yellow:#ffc933;        /* žlutá (LED panel, zvýraznění) */
   --green:#35d07f;         /* zelená (online, stav) */
-  --text:#eaf0ff;
-  --muted:#9fb0d6;
-  --glass:rgba(255,255,255,.06);
-  --glass-border:rgba(255,255,255,.14);
-  --ease:cubic-bezier(.2,.7,.2,1);
+  --text:#eef2ff;
+  --muted:#98a8c7;
+  --glass:rgba(255,255,255,.055);
+  --glass-border:rgba(255,255,255,.11);
+  --ease:cubic-bezier(.16,1,.3,1);
 }
+html[data-color-mode="light"]{
+  --bg:#f5f7fb;
+  --navy:#e6ecf7;
+  --blue:#1d4ed8;
+  --cyan:#0284c7;
+  --yellow:#d97706;
+  --green:#16a34a;
+  --text:#0f172a;
+  --muted:#475569;
+  --glass:rgba(255,255,255,.86);
+  --glass-border:rgba(15,23,42,.11);
+}
+html[data-color-mode="light"] .aurora{opacity:.14}
+html[data-color-mode="light"] .ois-nav{background:rgba(255,255,255,.86);border-color:rgba(15,23,42,.1);box-shadow:0 8px 28px rgba(15,23,42,.08),inset 0 1px 0 rgba(255,255,255,.9)}
+html[data-color-mode="light"] .ois-nav a:not(.active):not(.cta):hover{background:rgba(15,23,42,.06)}
+html[data-color-mode="light"] .ois-nav a.cta{background:rgba(15,23,42,.06);color:var(--text);border-color:rgba(15,23,42,.12)}
+html[data-color-mode="light"] .ois-nav a.cta:hover{background:rgba(15,23,42,.11);color:#0f172a}
+html[data-color-mode="light"] .nav-pill{background:rgba(29,78,216,.1);border-color:rgba(29,78,216,.22);box-shadow:none}
+html[data-color-mode="light"] .msheet{background:rgba(245,247,251,.94)}
+html[data-color-mode="light"] .mx{background:rgba(255,255,255,.92);border-color:rgba(15,23,42,.1);color:var(--text)}
+html[data-color-mode="light"] .setpanel{background:rgba(255,255,255,.96);border-color:rgba(15,23,42,.12);color:var(--text);box-shadow:0 16px 48px rgba(15,23,42,.14)}
+html[data-color-mode="light"] .setpanel h5{color:var(--muted)}
+html[data-color-mode="light"] .setpanel>button[data-m],html[data-color-mode="light"] .sethead h4{color:var(--text)}
+html[data-color-mode="light"] .setpanel .chip{background:rgba(15,23,42,.05);color:var(--text);border-color:rgba(15,23,42,.12)}
+html[data-color-mode="light"] .setpanel .chip[aria-pressed="true"]{background:var(--blue);color:#fff;border-color:var(--blue)}
+html[data-color-mode="light"] .setcode input{background:rgba(15,23,42,.05);color:var(--text);border-color:rgba(15,23,42,.12)}
+html[data-color-mode="light"] .acct-menu{background:rgba(255,255,255,.95);border-color:rgba(15,23,42,.12);color:var(--text)}
+html[data-color-mode="light"] .btn.ghost{background:rgba(255,255,255,.85);color:var(--text);border-color:rgba(15,23,42,.14)}
+html[data-color-mode="light"] .card,html[data-color-mode="light"] .fpanel,html[data-color-mode="light"] .ft{background:rgba(255,255,255,.88);border-color:rgba(15,23,42,.1);box-shadow:0 6px 24px rgba(15,23,42,.06)}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;overflow-x:hidden}
 img{max-width:100%;display:block}
 a{color:inherit;text-decoration:none}
 section{position:relative;padding:64px 6vw}
 .wrap{max-width:1180px;margin:0 auto}
-h1,h2,h3{line-height:1.1;letter-spacing:-.02em}
+h1,h2,h3{font-family:"Space Grotesk","Plus Jakarta Sans",system-ui,sans-serif;line-height:1.08;letter-spacing:-.025em}
 h2{font-size:clamp(2rem,5vw,3.3rem);margin-bottom:16px}
-.grad{background:linear-gradient(90deg,var(--blue),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.grad{color:var(--cyan)}
 .lead{color:var(--muted);max-width:620px;font-size:1.08rem}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-border);font-size:.82rem;color:var(--muted);margin-bottom:18px}
 .eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
@@ -140,7 +184,7 @@ h2{font-size:clamp(2rem,5vw,3.3rem);margin-bottom:16px}
 .ois-nav a.active{background:transparent}
 .ois-nav{transition:background .5s, box-shadow .5s}
 .ois-nav.moving{background:rgba(255,255,255,.1);box-shadow:0 14px 50px rgba(47,107,255,.28), inset 0 1px 0 rgba(255,255,255,.2)}
-.nav-pill{position:absolute;left:0;top:0;z-index:0;border-radius:999px;pointer-events:none;opacity:0;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.1));border:1px solid rgba(255,255,255,.3);box-shadow:0 4px 18px rgba(47,107,255,.3), inset 0 1px 0 rgba(255,255,255,.35);transition:transform .6s cubic-bezier(.3,1.25,.4,1), width .6s cubic-bezier(.3,1.25,.4,1), height .6s cubic-bezier(.3,1.25,.4,1), opacity .4s}
+.nav-pill{position:absolute;left:0;top:0;z-index:0;border-radius:999px;pointer-events:none;opacity:0;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.1));border:1px solid rgba(255,255,255,.3);box-shadow:0 2px 10px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.28);transition:transform .6s cubic-bezier(.3,1.25,.4,1), width .6s cubic-bezier(.3,1.25,.4,1), height .6s cubic-bezier(.3,1.25,.4,1), opacity .4s}
 .nav-pill.ready{opacity:1}
 .nav-pill.still{transition:none}
 .ois-nav a.logo{display:inline-flex;align-items:center;gap:10px;padding:6px 16px 6px 8px;font-weight:800;letter-spacing:-.01em}
@@ -170,8 +214,8 @@ h2{font-size:clamp(2rem,5vw,3.3rem);margin-bottom:16px}
 .hero h1{font-size:clamp(2.8rem,9vw,6.4rem)}
 .hero .lead{margin:22px auto 34px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:16px 36px;border-radius:999px;font-weight:700;font-size:1.02rem;letter-spacing:-.01em;text-align:center;transition:transform .3s var(--ease),box-shadow .3s var(--ease),background .3s,border-color .3s;cursor:pointer;border:0;outline:none}
-.btn.main{background:linear-gradient(135deg,var(--blue),var(--cyan));color:#031028;box-shadow:0 10px 32px rgba(47,107,255,.45),0 2px 10px rgba(56,214,255,.3)}
-.btn.main:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(56,214,255,.5),0 0 20px rgba(47,107,255,.4)}
+.btn.main{background:linear-gradient(135deg,var(--blue),var(--cyan));color:#031028;box-shadow:0 6px 18px rgba(47,107,255,.26),inset 0 1px 0 rgba(255,255,255,.22)}
+.btn.main:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(47,107,255,.32)}
 .btn.ghost{margin-left:10px;background:var(--glass);color:var(--text);border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 16px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .btn.ghost:hover{background:rgba(255,255,255,.12);border-color:rgba(56,214,255,.35);color:#fff;transform:translateY(-2px);box-shadow:0 8px 24px rgba(47,107,255,.2)}
 .btn:active{transform:scale(.98) translateY(0)}
@@ -1661,16 +1705,26 @@ body.mob-device .mob-qrbox{display:none}
     </div>
     <a class="mx demo" style="--i:8" href="/demo" data-r="demo" aria-label="Demo verze"><span class="dot"></span><b>Demo verze</b><span class="go s"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span></a>
     <a class="mx lead" style="--i:9; background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.35); margin-top: 6px;" href="/podpora" target="_blank" aria-label="Podpora a hlášení chyb">
-      <span class="mtx"><small style="color:var(--cyan);">Centrální podpora</small><b style="color:white;"><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px;margin-right:6px;display:inline-block;stroke:currentColor;fill:none;stroke-width:2;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54"/></svg>Nahlásit chybu / Dotaz</b></span>
+      <span class="mtx"><small style="color:var(--cyan);">Centrální podpora</small><b style="color:var(--text);"><svg viewBox="0 0 24 24" style="width:18px;height:18px;vertical-align:-3px;margin-right:6px;display:inline-block;stroke:currentColor;fill:none;stroke-width:2;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54"/></svg>Nahlásit chybu / Dotaz</b></span>
       <span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span>
     </a>
   </div></div>
 <div class="setback" id="setBack" hidden></div>
 <div class="setpanel" id="setPanel" role="dialog" aria-label="Nastavení" hidden>
   <div class="sethead"><h4>Nastavení</h4><button type="button" id="setClose" aria-label="Zavřít">&times;</button></div>
-  <h5>Vzhled</h5>
+  <h5 data-i18n="set.appearance">Vzhled</h5>
+  <div class="setrow" id="setColorMode" style="margin-bottom:8px;">
+    <button type="button" class="chip" data-cm="auto" aria-pressed="true" data-i18n="set.modeAuto">Auto</button>
+    <button type="button" class="chip" data-cm="dark" aria-pressed="false" data-i18n="set.modeDark">Tmavý</button>
+    <button type="button" class="chip" data-cm="light" aria-pressed="false" data-i18n="set.modeLight">Světlý</button>
+  </div>
   <div class="setrow" id="setAcc"><button type="button" class="sw" data-acc="modrá" style="--c:#2f6bff" aria-label="Modrá"></button><button type="button" class="sw" data-acc="zelená" style="--c:#1fae6b" aria-label="Zelená"></button><button type="button" class="sw" data-acc="žlutá" style="--c:#e6a700" aria-label="Žlutá"></button></div>
-  <div class="setrow"><button type="button" class="chip" id="setNight" aria-pressed="false">Noční obloha</button><button type="button" class="chip" id="setCalm" aria-pressed="false">Zakázat animace</button></div>
+  <div class="setrow"><button type="button" class="chip" id="setNight" aria-pressed="false" data-i18n="set.night">Noční obloha</button><button type="button" class="chip" id="setCalm" aria-pressed="false" data-i18n="set.calm">Zakázat animace</button></div>
+  <h5 data-i18n="set.lang">Jazyk</h5>
+  <div class="setrow" id="setLangRow">
+    <button type="button" class="chip" data-lang="cs" aria-pressed="true">Čeština</button>
+    <button type="button" class="chip" data-lang="en" aria-pressed="false">English</button>
+  </div>
   <h5>Kód</h5>
   <form class="setcode" id="setCode" autocomplete="off"><input id="setCodeIn" type="text" enterkeyhint="go" placeholder="Zadejte kód" aria-label="Zadejte kód" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="go" id="setCodeGo">Použít</button></form>
   <p id="setCodeErr" class="codeerr" hidden>Neplatný kód.</p>
@@ -4648,6 +4702,122 @@ const OIS_SET=(function(){
   window.addEventListener('hashchange',()=>sync());
   window.addEventListener('popstate',()=>sync());
   poll();
+})();
+</script>
+
+<script>
+/* ===== Světlý/Tmavý režim + Jazyk (CS / EN) ===== */
+(function(){
+  const root = document.documentElement;
+  const store = {
+    get: k => { try { return localStorage.getItem(k); } catch(e) { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch(e) {} }
+  };
+
+  function resolveLight(mode) {
+    if (mode === 'light') return true;
+    if (mode === 'dark') return false;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  }
+
+  function applyColorMode(mode) {
+    if (!['auto', 'dark', 'light'].includes(mode)) mode = 'auto';
+    store.set('ois-color-mode', mode);
+    const isLight = resolveLight(mode);
+    root.setAttribute('data-color-mode', isLight ? 'light' : 'dark');
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute('content', isLight ? '#f5f7fb' : '#0b101d');
+    document.querySelectorAll('#setColorMode [data-cm]').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.cm === mode ? 'true' : 'false');
+    });
+  }
+
+  const DICT = {
+    en: {
+      'nav.home': 'Home', 'nav.download': 'Download', 'nav.mobile': 'Mobile app',
+      'nav.team': 'Our team', 'nav.stats': 'Statistics', 'nav.supporters': 'Supporters',
+      'nav.provoz': 'IDPK Live', 'nav.map': 'Interactive IDPK Map',
+      'nav.led': 'LED Panel Simulator', 'nav.support': 'Support / Report', 'nav.demo': 'Demo version',
+      'set.title': 'Settings', 'set.appearance': 'Appearance',
+      'set.modeAuto': 'Auto', 'set.modeDark': 'Dark', 'set.modeLight': 'Light',
+      'set.night': 'Night sky', 'set.calm': 'Disable animations', 'set.lang': 'Language',
+      'hero.kicker': 'Independent community project',
+      'hero.lead': 'Passenger information system for Plzeň Region buses: onboard passenger displays and interactive live traffic map. Built with focus on real-world accuracy.',
+      'hero.cta1': 'Get software', 'hero.cta2': 'Demo version'
+    },
+    cs: {
+      'nav.home': 'Domů', 'nav.download': 'Download', 'nav.mobile': 'Mobilní verze',
+      'nav.team': 'Náš tým', 'nav.stats': 'Statistiky', 'nav.supporters': 'Podporovatelé',
+      'nav.provoz': 'Provoz IDPK', 'nav.map': 'Interaktivní mapa IDPK',
+      'nav.led': 'LED Panel Simulátor', 'nav.support': 'Podpora / Hlášení', 'nav.demo': 'Demo verze',
+      'set.title': 'Nastavení', 'set.appearance': 'Vzhled',
+      'set.modeAuto': 'Auto', 'set.modeDark': 'Tmavý', 'set.modeLight': 'Světlý',
+      'set.night': 'Noční obloha', 'set.calm': 'Zakázat animace', 'set.lang': 'Jazyk',
+      'hero.kicker': 'Nezávislý komunitní projekt',
+      'hero.lead': 'Informační systém pro autobusy Plzeňského kraje: vnitřní panely pro cestující a interaktivní mapa provozu. Projekt s důrazem na věrnost skutečnému provozu.',
+      'hero.cta1': 'Získat software', 'hero.cta2': 'Demo verze'
+    }
+  };
+
+  function applyLang(lang) {
+    if (lang !== 'en' && lang !== 'cs') lang = 'cs';
+    store.set('ois-lang', lang);
+    root.lang = lang;
+    const d = DICT[lang];
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      if (d[k]) el.textContent = d[k];
+    });
+    const navMap = {
+      'home': 'nav.home', 'download': 'nav.download', 'mobile': 'nav.mobile',
+      'team': 'nav.team', 'stats': 'nav.stats', 'supporters': 'nav.supporters',
+      'provoz': 'nav.provoz', 'demo': 'nav.demo'
+    };
+    document.querySelectorAll('.ois-nav a[data-r]:not(.logo)').forEach(a => {
+      const k = navMap[a.dataset.r];
+      if (k && d[k]) a.textContent = d[k];
+    });
+    const mapA = document.querySelector('.ois-nav a[href="/mapa"]');
+    if (mapA) mapA.textContent = d['nav.map'];
+    const ledA = document.querySelector('.ois-nav a[href="/led-panel"]');
+    if (ledA) ledA.textContent = d['nav.led'];
+    const supA = document.querySelector('.ois-nav a[href="/podpora"]');
+    if (supA) {
+      const svg = supA.querySelector('svg');
+      supA.textContent = d['nav.support'];
+      if (svg) supA.prepend(svg);
+    }
+    const sh = document.querySelector('#setPanel .sethead h4');
+    if (sh) sh.textContent = d['set.title'];
+    const hk = document.querySelector('.hero .kicker');
+    if (hk) hk.textContent = d['hero.kicker'];
+    const hl = document.querySelector('.hero .lead');
+    if (hl) hl.textContent = d['hero.lead'];
+    const hc1 = document.querySelector('.hero a.btn.main');
+    if (hc1) hc1.textContent = d['hero.cta1'];
+    const hc2 = document.querySelector('.hero a.btn.ghost');
+    if (hc2) hc2.textContent = d['hero.cta2'];
+
+    document.querySelectorAll('#setLangRow [data-lang]').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false');
+    });
+  }
+
+  document.addEventListener('click', e => {
+    const cm = e.target.closest('#setColorMode [data-cm]');
+    if (cm) { applyColorMode(cm.dataset.cm); return; }
+    const lg = e.target.closest('#setLangRow [data-lang]');
+    if (lg) { applyLang(lg.dataset.lang); return; }
+  });
+
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+      if ((store.get('ois-color-mode') || 'auto') === 'auto') applyColorMode('auto');
+    });
+  }
+
+  applyColorMode(store.get('ois-color-mode') || 'auto');
+  applyLang(store.get('ois-lang') || 'cs');
 })();
 </script>
 </body>
