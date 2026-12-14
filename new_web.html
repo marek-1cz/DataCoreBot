@@ -11,9 +11,9 @@
 <script>
 (function(){
   try{
-    var m=localStorage.getItem('ois-color-mode')||'dark';
-    var isLight=(m==='light');
-    document.documentElement.setAttribute('data-color-mode', isLight?'light':'dark');
+    var m=localStorage.getItem('ois-color-mode')||'default';
+    if(m!=='default'&&m!=='dark'&&m!=='light')m='default';
+    document.documentElement.setAttribute('data-color-mode', m);
     var lang=localStorage.getItem('ois-lang')||'cs';
     document.documentElement.lang=lang;
   }catch(e){}
@@ -111,6 +111,17 @@ if(t)document.documentElement.classList.add('ios');})();
   --glass-border:rgba(255,255,255,.11);
   --ease:cubic-bezier(.16,1,.3,1);
 }
+html[data-color-mode="dark"]{
+  --bg:#0c0d10;
+  --navy:#14161b;
+  --text:#f1f5f9;
+  --muted:#9ca3af;
+  --glass:rgba(255,255,255,.045);
+  --glass-border:rgba(255,255,255,.10);
+}
+html[data-color-mode="dark"] .aurora .a{background:rgba(120,130,150,.12)}
+html[data-color-mode="dark"] .aurora .b{background:rgba(80,90,110,.14)}
+html[data-color-mode="dark"] .aurora .c{background:rgba(100,110,130,.09)}
 html[data-color-mode="light"]{
   --bg:#f5f7fb;
   --navy:#e6ecf7;
@@ -1117,10 +1128,10 @@ html.perf-low #scrollbar,html.perf-min #scrollbar{display:none}
 .mrowd .mset{flex:none;align-self:stretch;width:60px;min-height:56px;margin:0;padding:0;border-radius:20px;color:#d6e4ff;background:rgba(14,24,58,.9);border-color:rgba(120,165,255,.4)}
 .mrowd .mset svg{width:24px;height:24px}
 html[data-theme=halloween] .aurora .a{background:rgba(255,110,20,.30)!important}
-html[data-theme=halloween] .aurora .b{background:rgba(110,30,160,.42)!important}
+html[data-theme=halloween] .aurora .b{background:rgba(194,65,12,.32)!important}
 html[data-theme=halloween] .aurora .c{background:rgba(255,170,40,.16)!important}
 html[data-theme=halloween]:not(.perf-high) .aurora .a{background:radial-gradient(closest-side,rgba(255,110,20,.30),transparent)!important}
-html[data-theme=halloween]:not(.perf-high) .aurora .b{background:radial-gradient(closest-side,rgba(110,30,160,.42),transparent)!important}
+html[data-theme=halloween]:not(.perf-high) .aurora .b{background:radial-gradient(closest-side,rgba(194,65,12,.32),transparent)!important}
 html[data-theme=halloween]:not(.perf-high) .aurora .c{background:radial-gradient(closest-side,rgba(255,170,40,.16),transparent)!important}
 html[data-theme=vanoce] .aurora .a{background:rgba(226,50,60,.28)!important}
 html[data-theme=vanoce] .aurora .b{background:rgba(20,120,70,.40)!important}
@@ -1146,10 +1157,10 @@ html.perf-high #themeFx span{filter:drop-shadow(0 0 10px rgba(255,140,40,.75))}
 html[data-theme=halloween] .card{border-color:rgba(255,122,26,.18)}
 html[data-theme=halloween] .card:hover{border-color:rgba(255,140,40,.55);box-shadow:0 12px 34px rgba(255,122,26,.16)}
 html[data-theme=halloween].perf-high .aurora .a{background:rgba(255,115,20,.38)!important}
-html[data-theme=halloween].perf-high .aurora .b{background:rgba(125,25,185,.48)!important}
+html[data-theme=halloween].perf-high .aurora .b{background:rgba(194,65,12,.38)!important}
 html[data-theme=halloween].perf-high .aurora .c{background:rgba(255,175,40,.24)!important}
-html[data-theme=halloween] .hero .grad{background:linear-gradient(90deg,#ff7a1a,#ffd056);-webkit-background-clip:text;background-clip:text;color:transparent}
-html[data-theme=halloween].perf-high .hero .grad{filter:drop-shadow(0 0 24px rgba(255,122,26,.55))}
+html[data-theme=halloween] .hero .grad{color:#ff9b3d}
+html[data-theme=halloween].perf-high .hero .grad{filter:none}
 .setrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:2px 12px 6px}
 .setrow .sw{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:var(--c);cursor:pointer;padding:0;transition:transform .25s var(--ease),box-shadow .25s}
 .setrow .sw:hover{transform:scale(1.08)}
@@ -1713,11 +1724,12 @@ body.mob-device .mob-qrbox{display:none}
   <div class="sethead"><h4>Nastavení</h4><button type="button" id="setClose" aria-label="Zavřít">&times;</button></div>
   <h5 data-i18n="set.appearance">Vzhled</h5>
   <div class="setrow" id="setColorMode" style="margin-bottom:8px;">
-    <button type="button" class="chip" data-cm="dark" aria-pressed="true">Tmavý</button>
+    <button type="button" class="chip" data-cm="default" aria-pressed="true">Výchozí</button>
+    <button type="button" class="chip" data-cm="dark" aria-pressed="false">Tmavý</button>
     <button type="button" class="chip" data-cm="light" aria-pressed="false">Světlý</button>
   </div>
   <div class="setrow" id="setAcc"><button type="button" class="sw" data-acc="modrá" style="--c:#2f6bff" aria-label="Modrá"></button><button type="button" class="sw" data-acc="zelená" style="--c:#1fae6b" aria-label="Zelená"></button><button type="button" class="sw" data-acc="žlutá" style="--c:#e6a700" aria-label="Žlutá"></button></div>
-  <div class="setrow"><button type="button" class="chip" id="setNight" aria-pressed="false" data-i18n="set.night">Noční obloha</button><button type="button" class="chip" id="setCalm" aria-pressed="false" data-i18n="set.calm">Zakázat animace</button></div>
+  <div class="setrow"><button type="button" class="chip" id="setCalm" aria-pressed="false" data-i18n="set.calm">Zakázat animace</button></div>
   <h5 data-i18n="set.lang">Jazyk</h5>
   <div class="setrow" id="setLangRow">
     <button type="button" class="chip" data-lang="cs" aria-pressed="true">Čeština</button>
@@ -4474,7 +4486,7 @@ const OIS_SET=(function(){
   if(!pn)return {open(){},close(){}};
   document.body.appendChild(bk);document.body.appendChild(pn);
   const accB=[...pn.querySelectorAll('[data-acc]')],nb=document.getElementById('setNight'),cb=document.getElementById('setCalm');
-  function ui(){const s=OIS_THEME.state();accB.forEach(b=>b.classList.toggle('on',b.dataset.acc===s.accent));nb.setAttribute('aria-pressed',s.night);cb.setAttribute('aria-pressed',s.calm);
+  function ui(){const s=OIS_THEME.state();accB.forEach(b=>b.classList.toggle('on',b.dataset.acc===s.accent));if(nb)nb.setAttribute('aria-pressed',s.night);cb.setAttribute('aria-pressed',s.calm);
     n.textContent=P.mode==='auto'?'Právě běží: '+LAB[P.tier]+' režim (automaticky).':'Profil je zamčený na „'+LAB[P.mode]+'“, sám se nemění.';
     pn.querySelectorAll('button[data-m]').forEach(x=>x.classList.toggle('on',x.dataset.m===P.mode))}
   function open(){ui();pn.hidden=bk.hidden=false;bs.forEach(b=>b.setAttribute('aria-expanded','true'))}
@@ -4713,12 +4725,11 @@ const OIS_SET=(function(){
   };
 
   function applyColorMode(mode) {
-    if (mode !== 'light' && mode !== 'dark') mode = 'dark';
+    if (mode !== 'default' && mode !== 'light' && mode !== 'dark') mode = 'default';
     store.set('ois-color-mode', mode);
-    const isLight = (mode === 'light');
-    root.setAttribute('data-color-mode', isLight ? 'light' : 'dark');
+    root.setAttribute('data-color-mode', mode);
     const tc = document.querySelector('meta[name="theme-color"]');
-    if (tc) tc.setAttribute('content', isLight ? '#f5f7fb' : '#050812');
+    if (tc) tc.setAttribute('content', mode === 'light' ? '#f5f7fb' : (mode === 'dark' ? '#0c0d10' : '#050812'));
     document.querySelectorAll('#setColorMode [data-cm]').forEach(b => {
       b.setAttribute('aria-pressed', b.dataset.cm === mode ? 'true' : 'false');
     });
@@ -4752,6 +4763,7 @@ const OIS_SET=(function(){
     // Settings
     "Nastavení": "Settings",
     "Vzhled": "Appearance",
+    "Výchozí": "Default",
     "Tmavý": "Dark",
     "Světlý": "Light",
     "Noční obloha": "Night sky",
@@ -5069,7 +5081,7 @@ const OIS_SET=(function(){
     if (lg) { applyLang(lg.dataset.lang); return; }
   });
 
-  applyColorMode(store.get('ois-color-mode') || 'dark');
+  applyColorMode(store.get('ois-color-mode') || 'default');
   applyLang(store.get('ois-lang') || 'cs');
 })();
 </script>
