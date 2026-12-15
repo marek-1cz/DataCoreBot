@@ -160,6 +160,11 @@ input{font-family:inherit}
 .funk-ctl input[type=time]{flex:1;min-height:44px;background:rgba(0,0,20,.6);border:1px solid rgba(255,255,255,.2);border-radius:8px;color:#fff;font-size:17px;padding:0 8px;font-family:inherit}
 .funk-ctl button{min-height:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-weight:800}
 .lsi-match{color:#fff;background:rgba(244,204,23,.38);border-radius:3px;padding:0 2px}
+.cat-head{font-size:12px;font-weight:900;letter-spacing:1.4px;padding:6px 0 4px;margin-top:10px;border-bottom:2px solid currentColor}
+.cat-head:first-child{margin-top:0}
+.cat-head.cat-original{color:#22c55e}.cat-head.cat-community{color:#38bdf8}.cat-head.cat-custom{color:#a78bfa}
+.cat-item.cat-original{border-left:4px solid #22c55e}.cat-item.cat-community{border-left:4px solid #38bdf8}.cat-item.cat-custom{border-left:4px solid #a78bfa}
+.cat-empty{font-size:12px;opacity:.6;padding:4px 2px 0}
 .link-select-section-title{font-size:12px;font-weight:900;letter-spacing:1.4px;color:#9fb3c2;border-bottom:1px solid rgba(255,255,255,.25);padding-bottom:4px}
 
 
@@ -564,7 +569,7 @@ try { appSessId = localStorage.getItem('idpk_mobil_sess') || ''; } catch (e) {}
 function appPing(action) {
   if (!meAppKey) return Promise.resolve();
   return fetch('/api/app_ping', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ discord_id: meAppKey, action: action || 'ping', session_id: appSessId, app_version: 'mobilni' }) })
-    .then(r => r.json()).then(j => { if (j && j.session_id) { appSessId = j.session_id; try { localStorage.setItem('idpk_mobil_sess', appSessId); } catch (e) {} } }).catch(() => {});
+    .then(r => r.json()).then(j => { if (j && /^(forbidden|device|unauth)$/.test(j.reason || '')) { checkAccess(true); return; } if (j && j.session_id) { appSessId = j.session_id; try { localStorage.setItem('idpk_mobil_sess', appSessId); } catch (e) {} } }).catch(() => {});
 }
 function submitRideStats() {
   if (!ride || !meAppKey || ride.statsSent) return;
@@ -787,7 +792,7 @@ async function autoStartRandomTrip() {
       if (!choices.length) { hint('Žádné linky k dispozici.'); return; }
       const pick = choices[Math.floor(Math.random() * choices.length)];
       lastPickFile = pick.file;
-      const d = await api('/api/mobilni/desktop-line?file=' + encodeURIComponent(pick.file));
+      const d = await api('/api/mobilni/desktop-line?file=' + encodeURIComponent(pick.file) + (pick.category ? '&cat=' + encodeURIComponent(pick.category) : ''));
       const stops = d.stops || [];
       if (!stops.length) { failedFiles.add(pick.file); continue; }
       const stopByName = new Map(stops.map(s => [s.name.toLowerCase(), s]));
@@ -809,7 +814,7 @@ async function autoStartRandomTrip() {
       if (randomHistory.length > 5) randomHistory.shift();
       saveRandomState();
       if (!wasMuted) preloadLineSounds(tStops);
-      startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: dest, stops: tStops, muted: wasMuted });
+      startRide({ line: d.short, lineId: d.id, desktopFile: d.file, desktopCat: d.category, dest: dest, stops: tStops, muted: wasMuted });
       hint('Náhodná linka: ' + d.short + (wasMuted ? ' (bez zvuku)' : ''));
       return;
     } catch (e) {
@@ -881,6 +886,7 @@ function onStop() {
   if (!ride || ride.phase !== 'driving' || stopCd) return;
   stopCd = true; setTimeout(() => { stopCd = false; }, 5000); log('stop', 'zastavíme: ' + ((ride.stops[ride.idx] || {}).name || ''));
   playStopSound();
+  try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
   if (!ride.stopPressed) { ride.stopPressed = true; startFlash(); saveRide(); render(); }
 }
 function onTerminate() {
@@ -963,11 +969,23 @@ function openSheet(title, nodes, opts = {}) {
   $('sheet').classList.toggle('home', !!opts.home); $('sheet').classList.add('open');
 }
 function closeSheet() { $('sheet').classList.remove('open'); }
+/* Poslední známé seznamy linek se ukládají do paměti telefonu, aby šly použít při výpadku sítě.
+   Při odhlášení / odebrání přístupu se smažou (purgeLocal). */
+const OFFLINE_PATHS = ['/api/mobilni/desktop-lines', '/api/jr/featured'];
+const offKey = p => 'idpk_mobil_oc_' + p.split('?')[0];
+const offOn = p => OFFLINE_PATHS.some(x => p.indexOf(x) === 0);
+function offSave(path, data) { if (!offOn(path)) return; try { localStorage.setItem(offKey(path), JSON.stringify({ t: Date.now(), d: data })); } catch (e) {} }
+function offLoad(path) { if (!offOn(path)) return null; try { return JSON.parse(localStorage.getItem(offKey(path)) || 'null'); } catch (e) { return null; } }
 async function api(path) {
   log('api', path);
   _apiLoadingStart();
-  try { return await api0(path); }
-  catch (e) { log('chyba', 'API ' + path + ' – ' + (e.message || e)); throw e; }
+  try { const r = await api0(path); offSave(path, r); return r; }
+  catch (e) {
+    const m = String((e && e.message) || '');
+    if (/HTTP 40[13]/.test(m)) checkAccess(true);   // přístup odebrán / chybí zařízení / vypršelo přihlášení
+    else { const c = offLoad(path); if (c && c.d) { log('api', 'offline data: ' + path); return Object.assign({ _stale: true }, c.d); } }
+    log('chyba', 'API ' + path + ' – ' + m); throw e;
+  }
   finally { _apiLoadingEnd(); }
 }
 let _apiLoadingCount = 0, _apiLoadingTimer = 0;
@@ -1011,7 +1029,7 @@ const RECENT_KEY = 'idpk_mobil_recent';
 function loadRecent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (e) { return []; } }
 function addRecent(o) {
   if (!o || !o.lineId || o.lineId === 'demo') return;
-  try { const r = loadRecent().filter(x => x.id !== o.lineId); r.unshift({ id: o.lineId, short: o.line, desktopFile: o.desktopFile || '' }); localStorage.setItem(RECENT_KEY, JSON.stringify(r.slice(0, 8))); } catch (e) {}
+  try { const r = loadRecent().filter(x => x.id !== o.lineId); r.unshift({ id: o.lineId, short: o.line, desktopFile: o.desktopFile || '', desktopCat: o.desktopCat || '' }); localStorage.setItem(RECENT_KEY, JSON.stringify(r.slice(0, 8))); } catch (e) {}
 }
 function setChip(id, cls, text) { const c = $(id); if (c) { c.className = 'chip ' + cls; c.textContent = text; } }
 function goFullscreen() { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); }
@@ -1019,10 +1037,38 @@ function goFullscreen() { const d = document.documentElement; (d.requestFullscre
 function tile(ico, title, subtitle, cls, fn) {
   return el('button', { class: 'glass-btn tile ' + cls, onclick: fn }, el('span', { class: 'tile-ico' }, ico), el('span', { class: 'tile-txt' }, el('b', {}, title), el('small', {}, subtitle)));
 }
+/* Kategorie linek: originální (zelená), komunitní (modrá), vlastní z launcheru na PC (fialová) */
+const CAT = {
+  original: { label: 'Originální', title: '🚌 ORIGINÁLNÍ LINKY S HLÁŠENÍM', color: '#22c55e' },
+  community: { label: 'Komunitní', title: '👥 KOMUNITNÍ LINKY', color: '#38bdf8' },
+  custom: { label: 'Vlastní', title: '⭐ VLASTNÍ LINKY Z LAUNCHERU', color: '#a78bfa' },
+};
+const catOf = l => (l && CAT[l.category]) ? l.category : 'original';
+const catBadgeStyle = k => 'border-color:' + CAT[k].color + ';background:' + CAT[k].color + '33';
+const ROLE_LABEL = { BT: 'Beta tester', BETA_TESTER: 'Beta tester', DEV: 'Developer', DEVELOPER: 'Developer', SA: 'Superadmin', SUPERADMIN: 'Superadmin', ADMIN: 'Admin', SM: 'Správce' };
+const roleLabel = r => String(r || '').split(/[,;\s]+/).filter(Boolean).map(x => ROLE_LABEL[x.toUpperCase()] || x).join(', ');
+function deskItem(l, hl) {
+  const k = catOf(l), H = hl || (t => [String(t || '')]);
+  return el('button', { class: 'link-suggestion-item cat-item cat-' + k, onclick: () => pickDesktopLine(l) },
+    el('span', { class: 'lsi-badge', style: catBadgeStyle(k) }, ...H(l.short)),
+    el('span', { class: 'lsi-meta' }, el('span', {}, ...H(l.smer || ('Linka ' + l.short))), el('small', {}, CAT[k].label + ' · ' + l.stops_count + ' zast.' + (l.trips_count ? ' · ' + l.trips_count + ' spojů' : ''))));
+}
+function renderDeskGroups(lines) {
+  const g = { original: [], community: [], custom: [] };
+  lines.forEach(l => g[catOf(l)].push(l));
+  const nodes = [];
+  ['original', 'community', 'custom'].forEach(k => {
+    if (!g[k].length && k !== 'custom') return;
+    nodes.push(el('div', { class: 'cat-head cat-' + k }, CAT[k].title + ' (' + g[k].length + ')'));
+    if (!g[k].length) nodes.push(el('div', { class: 'cat-empty' }, 'Vlastní linky vytvoříš v launcheru na PC, na mobilu se objeví samy.'));
+    g[k].forEach(l => nodes.push(deskItem(l)));
+  });
+  return nodes;
+}
 let meUser = null, showAllGtfs = false;
 async function loadMe() {
   if (meUser) return meUser;
-  try { meUser = await api0('/api/mobilni/me'); const c = $('chip-user'); if (c && meUser && meUser.nick) { c.className = 'chip ok'; c.textContent = '👤 ' + meUser.nick + ' (' + meUser.role + ')'; } } catch (e) {}
+  try { meUser = await api0('/api/mobilni/me'); const c = $('chip-user'); if (c && meUser && meUser.nick) { c.className = 'chip ok'; c.textContent = '👤 ' + meUser.nick + ' (' + roleLabel(meUser.role) + ')'; } } catch (e) {}
   return meUser;
 }
 function showLineSearch() {
@@ -1030,7 +1076,7 @@ function showLineSearch() {
   const list = el('div', { class: 'list' });
   const left = [
     el('div', { class: 'topbar-row' }, el('button', { type: 'button', class: 'topbar-btn', onclick: showSettings }, '⚙ Nastavení')),
-    el('div', { class: 'sys-status' }, (meUser ? ('👤 ' + meUser.nick + ' (' + meUser.role + ') · ') : '') + (audioUnlocked ? '♪ zvuk zapnutý' : '♪ zvuk se zapne klepnutím') + (wl ? ' · ☀ displej zapnutý' : ''))];
+    el('div', { class: 'sys-status' }, (meUser ? ('👤 ' + meUser.nick + ' (' + roleLabel(meUser.role) + ') · ') : '') + (audioUnlocked ? '♪ zvuk zapnutý' : '♪ zvuk se zapne klepnutím') + (wl ? ' · ☀ displej zapnutý' : ''))];
   if (ride) left.push(el('button', { class: 'ride-card', onclick: enterDrive },
     el('span', { class: 'rc-title' }, '▶ POKRAČOVAT V JÍZDĚ'),
     el('span', { class: 'rc-sub' }, 'Linka ' + ride.line + ' → ' + formatStopName(ride.dest) + ' · zastávka ' + Math.min(ride.idx + 1, ride.stops.length) + '/' + ride.stops.length)));
@@ -1038,8 +1084,8 @@ function showLineSearch() {
   left.push(el('button', { type: 'button', class: 'db-switch-btn' + (showAllGtfs ? ' back' : ''), onclick: () => { showAllGtfs = !showAllGtfs; showLineSearch(); } }, showAllGtfs ? 'ZPĚT NA DATABÁZI SE ZVUKEM' : 'CELÁ DATABÁZE IDPK (BEZ ZVUKU)'));
   const right = [], rec = loadRecent();
   if (rec.length) right.push(el('div', { class: 'sec-title' }, 'NAPOSLEDY POUŽITÉ'),
-    el('div', { class: 'recent' }, ...rec.map(r => el('button', { class: 'lsi-badge rb', onclick: () => r.desktopFile ? pickDesktopLine({ file: r.desktopFile, short: r.short }) : pickLine({ id: r.id, short: r.short }) }, r.short))));
-  right.push(el('div', { class: 'link-select-section-title', id: 'list-title' }, showAllGtfs ? '🌐 VŠECHNY LINKY (GTFS)' : '🚌 ORIGINÁLNÍ LINKY S HLÁŠENÍM'), list);
+    el('div', { class: 'recent' }, ...rec.map(r => el('button', { class: 'lsi-badge rb', onclick: () => r.desktopFile ? pickDesktopLine({ file: r.desktopFile, short: r.short, category: r.desktopCat }) : pickLine({ id: r.id, short: r.short }) }, r.short))));
+  right.push(el('div', { class: 'link-select-section-title', id: 'list-title' }, showAllGtfs ? '🌐 VŠECHNY LINKY (GTFS)' : '🚌 LINKY S HLÁŠENÍM'), list);
   openSheet('', [el('div', { class: 'home-grid' }, el('div', { class: 'home-col' }, left), el('div', { class: 'home-col' }, right))], { home: true });
   loadMe();
   let t; input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => doSearch(input.value, list), 250); });
@@ -1060,9 +1106,7 @@ async function doSearch(q, list) {
       const dLines = (deskRes.status === 'fulfilled' ? (deskRes.value.lines || []) : (_deskLinesCache || [])).filter(l => (l.short + ' ' + (l.smer || '')).toLowerCase().includes(qq));
       const gLines = gtfsRes.status === 'fulfilled' ? (gtfsRes.value.lines || []) : [];
       const nodes = [];
-      dLines.forEach(l => nodes.push(el('button', { class: 'link-suggestion-item', onclick: () => pickDesktopLine(l) },
-        el('span', { class: 'lsi-badge', style: 'border-color:#22c55e;background:#22c55e33' }, ...hl(l.short)),
-        el('span', { class: 'lsi-meta' }, el('span', {}, ...hl(l.smer || 'Originální linka')), el('small', {}, 'Hlášení ze složky · ' + l.stops_count + ' zast.')))));
+      dLines.forEach(l => nodes.push(deskItem(l, hl)));
       gLines.forEach(l => { const c = safeColor(l.color); nodes.push(el('button', { class: 'link-suggestion-item', onclick: () => pickLine(l) },
         el('span', { class: 'lsi-badge', style: c ? `border-color:${c};background:${c}33` : '' }, ...hl(l.short)),
         el('span', { class: 'lsi-meta' }, el('span', {}, ...hl(l.name || '')), el('small', {}, 'GTFS')))); });
@@ -1070,22 +1114,20 @@ async function doSearch(q, list) {
       return list.replaceChildren(...(nodes.length ? nodes : [el('div', { class: 'hint' }, 'Nic nenalezeno.')]));
     }
     if (!showAllGtfs) {
-      const renderDesk = lines => lines.map(l => el('button', { class: 'link-suggestion-item', onclick: () => pickDesktopLine(l) },
-        el('span', { class: 'lsi-badge', style: 'border-color:#22c55e;background:#22c55e33' }, l.short),
-        el('span', { class: 'lsi-meta' }, el('span', {}, l.smer || ('Linka ' + l.short)), el('small', {}, l.zdroj + ' · ' + l.stops_count + ' zast.' + (l.trips_count ? ' · ' + l.trips_count + ' spojů' : '')))));
+      const renderDesk = lines => renderDeskGroups(lines);
       // Při návratu na seznam ukážeme hned poslední známá data z paměti a čerstvá
       // dosadíme po odpovědi serveru — žádné prázdné „Načítám…“, i kdyby síť zrovna vázla.
       if (_deskLinesCache && _deskLinesCache.length) {
-        if (tt) tt.textContent = '🚌 ORIGINÁLNÍ LINKY S HLÁŠENÍM (' + _deskLinesCache.length + ')';
+        if (tt) tt.textContent = '🚌 LINKY S HLÁŠENÍM (' + _deskLinesCache.length + ')';
         list.replaceChildren(...renderDesk(_deskLinesCache));
       }
       const r = await api('/api/mobilni/desktop-lines');
       if (my !== searchSeq) return;
       _deskLinesCache = r.lines || [];
-      setChip('chip-srv', 'ok', '● Server online');
+      if (r._stale) setChip('chip-srv', 'bad', '● Offline · poslední uložená data'); else setChip('chip-srv', 'ok', '● Server online');
       const lines = r.lines || [];
-      if (tt) tt.textContent = '🚌 ORIGINÁLNÍ LINKY S HLÁŠENÍM (' + lines.length + ')';
-      if (!lines.length) return list.replaceChildren(el('div', { class: 'hint' }, 'Žádné originální linky nenalezeny.'));
+      if (tt) tt.textContent = '🚌 LINKY S HLÁŠENÍM (' + lines.length + ')';
+      if (!lines.length) return list.replaceChildren(el('div', { class: 'hint' }, 'Žádné linky nenalezeny.'));
       return list.replaceChildren(...renderDesk(lines));
     }
     const r = await api('/api/jr/featured?count=40');
@@ -1102,7 +1144,7 @@ async function doSearch(q, list) {
 async function pickDesktopLine(l) {
   openSheet('Linka ' + l.short, el('div', { class: 'hint' }, 'Načítám originální linku…'), { back: showLineSearch });
   try {
-    const d = await api('/api/mobilni/desktop-line?file=' + encodeURIComponent(l.file));
+    const d = await api('/api/mobilni/desktop-line?file=' + encodeURIComponent(l.file) + (l.category ? '&cat=' + encodeURIComponent(l.category) : ''));
     const stops = d.stops || [];
     if (!stops.length) return openSheet('Linka ' + d.short, el('div', { class: 'hint err' }, 'Linka neobsahuje zastávky.'), { back: showLineSearch });
     // Zvuky celé linky se přednačítají hned po výběru linky, ne až při startu jízdy
@@ -1126,7 +1168,7 @@ async function pickDesktopLine(l) {
       items.forEach(it => {
         const past = it.dep && it.dep < hhmm;
         if (!past && !focus) cnodes.push(el('div', { class: 'link-select-section-title' }, 'DALŠÍ SPOJE'));
-        const b = el('button', { class: 'link-suggestion-item', style: past ? 'opacity:.55' : '', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: dst, stops: it.tStops }) },
+        const b = el('button', { class: 'link-suggestion-item', style: past ? 'opacity:.55' : '', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, desktopCat: d.category, dest: dst, stops: it.tStops }) },
           el('span', { class: 'lsi-badge' }, it.dep || it.t.id),
           el('span', { class: 'lsi-meta' }, el('span', {}, 'odjezd ' + formatStopName(start)), el('small', {}, 'spoj ' + it.t.id + (it.arr ? ' · příj. ' + it.arr : '') + (past ? ' · již odjel' : ''))));
         if (!focus && it.dep >= hhmm) focus = b;
@@ -1167,9 +1209,9 @@ async function pickDesktopLine(l) {
     }
     if (d.trips && d.trips.length) { showStarts(); return; }
     const nodes = [
-      el('button', { class: 'glass-btn gb-yellow', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: stops[stops.length - 1].name, stops: stops.map(s => mkStop(s)) }) },
+      el('button', { class: 'glass-btn gb-yellow', onclick: () => startRide({ line: d.short, lineId: d.id, desktopFile: d.file, desktopCat: d.category, dest: stops[stops.length - 1].name, stops: stops.map(s => mkStop(s)) }) },
         '▶ Směr: ' + formatStopName(stops[0].name) + ' → ' + formatStopName(stops[stops.length - 1].name) + ' (' + stops.length + ' zast.)'),
-      el('button', { class: 'glass-btn', onclick: () => { const rev = stops.slice().reverse(); startRide({ line: d.short, lineId: d.id, desktopFile: d.file, dest: rev[rev.length - 1].name, stops: rev.map(s => mkStop(s)) }); } },
+      el('button', { class: 'glass-btn', onclick: () => { const rev = stops.slice().reverse(); startRide({ line: d.short, lineId: d.id, desktopFile: d.file, desktopCat: d.category, dest: rev[rev.length - 1].name, stops: rev.map(s => mkStop(s)) }); } },
         '⇄ Opačný směr: ' + formatStopName(stops[stops.length - 1].name) + ' → ' + formatStopName(stops[0].name))
     ];
     openSheet('Linka ' + d.short + ' (hlášení)', nodes, { back: showLineSearch });
@@ -1357,7 +1399,7 @@ $('btn-terminate').addEventListener('click', onTerminate);
 $('btn-mini').addEventListener('click', () => setMode('mini'));
 $('btn-ctrl').addEventListener('click', () => setMode('ctrl'));
 $('btn-enlarge').addEventListener('click', () => setMode('big'));
-$('btn-manual-continue').addEventListener('click', () => ride ? (ride.desktopFile ? pickDesktopLine({ file: ride.desktopFile, short: ride.line }) : pickLine({ id: ride.lineId, short: ride.line })) : showLineSearch());
+$('btn-manual-continue').addEventListener('click', () => ride ? (ride.desktopFile ? pickDesktopLine({ file: ride.desktopFile, short: ride.line, category: ride.desktopCat }) : pickLine({ id: ride.lineId, short: ride.line })) : showLineSearch());
 $('btn-random-continue').addEventListener('click', () => autoStartRandomTrip());
 $('m-announce').addEventListener('click', onMain);
 $('m-repeat').addEventListener('click', onRepeat);
@@ -1432,7 +1474,7 @@ function showLog() {
   ], { back: showSettings });
 }
 let rstArm = { k: '', t: 0 };
-function doReset(all) { log('reset', all ? 'celá aplikace' : 'nastavení a rozložení'); try { if (all) { localStorage.clear(); sessionStorage.clear(); } else localStorage.removeItem(CFG_KEY); } catch (e) {} location.reload(); }
+function doReset(all) { log('reset', all ? 'celá aplikace' : 'nastavení a rozložení'); if (all) purgeLocal(); try { if (all) { localStorage.clear(); sessionStorage.clear(); } else localStorage.removeItem(CFG_KEY); } catch (e) {} location.reload(); }
 function showSettings() {
   const m = CFG.mb = Object.assign({ go: true, stop: true, repeat: true, back: true }, CFG.mb || {});
   const row = (label, k) => el('div', { class: 'funk-row' }, el('span', { class: 'funk-label' }, label),
@@ -1468,7 +1510,8 @@ function showSettings() {
     el('div', { class: 'set-sec' }, 'ZÁZNAM A RESET'),
     el('button', { class: 'glass-btn', onclick: showLog }, 'Záznam událostí (' + LOG.length + ')'),
     el('button', { class: 'glass-btn', onclick: () => { location.href = '/ucet'; } }, 'Můj účet'),
-    el('button', { class: 'glass-btn gb-red', onclick: () => { location.href = '/logout'; } }, 'Odhlásit se'),
+    el('button', { class: 'glass-btn', onclick: showDevices }, 'Moje zařízení'),
+    el('button', { class: 'glass-btn gb-red', onclick: logoutNow }, 'Odhlásit se'),
     rbtn('r1', 'Reset nastavení a rozložení', () => doReset(false)),
     rbtn('r2', 'Reset celé aplikace', () => doReset(true))
   ], { back: showLineSearch });
@@ -1566,30 +1609,95 @@ function showInstallGate() {
     el('div', { style: 'font-size:20px;font-weight:900;line-height:1.4' }, 'Tato aplikace běží pouze jako nainstalovaná aplikace.'),
     btn, manual]);
 }
+function purgeLocal() {
+  try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'purge' }); } catch (e) {}
+  try { if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } catch (e) {}
+  try { Object.keys(localStorage).filter(k => k.indexOf('idpk_mobil_oc_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  clearInterval(appPingTimer); clearInterval(accessTimer);
+}
+function logoutNow() { purgeLocal(); setTimeout(() => { location.href = '/logout'; }, 200); }
+const SUPPORT_URL = 'https://discord.gg/vmTagbC9mF';
 function showLoginGate() {
   gateShow([...gateTitle('OIS IDPK', 'MOBILNÍ VERZE'),
     el('div', { style: 'font-size:18px;font-weight:900' }, 'Přihlas se prosím'),
-    el('button', { type: 'button', class: 'big-drive-btn', onclick: () => { location.href = '/login?next=/mobilni-app'; } }, 'PŘIHLÁSIT SE')]);
+    el('button', { type: 'button', class: 'big-drive-btn', onclick: () => { location.href = '/mobilni-app/prihlaseni.html'; } }, 'PŘIHLÁSIT SE')]);
+}
+function showNetworkGate() {
+  gateShow([...gateTitle('OIS IDPK', 'MOBILNÍ VERZE'),
+    el('div', { style: 'font-size:18px;font-weight:900;line-height:1.4' }, 'Server neodpovídá. Zkontroluj připojení k internetu.'),
+    el('button', { type: 'button', class: 'big-drive-btn', onclick: () => { gateHide(); bootGate(); } }, 'ZKUSIT ZNOVU')]);
 }
 function showForbiddenGate(role, kind) {
-  const title = kind === 'banned' ? 'Tvůj účet je zablokovaný.' : kind === 'disabled' ? 'Mobilní aplikace je momentálně vypnutá.' : 'Tato funkce je určena pro předplatitele.';
+  const banned = kind === 'banned', disabled = kind === 'disabled';
+  const title = banned ? 'Tvůj účet je zablokovaný.' : disabled ? 'Mobilní aplikace je momentálně vypnutá.' : 'Do aplikace mají přístup jen kupující.';
   gateShow([...gateTitle('OIS IDPK', 'MOBILNÍ VERZE'),
     el('div', { style: 'font-size:26px;font-weight:900;line-height:1.35' }, title),
-    role ? el('div', { style: 'font-size:14px;opacity:.75' }, 'Tvoje role: ' + role) : null,
-    el('button', { type: 'button', class: 'glass-btn gb-red', onclick: () => { location.href = '/logout'; } }, 'ODHLÁSIT SE')]);
+    (!banned && !disabled) ? el('div', { style: 'font-size:15px;opacity:.85;line-height:1.4' }, 'Pokud máš zaplaceno, napiš podpoře, správce ti přístup obnoví.') : null,
+    role ? el('div', { style: 'font-size:14px;opacity:.75' }, 'Tvoje role: ' + roleLabel(role)) : null,
+    el('button', { type: 'button', class: 'glass-btn', onclick: () => { location.href = SUPPORT_URL; } }, 'NAPSAT PODPOŘE'),
+    el('button', { type: 'button', class: 'glass-btn gb-red', onclick: logoutNow }, 'ODHLÁSIT SE')]);
 }
+async function removeDevice(id) {
+  try {
+    const r = await fetch('/api/mobilni/devices/remove', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
+function deviceRows(devices, onChange) {
+  return devices.map(d => el('div', { class: 'funk-row' },
+    el('span', { class: 'funk-label' }, d.label + (d.current ? ' (toto zařízení)' : ''), el('small', {}, 'naposledy ' + (d.last_seen || '?'))),
+    d.current ? null : el('button', { type: 'button', class: 'funk-toggle', onclick: async () => { const r = await removeDevice(d.id); if (r) onChange(); else hint('Odebrání se nepovedlo.'); } }, 'ODEBRAT')));
+}
+function showDeviceGate(devices) {
+  gateShow([...gateTitle('OIS IDPK', 'MOBILNÍ VERZE'),
+    el('div', { style: 'font-size:22px;font-weight:900;line-height:1.35' }, 'Dosažen limit zařízení.'),
+    el('div', { style: 'font-size:14px;opacity:.85;line-height:1.4' }, 'Tvůj přístup je vázaný na omezený počet zařízení. Odeber některé, které už nepoužíváš, a pak tohle zařízení přidáš.'),
+    ...deviceRows(devices, () => location.reload()),
+    el('button', { type: 'button', class: 'glass-btn gb-red', onclick: logoutNow }, 'ODHLÁSIT SE')]);
+}
+async function showDevices() {
+  openSheet('Moje zařízení', el('div', { class: 'hint' }, 'Načítám…'), { back: showSettings });
+  try {
+    const r = await api0('/api/mobilni/devices');
+    const note = r.exempt ? 'U tvého účtu není počet zařízení omezený.' : 'Můžeš mít nejvýše ' + r.max + ' zařízení. Odebráním uvolníš místo pro nové.';
+    openSheet('Moje zařízení', [el('div', { class: 'set-note' }, note), ...deviceRows(r.devices || [], showDevices),
+      (r.devices || []).length ? null : el('div', { class: 'hint' }, 'Zatím žádná zařízení.')], { back: showSettings });
+  } catch (e) { openSheet('Moje zařízení', errBox(e).slice(0, 1), { back: showSettings }); }
+}
+/* Přístup se ověřuje při startu, při návratu do aplikace a každých 5 minut. Odebraná role BT = konec hned. */
+let accessBusy = false, accessTimer = 0, lastAccessCheck = 0;
+function handleDenied(me) {
+  if (me && me.error === 'device_limit') { showDeviceGate(me.devices || []); return; }
+  purgeLocal();
+  showForbiddenGate(me && me.role, me && me.error);
+}
+async function checkAccess(register) {
+  if (accessBusy) return;
+  accessBusy = true; lastAccessCheck = Date.now();
+  try {
+    const me = await api0('/api/mobilni/me' + (register ? '?register=1' : ''));
+    if (me && me.allowed === false) handleDenied(me);
+  } catch (e) {
+    if (/HTTP 401/.test(String((e && e.message) || ''))) { purgeLocal(); showLoginGate(); }
+    /* výpadek sítě: ověříme později, aplikaci nerušíme */
+  } finally { accessBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meAppKey && Date.now() - lastAccessCheck > 60000) checkAccess(false); });
 async function bootGate() {
   const standalone = matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   if (!standalone && !new URLSearchParams(location.search).has('web')) { showInstallGate(); return; }
   let me = null;
-  try { me = await api0('/api/mobilni/me'); } catch (e) { showLoginGate(); return; }
-  if (!me || me.allowed === false) { showForbiddenGate(me && me.role, me && me.error); return; }
+  try { me = await api0('/api/mobilni/me?register=1'); }
+  catch (e) { if (/HTTP 401/.test(String((e && e.message) || ''))) showLoginGate(); else showNetworkGate(); return; }
+  if (!me || me.allowed === false) { handleDenied(me || {}); return; }
   meAppKey = me.app_key || me.discord_id || (me.email ? 'email-' + me.email : '');
   meEmail = me.email || '';
   appPing('start');
   clearInterval(appPingTimer);
   appPingTimer = setInterval(() => { if (document.visibilityState === 'visible') appPing('ping'); }, 60000);
-  gateShow([...gateTitle('PROJEKT OIS IDPK', 'MOBILNÍ VERZE'), el('div', { style: 'font-size:15px;opacity:.85' }, me.nick ? ('Automatické přihlášení proběhlo ✓ ' + me.nick + ' (' + me.role + ')') : '')]);
+  clearInterval(accessTimer);
+  accessTimer = setInterval(() => { if (document.visibilityState === 'visible') checkAccess(false); }, 5 * 60000);
+  gateShow([...gateTitle('PROJEKT OIS IDPK', 'MOBILNÍ VERZE'), el('div', { style: 'font-size:15px;opacity:.85' }, me.nick ? ('Automatické přihlášení proběhlo ✓ ' + me.nick + ' (' + roleLabel(me.role) + ')') : '')]);
   setTimeout(() => { gateHide(); showLineSearch(); }, 1400);
 }
 const savedRide = loadRide(); if (savedRide) { ride = savedRide; if (ride.stopPressed && ride.phase === 'driving') startFlash(); }

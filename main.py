@@ -4376,7 +4376,7 @@ def stranka_jizdni_rad():
         print(f"[JIZDNI RAD ERROR] {e}", flush=True)
         return redirect('/old/jizdni-rad', code=302)
 
-from mobilni_app import init_mobilni_app, note_mobile_anomaly
+from mobilni_app import init_mobilni_app, note_mobile_anomaly, revoke_mobile_access, clear_mobile_revocation
 
 
 def _report_mobile_anomaly(kind, detail=""):
@@ -4394,6 +4394,9 @@ init_mobilni_app(
     admin_bypass_bar=ADMIN_BYPASS_BAR,
     render_error_page=render_error_page,
     on_anomaly=_report_mobile_anomaly,
+    # NOVÉ dle handoffu 15-12:
+    invalidate_session_cache=_invalidate_session_cache,
+    get_client_ip=_get_client_ip,
 )
 
 @app.route('/pomoc')
@@ -9212,6 +9215,15 @@ def edit_user():
                         _invalidate_session_cache(user_id=res.data[0].get("id"))
                 except Exception:
                     pass
+                # Odebrání/restorace mobilního přístupu podle role
+                try:
+                    _uid = res.data[0].get("id") if res.data else None
+                    if "BT" in r_str.split(","):
+                        clear_mobile_revocation(_uid, valid_discord_id, email)
+                    else:
+                        revoke_mobile_access(_uid, valid_discord_id, email, user_id=_uid)
+                except Exception:
+                    pass
                 if valid_discord_id:
                     sync_roles_from_flask(valid_discord_id, r_str)
                     _AUTH_CACHE[str(valid_discord_id)] = (time.time(), normalize_role_string(r_str), False)
@@ -9227,6 +9239,11 @@ def edit_user():
                         _invalidate_session_cache(user_id=res.data[0].get("id"))
                 except Exception:
                     pass
+                try:
+                    _uid = res.data[0].get("id") if res.data else None
+                    revoke_mobile_access(_uid, valid_discord_id, email, user_id=_uid)
+                except Exception:
+                    pass
                 if not res.data: flash(f"Chyba: Uživatel ({target_identifier}) nebyl v databázi nalezen.", "error")
                 else: flash('BAN udělen.', 'warning')
                 if bot.loop and bot.loop.is_running() and bot.is_ready() and valid_discord_id:
@@ -9237,6 +9254,11 @@ def edit_user():
                 res = build_query({"is_banned": False}).execute()
                 _AUTH_CACHE.clear()
                 _invalidate_session_cache()
+                try:
+                    _uid = res.data[0].get("id") if res.data else None
+                    clear_mobile_revocation(_uid, valid_discord_id, email)
+                except Exception:
+                    pass
                 if not res.data: flash(f"Chyba: Uživatel ({target_identifier}) nebyl v databázi nalezen.", "error")
                 else: flash('BAN zrušen.', 'success')
                 if bot.loop and bot.loop.is_running() and bot.is_ready() and valid_discord_id:
@@ -9250,6 +9272,11 @@ def edit_user():
                 res = build_query({"is_deleted": True, "deleted_at": now_str, "dashboard_access": False}).execute()
                 _AUTH_CACHE.clear()
                 _invalidate_session_cache()
+                try:
+                    _uid = res.data[0].get("id") if res.data else None
+                    revoke_mobile_access(_uid, valid_discord_id, email, user_id=_uid)
+                except Exception:
+                    pass
                 if not res.data: flash(f"Chyba: Uživatel ({target_identifier}) nebyl v databázi nalezen pro smazání.", "error")
                 else: flash('Účet smazán (Soft Delete).', 'danger')
                 if valid_discord_id and str(session.get('discord_id')) == str(valid_discord_id): session.clear()
@@ -9257,6 +9284,11 @@ def edit_user():
                 res = build_query({"is_deleted": False, "deleted_at": ""}).execute()
                 _AUTH_CACHE.clear()
                 _invalidate_session_cache()
+                try:
+                    _uid = res.data[0].get("id") if res.data else None
+                    clear_mobile_revocation(_uid, valid_discord_id, email)
+                except Exception:
+                    pass
                 if not res.data: flash(f"Chyba: Uživatel ({target_identifier}) nebyl v databázi nalezen.", "error")
                 else: flash('Účet obnoven!', 'success')
             elif action == 'hard_delete':
@@ -9270,6 +9302,11 @@ def edit_user():
                 except Exception:
                     pass
                 _invalidate_session_cache()
+                try:
+                    _uid = res.data[0].get("id") if res.data else None
+                    revoke_mobile_access(_uid, valid_discord_id, email, user_id=_uid)
+                except Exception:
+                    pass
                 _AUTH_CACHE.clear()
                 if not res.data: flash(f"Chyba: Uživatel ({target_identifier}) nebyl nalezen pro permanentní smazání.", "error")
                 else: flash('Účet a všechna jeho data byla trvale smazána.', 'dark')

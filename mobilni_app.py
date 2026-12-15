@@ -1,6 +1,8 @@
+import hashlib
 import json
 import os
 import re
+import secrets
 import sqlite3
 import threading
 import time
@@ -14,7 +16,24 @@ except Exception:  # pragma: no cover
 
 mobilni_app_bp = Blueprint("mobilni_app", __name__)
 
-ALLOWED_MOBILE_ROLES = {"BT", "DEV", "DEVELOPER", "SA", "SUPERADMIN", "ADMIN", "SM"}
+# Jednorázový nákup = role BT (BETA_TESTER). Odebráním role přístup okamžitě končí.
+ALLOWED_MOBILE_ROLES = {"BT", "BETA_TESTER", "DEV", "DEVELOPER", "SA", "SUPERADMIN", "ADMIN", "SM"}
+# Správci a vývojáři: bez limitu zařízení, vidí i starší „vlastní“ linky v kořeni mobilni_linky/
+PRIVILEGED_ROLES = {"DEV", "DEVELOPER", "SA", "SUPERADMIN", "ADMIN", "SM"}
+ADMIN_API_ROLES = {"SA", "SUPERADMIN", "ADMIN", "SM"}
+
+
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except Exception:
+        return default
+
+
+MAX_DEVICES = _env_int("MOBILNI_MAX_DEVICES", 3)            # kolik zařízení smí mít jeden kupující
+DOWNLOAD_LIMIT_PER_HOUR = _env_int("MOBILNI_DL_PER_HOUR", 1500)  # zvuky na uživatele
+LINES_LIMIT_PER_HOUR = _env_int("MOBILNI_LINES_PER_HOUR", 600)   # seznam/detail linek na uživatele
+PROTECT_STATIC_ZVUKY = os.environ.get("MOBILNI_PROTECT_STATIC_ZVUKY", "1") != "0"
 
 _deps = {
     "get_cached_session_user": None,
@@ -23,6 +42,10 @@ _deps = {
     "admin_bypass_bar": "",
     "render_error_page": None,
     "on_anomaly": None,
+    # volitelné (viz init_mobilni_app):
+    "invalidate_session_cache": None,   # callable(user_id=...) – okamžité zrušení cache session
+    "get_session_user_fresh": None,     # callable(flask_session) -> čerstvý user z DB (jinak se session bez tokenu nepoužije)
+    "get_client_ip": None,              # callable() -> IP klienta
 }
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -150,6 +173,268 @@ def _track_anomaly(kind):
         _call_on_anomaly(kind, f"Počet za 5 min: {detail} (celkem {len(_ANOMALY_EVENTS)})")
 
 
+# ───────────────────────── identita, role, odebrání přístupu ─────────────────────────
+def _role_tokens(user):
+    return {
+        r.strip().upper()
+        for r in re.split(r"[,;\s]+", str((user or {}).get("role") or ""))
+        if r.strip()
+    }
+
+
+def _user_keys(user):
+    keys = []
+    for field in ("id", "discord_id", "app_id"):
+        v = (user or {}).get(field)
+        if v is not None and str(v).strip() not in ("", "None"):
+            keys.append(str(v).strip())
+    em = str((user or {}).get("email") or "").strip().lower()
+    if em:
+        keys.append(em)
+    return keys
+
+
+def _primary_key(user):
+    user = user or {}
+    for field in ("id", "discord_id", "email", "nick"):
+        v = user.get(field)
+        if v is not None and str(v).strip() not in ("", "None"):
+            return str(v).strip().lower() if field == "email" else str(v).strip()
+    return ""
+
+
+def _app_key_for(user):
+    """Kanonický identifikátor pro sdílené statistiky (stejné pořadí jako _get_user_app_keys v main.py)."""
+    raw_did = str((user or {}).get("discord_id") or "").strip()
+    if raw_did and raw_did not in ("None", "čeká na odpověd"):
+        return raw_did
+    uid = (user or {}).get("id")
+    if uid is not None and str(uid).strip() not in ("", "999999"):
+        return f"email-{uid}"
+    if (user or {}).get("email"):
+        return f"email-{str(user.get('email')).strip().lower()}"
+    return ""
+
+
+_REVOKED = {}
+_REVOKE_TTL = 600  # s – po této době už musí platit čerstvá role z hlavní DB/cache
+
+
+def revoke_mobile_access(*keys, user_id=None):
+    """Okamžitě zablokuje mobilní aplikaci pro uživatele (id / discord_id / e-mail).
+    Volej z místa, kde odebíráš roli BT (admin panel). Po _REVOKE_TTL sekundách rozhoduje už jen role."""
+    now = time.time()
+    all_keys = [k for k in keys if k is not None] + ([user_id] if user_id is not None else [])
+    for k in all_keys:
+        k = str(k).strip().lower()
+        if k:
+            _REVOKED[k] = now
+    fn = _deps.get("invalidate_session_cache")
+    if fn and user_id is not None:
+        try:
+            fn(user_id=user_id)
+        except Exception:
+            pass
+
+
+def clear_mobile_revocation(*keys):
+    for k in keys:
+        _REVOKED.pop(str(k).strip().lower(), None)
+
+
+def _is_revoked(user):
+    if not _REVOKED:
+        return False
+    now = time.time()
+    for k in [k for k, t in _REVOKED.items() if now - t > _REVOKE_TTL]:
+        _REVOKED.pop(k, None)
+    return any(k.lower() in _REVOKED for k in _user_keys(user))
+
+
+# ───────────────────────── rate limit (v paměti) ─────────────────────────
+_RATE = {}
+_RATE_LOCK = threading.Lock()
+
+
+def _rate_hit(key, limit, window):
+    """True = povoleno. False = překročen limit."""
+    now = time.time()
+    with _RATE_LOCK:
+        lst = [t for t in _RATE.get(key, ()) if now - t < window]
+        if len(lst) >= limit:
+            _RATE[key] = lst
+            return False
+        lst.append(now)
+        _RATE[key] = lst
+        if len(_RATE) > 5000:
+            for k in [k for k, v in _RATE.items() if not v or now - v[-1] > 3600]:
+                _RATE.pop(k, None)
+    return True
+
+
+def _client_ip():
+    fn = _deps.get("get_client_ip")
+    if fn:
+        try:
+            return str(fn() or "")
+        except Exception:
+            pass
+    cf = request.headers.get("CF-Connecting-IP")
+    if cf:
+        return cf.strip()
+    xff = request.headers.get("X-Forwarded-For", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.remote_addr or ""
+
+
+# ───────────────────────── zařízení (limit pro kupující) ─────────────────────────
+_DEVICES_DB = os.path.join(_BASE_DIR, "mobilni_devices.db")
+_DEV_COOKIE = "ois_dev"
+_DEV_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
+_DEV_OK_CACHE = {}
+
+
+def _devices_conn():
+    conn = sqlite3.connect(_DEVICES_DB, timeout=5)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS mobile_devices ("
+        "user_key TEXT NOT NULL, device_id TEXT NOT NULL, label TEXT, "
+        "first_seen TEXT, last_seen TEXT, PRIMARY KEY(user_key, device_id))"
+    )
+    return conn
+
+
+def _device_hash(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()[:32]
+
+
+def _request_device_token():
+    c = request.cookies.get(_DEV_COOKIE) or ""
+    return c if _DEV_RE.match(c) else ""
+
+
+def _device_exempt(user):
+    return bool(_role_tokens(user) & PRIVILEGED_ROLES)
+
+
+def _device_label():
+    ua = request.headers.get("User-Agent") or ""
+    low = ua.lower()
+    if "iphone" in low:
+        base = "iPhone"
+    elif "ipad" in low:
+        base = "iPad"
+    elif "android" in low:
+        m = re.search(r"Android [\d.]+; ([^;)]+)", ua)
+        base = (m.group(1).strip()[:40] if m else "Android")
+    else:
+        base = "Zařízení"
+    if "edg" in low:
+        br = "Edge"
+    elif "firefox" in low:
+        br = "Firefox"
+    elif "chrome" in low or "crios" in low:
+        br = "Chrome"
+    elif "safari" in low:
+        br = "Safari"
+    else:
+        br = ""
+    return f"{base} · {br}" if br else base
+
+
+def _device_check(user, register=False):
+    """Vrací (stav, nový_token). Stav: ok | limit | unregistered. Při chybě DB neblokuje (fail-open)."""
+    if _deps["is_admin_bypass_active"]() or _device_exempt(user):
+        return "ok", None
+    ukey = _primary_key(user)
+    if not ukey:
+        return "ok", None
+    token = _request_device_token()
+    new_token = None
+    if not token and register:
+        token = secrets.token_urlsafe(24)
+        new_token = token
+    if not token:
+        return "unregistered", None
+    dh = _device_hash(token)
+    now = time.time()
+    if not new_token and now - _DEV_OK_CACHE.get((ukey, dh), 0) < 60:
+        return "ok", None
+    try:
+        conn = _devices_conn()
+        try:
+            stamp = _prague_now_str()
+            row = conn.execute(
+                "SELECT 1 FROM mobile_devices WHERE user_key=? AND device_id=?", (ukey, dh)
+            ).fetchone()
+            if row:
+                conn.execute(
+                    "UPDATE mobile_devices SET last_seen=? WHERE user_key=? AND device_id=?", (stamp, ukey, dh)
+                )
+                conn.commit()
+                _DEV_OK_CACHE[(ukey, dh)] = now
+                return "ok", None
+            if not register:
+                return "unregistered", None
+            n = conn.execute("SELECT COUNT(*) FROM mobile_devices WHERE user_key=?", (ukey,)).fetchone()[0]
+            if n >= MAX_DEVICES:
+                return "limit", None
+            conn.execute(
+                "INSERT INTO mobile_devices(user_key, device_id, label, first_seen, last_seen) VALUES(?,?,?,?,?)",
+                (ukey, dh, _device_label(), stamp, stamp),
+            )
+            conn.commit()
+            _DEV_OK_CACHE[(ukey, dh)] = now
+            return "ok", new_token
+        finally:
+            conn.close()
+    except Exception as ex:
+        print(f"[MOBILNI DEVICES ERROR] {ex}", flush=True)
+        return "ok", None
+
+
+def _devices_public(user):
+    ukey = _primary_key(user)
+    token = _request_device_token()
+    cur = _device_hash(token) if token else ""
+    out = []
+    try:
+        conn = _devices_conn()
+        try:
+            for dev_id, label, first_seen, last_seen in conn.execute(
+                "SELECT device_id, label, first_seen, last_seen FROM mobile_devices WHERE user_key=? ORDER BY last_seen DESC",
+                (ukey,),
+            ):
+                out.append({"id": dev_id, "label": label or "Zařízení", "first_seen": first_seen,
+                            "last_seen": last_seen, "current": dev_id == cur})
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    return out
+
+
+def remove_mobile_device(user_key, device_id=None):
+    """Odebere jedno zařízení (nebo všechna, když device_id=None). Použitelné i z admin panelu."""
+    user_key = str(user_key)
+    try:
+        conn = _devices_conn()
+        try:
+            if device_id:
+                conn.execute("DELETE FROM mobile_devices WHERE user_key=? AND device_id=?", (user_key, device_id))
+            else:
+                conn.execute("DELETE FROM mobile_devices WHERE user_key=?", (user_key,))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        return False
+    for k in [k for k in _DEV_OK_CACHE if k[0] == user_key and (not device_id or k[1] == device_id)]:
+        _DEV_OK_CACHE.pop(k, None)
+    return True
+
+
 @mobilni_app_bp.after_request
 def _mobile_security_headers(resp):
     try:
@@ -157,6 +442,8 @@ def _mobile_security_headers(resp):
         if path.endswith("/sw.js") or path.endswith("manifest.webmanifest") or "/icon-" in path:
             return resp
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        if path.startswith("/api/mobilni/"):
+            resp.headers.setdefault("Cache-Control", "no-store")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         resp.headers.setdefault(
@@ -178,12 +465,7 @@ def _mobile_security_headers(resp):
 def _user_can_access_mobile_app(user: dict) -> bool:
     if not user or user.get("is_banned") or user.get("is_deleted"):
         return False
-    role_tokens = {
-        r.strip().upper()
-        for r in re.split(r"[,;\s]+", str(user.get("role") or ""))
-        if r.strip()
-    }
-    return bool(role_tokens & ALLOWED_MOBILE_ROLES)
+    return bool(_role_tokens(user) & ALLOWED_MOBILE_ROLES)
 
 
 def _get_current_mobile_user():
@@ -191,12 +473,14 @@ def _get_current_mobile_user():
     cookie_token = request.cookies.get("web_session_token") or request.cookies.get("admin_session_token")
     user = get_user(cookie_token) if (get_user and cookie_token) else None
     if not user and session.get("logged_in"):
-        user = {
-            "nick": session.get("nick") or session.get("username") or "Uživatel",
-            "role": session.get("role") or "User",
-            "is_banned": False,
-            "is_deleted": False,
-        }
+        # Dřív se tu důvěřovalo roli z Flask session natvrdo s is_banned=False, takže zabanovaný
+        # nebo „odebraný“ kupující s ještě platnou session zůstal uvnitř. Teď jen přes čerstvý lookup.
+        fresh = _deps.get("get_session_user_fresh")
+        if fresh:
+            try:
+                user = fresh(session)
+            except Exception:
+                user = None
     return user
 
 
@@ -210,7 +494,7 @@ def _mobile_app_enabled():
         return True
 
 
-def _check_mobile_auth():
+def _check_mobile_auth(require_device=False):
     is_bypass = _deps["is_admin_bypass_active"]
     user = _get_current_mobile_user()
     if is_bypass():
@@ -224,16 +508,67 @@ def _check_mobile_auth():
     if not _mobile_app_enabled():
         _track_anomaly("disabled")
         return user, ("disabled", 403)
-    if not _user_can_access_mobile_app(user):
+    if _is_revoked(user) or not _user_can_access_mobile_app(user):
         _track_anomaly("forbidden")
         return user, ("forbidden", 403)
+    if require_device:
+        status, _ = _device_check(user, register=False)
+        if status != "ok":
+            return user, ("device", 403)
     return user, None
 
 
 def _mobile_download_guard():
-    user, err = _check_mobile_auth()
+    """Zvuky a linky: přihlášení + role + zařízení + limit stahování na uživatele."""
+    user, err = _check_mobile_auth(require_device=True)
     if err:
         return Response("Forbidden", status=err[1])
+    if not _deps["is_admin_bypass_active"]() and not _rate_hit(
+        f"dl:{_primary_key(user)}", DOWNLOAD_LIMIT_PER_HOUR, 3600
+    ):
+        note_mobile_anomaly("download_abuse", f"Uživatel: `{user.get('nick') or _primary_key(user)}`")
+        return Response("Too Many Requests", status=429)
+    return None
+
+
+def _lines_rate_guard(user):
+    if _deps["is_admin_bypass_active"]():
+        return None
+    if not _rate_hit(f"ln:{_primary_key(user)}", LINES_LIMIT_PER_HOUR, 3600):
+        note_mobile_anomaly("lines_abuse", f"Uživatel: `{user.get('nick') or _primary_key(user)}`")
+        return jsonify({"error": "rate_limit"}), 429
+    return None
+
+
+@mobilni_app_bp.before_app_request
+def _mobile_global_guards():
+    """Guardy, které musí platit mimo samotné routy blueprintu."""
+    path = request.path or ""
+    # 1) Flask servíruje celé static/ veřejně na /static/. Bez tohohle šly „chráněné“ zvuky
+    #    stáhnout anonymně přes /static/zvuky/... (vypnutí: MOBILNI_PROTECT_STATIC_ZVUKY=0).
+    if path.startswith("/static/zvuky/") or path == "/static/zvuky":
+        if PROTECT_STATIC_ZVUKY:
+            guard = _mobile_download_guard()
+            if guard:
+                return guard
+        return None
+    # 2) Sdílené statistiky: požadavky z mobilní aplikace musí patřit přihlášenému kupujícímu
+    #    a identita se bere ze serveru, ne z těla požadavku. Plus rate limit proti zahlcení DB.
+    if request.method == "POST" and path in ("/api/app_ping", "/api/submit_stats"):
+        ip = _client_ip()
+        if not _rate_hit(f"ip:{path}:{ip}", 300, 60):
+            note_mobile_anomaly("stats_rate_limit", f"IP: `{ip}` {path}")
+            return jsonify({"status": "error", "reason": "rate_limit"}), 429
+        data = request.get_json(silent=True)
+        if isinstance(data, dict) and (
+            str(data.get("source") or "") == "mobilni" or str(data.get("app_version") or "") == "mobilni"
+        ):
+            user, err = _check_mobile_auth(require_device=True)
+            if err:
+                return jsonify({"status": "error", "reason": err[0]}), err[1]
+            if not _deps["is_admin_bypass_active"]():
+                if str(data.get("discord_id") or "").strip() != _app_key_for(user):
+                    return jsonify({"status": "error", "reason": "identity_mismatch"}), 403
     return None
 
 
@@ -271,6 +606,7 @@ def _load_desktop_lines_items(linky_dir):
                         "short": parsed["short"],
                         "smer": parsed["smer"],
                         "zdroj": parsed["zdroj"],
+                        "category": parsed.get("category", "original"),
                         "stops_count": parsed["stops_count"],
                         "trips_count": parsed["trips_count"],
                     })
@@ -474,6 +810,17 @@ def _enrich_trip_stops(trips, stops):
                 ts["audio"] = wav
 
 
+def _line_category(filename, zdroj=""):
+    """original = originální linky s hlášením, community = komunitní, custom = vlastní (z launcheru na PC)."""
+    low = str(filename or "").lower()
+    z = str(zdroj or "").upper()
+    if low.startswith("comm_") or "KOMUN" in z:
+        return "community"
+    if low.startswith("user_") or "custom" in low or "VLAST" in z:
+        return "custom"
+    return "original"
+
+
 def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
     with open(filepath, "r", encoding="utf-8", errors="replace") as f:
         lines = [ln.strip() for ln in f.read().splitlines()]
@@ -579,6 +926,7 @@ def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
         "short": short,
         "smer": smer or (stops[0]["display"] + " → " + stops[-1]["display"] if len(stops) >= 2 else (stops[0]["display"] if stops else "")),
         "zdroj": zdroj or ("VLASTNÍ" if "custom" in filename else "ORIGINÁL"),
+        "category": _line_category(filename, zdroj or ("VLASTNÍ" if "custom" in filename else "ORIGINÁL")),
         "stops_count": len(stops),
         "trips_count": len(trips),
         "stops": stops,
@@ -614,7 +962,7 @@ def stranka_mobilni_app():
         elif err[0] == "disabled":
             msg = "Mobilní aplikace je momentálně vypnutá správcem. Zkus to prosím později."
         else:
-            msg = "Do mobilní aplikace mají přístup jen přihlášené účty Beta tester, Developer a Superadmin."
+            msg = "Mobilní aplikace je dostupná jen kupujícím (role Beta tester) a správcům. Pokud máš zaplaceno, napiš podpoře."
         render_err = _deps["render_error_page"]
         if render_err:
             return render_err(403, "Nepovolený přístup", msg), 403
@@ -634,8 +982,8 @@ def stranka_mobilni_app():
         print(f"[MOBILNI APP ERROR] {e}", flush=True)
         render_err = _deps["render_error_page"]
         if render_err:
-            return render_err(500, "Chyba mobilní aplikace", str(e)), 500
-        return Response(f"Chyba mobilní aplikace: {e}", status=500, mimetype="text/plain; charset=utf-8")
+            return render_err(500, "Chyba mobilní aplikace", "Něco se pokazilo. Zkus to prosím za chvíli."), 500
+        return Response("Chyba mobilní aplikace.", status=500, mimetype="text/plain; charset=utf-8")
 
 
 @mobilni_app_bp.route("/api/mobilni/me")
@@ -646,24 +994,78 @@ def api_mobilni_me():
     if err:
         return jsonify({"error": err[0], "allowed": False, "role": (user or {}).get("role")}), 200
     _record_mobile_activity(user)
-    # Kanonický identifikátor pro sdílené statistiky s desktopem a webem
-    # (stejné pořadí jako _get_user_app_keys v main.py).
-    app_key = ""
-    raw_did = str(user.get("discord_id") or "").strip()
-    if raw_did and raw_did not in ("None", "čeká na odpověd"):
-        app_key = raw_did
-    elif user.get("id") is not None and str(user.get("id")).strip() not in ("", "999999"):
-        app_key = f"email-{user.get('id')}"
-    elif user.get("email"):
-        app_key = f"email-{str(user.get('email')).strip().lower()}"
-    return jsonify({
+    payload = {
         "nick": user.get("nick") or user.get("email") or "Uživatel",
         "role": user.get("role") or "BT",
         "discord_id": user.get("discord_id") or "",
         "email": user.get("email") or "",
-        "app_key": app_key,
+        "app_key": _app_key_for(user),
         "allowed": _user_can_access_mobile_app(user),
-    })
+        "privileged": bool(_role_tokens(user) & PRIVILEGED_ROLES),
+    }
+    new_token = None
+    if request.args.get("register") == "1":
+        status, new_token = _device_check(user, register=True)
+        payload["device"] = status
+        if status == "limit":
+            payload["allowed"] = False
+            payload["error"] = "device_limit"
+            payload["devices"] = _devices_public(user)
+            payload["max_devices"] = MAX_DEVICES
+    resp = jsonify(payload)
+    if new_token:
+        secure = request.is_secure or request.headers.get("X-Forwarded-Proto", "") == "https"
+        resp.set_cookie(_DEV_COOKIE, new_token, max_age=365 * 24 * 3600, httponly=True,
+                        secure=secure, samesite="Lax", path="/")
+    return resp
+
+
+@mobilni_app_bp.route("/api/mobilni/devices")
+def api_mobilni_devices():
+    user, err = _check_mobile_auth()
+    if err:
+        return jsonify({"error": err[0]}), err[1]
+    return jsonify({"devices": _devices_public(user), "max": MAX_DEVICES, "exempt": _device_exempt(user)})
+
+
+@mobilni_app_bp.route("/api/mobilni/devices/remove", methods=["POST"])
+def api_mobilni_devices_remove():
+    user, err = _check_mobile_auth()
+    if err:
+        return jsonify({"error": err[0]}), err[1]
+    if not request.is_json:  # proti CSRF: cizí web nemůže poslat JSON bez CORS preflightu
+        return jsonify({"error": "json_required"}), 415
+    data = request.get_json(silent=True) or {}
+    dev_id = str(data.get("id") or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{32}", dev_id):
+        return jsonify({"error": "bad_id"}), 400
+    remove_mobile_device(_primary_key(user), dev_id)
+    return jsonify({"ok": True, "devices": _devices_public(user)})
+
+
+@mobilni_app_bp.route("/api/mobilni/admin/access", methods=["POST"])
+def api_mobilni_admin_access():
+    """Pro správce: odebrání přístupu hned (bez čekání na cache) a reset zařízení.
+    Body JSON: {"user": "<id|discord_id|e-mail>", "action": "revoke"|"restore"|"reset_devices"}"""
+    user, err = _check_mobile_auth()
+    if err or not (_role_tokens(user) & ADMIN_API_ROLES):
+        return jsonify({"error": "forbidden"}), 403
+    if not request.is_json:
+        return jsonify({"error": "json_required"}), 415
+    data = request.get_json(silent=True) or {}
+    target = str(data.get("user") or "").strip()
+    action = str(data.get("action") or "").strip()
+    if not target or len(target) > 120:
+        return jsonify({"error": "bad_user"}), 400
+    if action == "revoke":
+        revoke_mobile_access(target, user_id=int(target) if target.isdigit() else None)
+    elif action == "restore":
+        clear_mobile_revocation(target)
+    elif action == "reset_devices":
+        remove_mobile_device(target)
+    else:
+        return jsonify({"error": "bad_action"}), 400
+    return jsonify({"ok": True})
 
 
 @mobilni_app_bp.route("/api/mobilni/client-log", methods=["POST"])
@@ -704,51 +1106,40 @@ def api_mobilni_client_log():
         finally:
             conn.close()
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
+        print(f"[MOBILNI CLIENT-LOG ERROR] {e}", flush=True)
+        return jsonify({"ok": False, "error": "server"}), 500
     _record_mobile_activity(user)
     return jsonify({"ok": True})
 
 
-@mobilni_app_bp.route("/api/mobilni/desktop-lines")
-def api_mobilni_desktop_lines():
-    user, err = _check_mobile_auth()
-    if err:
-        return jsonify({"error": err[0]}), err[1]
-    curr_dir = os.path.dirname(os.path.abspath(__file__))
-    linky_dir = os.path.join(curr_dir, "mobilni_linky")
-    fp = _desktop_lines_fingerprint(linky_dir)
-    cached = _DESKTOP_LINES_CACHE.get("items")
-    if cached is not None and fp is not None and _DESKTOP_LINES_CACHE.get("fp") == fp:
-        return jsonify({"lines": cached})
-    items = _load_desktop_lines_items(linky_dir)
-    _DESKTOP_LINES_CACHE["items"] = items
-    _DESKTOP_LINES_CACHE["ts"] = time.time()
-    _DESKTOP_LINES_CACHE["fp"] = fp
-    return jsonify({"lines": items})
+# ───────────────────────── linky: originální / komunitní / vlastní ─────────────────────────
+# Originální a komunitní linky leží v mobilni_linky/ (komunitní s prefixem comm_ nebo „zdroj: KOMUNITNÍ“).
+# Vlastní linky (tvoří se v launcheru na PC) patří k účtu: mobilni_linky/vlastni/<id uživatele>/*.txt
+# (název složky = id uživatele, případně discord_id). Cizí vlastní linky se nikomu neukážou.
+_SAFE_SEG = re.compile(r"^[A-Za-z0-9@._-]{1,120}$")
 
 
-@mobilni_app_bp.route("/api/mobilni/desktop-line")
-def api_mobilni_desktop_line():
-    user, err = _check_mobile_auth()
-    if err:
-        return jsonify({"error": err[0]}), err[1]
-    fname = os.path.basename((request.args.get("file") or "").strip())
-    if not fname or not fname.endswith(".txt"):
-        return jsonify({"error": "Neplatný název souboru linky."}), 400
+def _user_custom_dirs(user):
+    base = os.path.realpath(os.path.join(_BASE_DIR, "mobilni_linky", "vlastni"))
+    out = []
+    for k in _user_keys(user):
+        if not _SAFE_SEG.match(k):
+            continue
+        d = os.path.realpath(os.path.join(base, k))
+        if d.startswith(base + os.sep) and os.path.isdir(d) and d not in out:
+            out.append(d)
+    return out
 
-    curr_dir = os.path.dirname(os.path.abspath(__file__))
-    fpath = os.path.join(curr_dir, "mobilni_linky", fname)
-    if not os.path.isfile(fpath):
-        return jsonify({"error": "Linka nebyla nalezena."}), 404
 
+def _get_line_data(fpath, fname):
+    """Naparsovaná linka (cache podle mtime) včetně doplněných tarifních zón."""
     try:
-        _mtime = os.path.getmtime(fpath)
+        mtime = os.path.getmtime(fpath)
     except Exception:
-        _mtime = None
-    _cached_line = _DESKTOP_LINE_CACHE.get(fname)
-    if _cached_line and _mtime is not None and _cached_line[0] == _mtime:
-        return jsonify(_cached_line[1])
-
+        return None
+    cached = _DESKTOP_LINE_CACHE.get(fpath)
+    if cached and cached[0] == mtime:
+        return cached[1]
     data = _parse_desktop_line_file(fpath, fname)
     zm = _gtfs_zone_map()
     if zm:
@@ -758,24 +1149,109 @@ def api_mobilni_desktop_line():
         for t in data.get("trips", []):
             for ts in t.get("stops", []):
                 ts["zone"] = zm.get(ts.get("name", ""), "")
-    try:
-        _DESKTOP_LINE_CACHE[fname] = (os.path.getmtime(fpath), data)
-    except Exception:
-        pass
-    return jsonify(data)
+    _DESKTOP_LINE_CACHE[fpath] = (mtime, data)
+    return data
+
+
+def _line_summary(parsed, category):
+    return {
+        "file": parsed["file"],
+        "id": parsed["id"],
+        "short": parsed["short"],
+        "smer": parsed["smer"],
+        "zdroj": parsed["zdroj"],
+        "category": category,
+        "stops_count": parsed["stops_count"],
+        "trips_count": parsed["trips_count"],
+    }
+
+
+@mobilni_app_bp.route("/api/mobilni/desktop-lines")
+def api_mobilni_desktop_lines():
+    user, err = _check_mobile_auth(require_device=True)
+    if err:
+        return jsonify({"error": err[0]}), err[1]
+    limited = _lines_rate_guard(user)
+    if limited:
+        return limited
+    privileged = _deps["is_admin_bypass_active"]() or _device_exempt(user)
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    linky_dir = os.path.join(curr_dir, "mobilni_linky")
+    fp = _desktop_lines_fingerprint(linky_dir)
+    cached = _DESKTOP_LINES_CACHE.get("items")
+    if cached is None or fp is None or _DESKTOP_LINES_CACHE.get("fp") != fp:
+        cached = _load_desktop_lines_items(linky_dir)
+        _DESKTOP_LINES_CACHE["items"] = cached
+        _DESKTOP_LINES_CACHE["ts"] = time.time()
+        _DESKTOP_LINES_CACHE["fp"] = fp
+    # starší „vlastní“ soubory v kořeni (neznámý majitel) vidí jen správci/vývojáři
+    items = [i for i in cached if i.get("category") != "custom" or privileged]
+    for d in _user_custom_dirs(user):
+        try:
+            names = sorted(f for f in os.listdir(d) if f.endswith(".txt"))
+        except Exception:
+            continue
+        for fname in names:
+            try:
+                parsed = _get_line_data(os.path.join(d, fname), fname)
+                if parsed and parsed["stops"]:
+                    items.append(_line_summary(parsed, "custom"))
+            except Exception as ex:
+                print(f"[MOBILNI VLASTNI LINKY PARSE ERROR] {fname}: {ex}", flush=True)
+    return jsonify({"lines": items})
+
+
+@mobilni_app_bp.route("/api/mobilni/desktop-line")
+def api_mobilni_desktop_line():
+    user, err = _check_mobile_auth(require_device=True)
+    if err:
+        return jsonify({"error": err[0]}), err[1]
+    limited = _lines_rate_guard(user)
+    if limited:
+        return limited
+    privileged = _deps["is_admin_bypass_active"]() or _device_exempt(user)
+    fname = os.path.basename((request.args.get("file") or "").strip())
+    cat = (request.args.get("cat") or "").strip().lower()
+    if not fname or not fname.endswith(".txt"):
+        return jsonify({"error": "Neplatný název souboru linky."}), 400
+
+    curr_dir = os.path.dirname(os.path.abspath(__file__))
+    root_path = os.path.join(curr_dir, "mobilni_linky", fname)
+    own = [os.path.join(d, fname) for d in _user_custom_dirs(user)]
+    candidates = []  # (cesta, je_vlastni)
+    if cat == "custom":
+        candidates += [(p, True) for p in own]
+        candidates.append((root_path, False))
+    else:
+        candidates.append((root_path, False))
+        candidates += [(p, True) for p in own]
+    for fpath, is_own in candidates:
+        if not os.path.isfile(fpath):
+            continue
+        data = _get_line_data(fpath, fname)
+        if not data:
+            continue
+        if is_own:
+            data = dict(data)
+            data["category"] = "custom"
+        elif data.get("category") == "custom" and not privileged:
+            continue  # cizí / nepřiřazená vlastní linka v kořeni
+        return jsonify(data)
+    return jsonify({"error": "Linka nebyla nalezena."}), 404
 
 
 @mobilni_app_bp.route("/zvuky/<path:filename>")
 @mobilni_app_bp.route("/mobilni-app/zvuky/<path:filename>")
 def mobilni_app_zvuky(filename):
-    # Zvuky jsou placeny obsah aplikace: vyzaduji prihlaseni s povolenou roli
-    # (stejne jako linky). Bez guardu si je mohl stahnout kdokoli anonymne.
+    # Zvuky jsou placený obsah: přihlášení + role + registrované zařízení + limit stahování.
     guard = _mobile_download_guard()
     if guard:
         return guard
     curr_dir = os.path.dirname(os.path.abspath(__file__))
     zvuky_dir = os.path.join(curr_dir, "static", "zvuky")
-    return send_from_directory(zvuky_dir, filename)
+    resp = send_from_directory(zvuky_dir, filename)
+    resp.headers["Cache-Control"] = "private, no-cache"  # nikdy do sdílené/CDN cache
+    return resp
 
 
 @mobilni_app_bp.route("/mobilni-app/fonts/<path:filename>")
@@ -814,7 +1290,7 @@ def mobilni_shell(page):
                 elif err[0] == "disabled":
                     msg = "Mobilní aplikace je momentálně vypnutá správcem."
                 else:
-                    msg = "K instalaci mobilní aplikace je potřeba přihlášený účet Beta tester, Developer nebo Superadmin."
+                    msg = "K instalaci mobilní aplikace je potřeba zakoupený přístup (role Beta tester) nebo účet správce."
                 render_err = _deps["render_error_page"]
                 if render_err:
                     return render_err(403, "Nepovolený přístup", msg), 403
@@ -888,7 +1364,7 @@ def mobilni_app_icon_180():
 
 @mobilni_app_bp.route("/mobilni-app/sw.js")
 def mobilni_app_sw():
-    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v9';
+    sw_code = """const CACHE_NAME = 'ois-idpk-mobil-v10';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -900,6 +1376,13 @@ self.addEventListener('activate', (event) => {
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
+});
+
+// Po odhlášení / odebrání přístupu aplikace pošle {type:'purge'} a smažou se všechny cache (i zvuky).
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'purge') {
+    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -946,6 +1429,9 @@ def init_mobilni_app(
     admin_bypass_bar,
     render_error_page,
     on_anomaly=None,
+    invalidate_session_cache=None,
+    get_session_user_fresh=None,
+    get_client_ip=None,
 ):
     """Registruje samostatný modul mobilní aplikace OIS IDPK do Flask aplikace."""
     _deps["get_cached_session_user"] = get_cached_session_user
@@ -954,6 +1440,9 @@ def init_mobilni_app(
     _deps["admin_bypass_bar"] = admin_bypass_bar or ""
     _deps["render_error_page"] = render_error_page
     _deps["on_anomaly"] = on_anomaly
+    _deps["invalidate_session_cache"] = invalidate_session_cache
+    _deps["get_session_user_fresh"] = get_session_user_fresh
+    _deps["get_client_ip"] = get_client_ip
     app.register_blueprint(mobilni_app_bp)
 
     def _warm_desktop_cache():
