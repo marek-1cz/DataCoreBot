@@ -3757,6 +3757,24 @@ def api_submit_stats():
                             _sdb.table("user_stats_stops").insert({"discord_id": discord_id, "stop_name": _sn, "announce_count": _cnt}).execute()
                     except Exception as e_sus:
                         print(f"[STATS] Turso user_stats_stops err: {e_sus}", flush=True)
+                # 3b. Globální statistiky linek a zastávek v Supabase (aby se zobrazovaly na /stats)
+                try:
+                    _ex_g = _sdb.table("stats_lines").select("play_count").eq("line_name", line).execute().data or []
+                    if _ex_g:
+                        _sdb.table("stats_lines").update({"play_count": int(_ex_g[0].get("play_count") or 0) + 1}).eq("line_name", line).execute()
+                    else:
+                        _sdb.table("stats_lines").insert({"line_name": line, "play_count": 1}).execute()
+                except Exception as e_sgl:
+                    print(f"[STATS] Turso stats_lines err: {e_sgl}", flush=True)
+                for _sn, _cnt in stop_counts.items():
+                    try:
+                        _ex_gs = _sdb.table("stats_stops").select("announce_count").eq("stop_name", _sn).execute().data or []
+                        if _ex_gs:
+                            _sdb.table("stats_stops").update({"announce_count": int(_ex_gs[0].get("announce_count") or 0) + _cnt}).eq("stop_name", _sn).execute()
+                        else:
+                            _sdb.table("stats_stops").insert({"stop_name": _sn, "announce_count": _cnt}).execute()
+                    except Exception as e_sgs:
+                        print(f"[STATS] Turso stats_stops err: {e_sgs}", flush=True)
         except Exception:
             pass
 
@@ -4352,7 +4370,32 @@ def dashboard_toggle_web_bypass():
 @app.route('/provoz')
 @app.route('/demo')
 def real_web_subpages():
+    if request.path == '/stats':
+        return stats_page()
     return home()
+
+
+def stats_page():
+    """Zobrazí stránku statistik s daty z /api/stats/summary."""
+    try:
+        curr_dir = os.path.dirname(os.path.abspath(__file__))
+        path = os.path.join(curr_dir, "stats.html")
+        if not os.path.exists(path):
+            # Fallback: vrátíme JSON data
+            from flask import jsonify
+            try:
+                from html_templates import HTML_STATS
+                return HTML_STATS
+            except Exception:
+                return "<h1>Statistiky</h1><p>Šablona chybí.</p>"
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+        if is_admin_bypass_active() and ADMIN_BYPASS_BAR and "</body>" in content:
+            content = content.replace("</body>", f"{ADMIN_BYPASS_BAR}\n</body>")
+        return Response(content, mimetype="text/html; charset=utf-8")
+    except Exception as e:
+        print(f"[STATS PAGE ERROR] {e}", flush=True)
+        return home()
 
 @app.route('/provoz-idpk')
 def redirect_provoz_idpk():

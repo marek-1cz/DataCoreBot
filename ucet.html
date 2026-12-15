@@ -2851,7 +2851,6 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
 </svg>
 <div class="ois-nav" role="navigation" aria-label="Hlavní navigace"><span class="nav-pill" aria-hidden="true"></span><span class="nav-arr l" aria-hidden="true"><i>‹</i></span>
   <a class="logo" href="/" data-r="home"><img src="/static/img/datacorebot_pf-lepsi.png" alt="">OIS IDPK</a>
-  <a href="/download" data-r="download">Download</a>
   <a href="/mobile" data-r="mobile">Mobilní verze</a>
   <a href="/team" data-r="team">Náš tým</a>
   <a href="/stats" data-r="stats">Statistiky</a>
@@ -2874,21 +2873,13 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
         </svg></span>
       <div><b id="acctName2">Nepřihlášen</b><small>Přihlášen přes DataCoreBot</small></div>
     </div>
-    <a href="/ucet" id="acctLink">Můj účet</a>
+    <a href="/ucet" id="acctLink">můj účet, moje statistiky</a>
     <a href="/pomoc">Centrum pomoci</a>
     <a href="/podpora">Hlášení chyb a dotazy</a>
     <button type="button" id="acctOut">Odhlásit se</button>
   </div>
 
   <div class="msheet" id="menuSheet" aria-hidden="true"><div class="mstack">
-    <a class="mx lead" style="--i:0" href="/download" data-r="download" aria-label="Download">
-      <span class="mtx"><small>Software</small><b>Download</b></span>
-      <span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span>
-    </a>
-    <a class="mx lead" style="--i:1" href="/mobile" data-r="mobile" aria-label="Mobilní verze">
-      <span class="mtx"><small>Aplikace</small><b>Mobilní verze</b></span>
-      <span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span>
-    </a>
     <div class="mrow2">
       <a class="mx mid" style="--i:1" href="/" data-r="home" aria-label="Domů"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-home" width="48" height="48"/></svg></span><b>Domů</b></a>
       <a class="mx mid" style="--i:2" href="/supporters" data-r="supporters" aria-label="Podporovatelé"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-star" width="48" height="48"/></svg></span><b>Podporovatelé</b></a>
@@ -2916,7 +2907,7 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
     <!-- ================= HLAVIČKA ================= -->
     <header class="hero wrap">
       <div class="eyebrow"><i class="y" id="liveDot"></i><span id="liveTxt">Vzorová data</span></div>
-      <div class="kicker">Můj účet</div>
+      <div class="kicker">můj účet, moje statistiky</div>
       <h1>Nastavení <span class="grad">účtu</span></h1>
       <p class="lead">Spravujte svůj profil, způsoby přihlášení, přihlášená zařízení, aktivitu v aplikaci a upozornění
         na spoje.</p>
@@ -3409,8 +3400,7 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
               ' <span class="sml" style="margin-left:8px;">Odjeté linky: <b>' + esc(ast.total_lines || 0) + '×</b> · Zastávky: <b>' + esc(ast.total_stops || 0) + '×</b></span></div>' +
               '<a class="btnx sm" data-h="/#/stats" href="' + esc(CONFIG.site) + '/#/stats">Otevřít statistiky →</a>';
           } else {
-            syncEl.innerHTML = '<div><span class="pill no"><i></i>Aplikace zatím nespárována</span> <span class="sml" style="margin-left:8px;">Přihlaste se stejným účtem (e-mailem nebo Discordem) v IDPK Launcheru.</span></div>' +
-              '<a class="btnx sm" data-h="/#/download" href="' + esc(CONFIG.site) + '/#/download">Stáhnout Launcher →</a>';
+            syncEl.innerHTML = '<div><span class="pill no"><i></i>Aplikace zatím nespárována</span> <span class="sml" style="margin-left:8px;">Přihlaste se stejným účtem (e-mailem nebo Discordem) v IDPK Launcheru.</span></div>';
           }
         }
         if (topEl) {
