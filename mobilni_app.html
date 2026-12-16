@@ -1007,8 +1007,8 @@ function _apiLoadingStart() {
 }
 function _apiLoadingEnd() {
   _apiLoadingCount = Math.max(0, _apiLoadingCount - 1);
+  clearTimeout(_apiLoadingTimer);
   if (_apiLoadingCount === 0) {
-    clearTimeout(_apiLoadingTimer);
     const b = $('api-loading'); if (b) b.style.display = 'none';
   }
 }
@@ -1072,6 +1072,7 @@ async function loadMe() {
   return meUser;
 }
 function showLineSearch() {
+  while (_apiLoadingCount > 0) _apiLoadingEnd();
   const input = el('input', { type: 'search', placeholder: 'Hledat linku nebo zastávku…', autocomplete: 'off', enterkeyhint: 'search' });
   const list = el('div', { class: 'list' });
   const left = [

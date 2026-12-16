@@ -1149,19 +1149,9 @@ HTML_SUPPORTERS = """
 
 /* Tier 3 Epic Card - MEGA PODPOROVATEL */
 .epic-card.epic-tier-3 {
-  background: radial-gradient(circle at 50% 0%, rgba(220, 38, 38, 0.38) 0%, rgba(35, 15, 25, 0.96) 65%, rgba(15, 23, 42, 0.98) 100%);
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.22) 0%, rgba(30, 18, 24, 0.92) 60%, rgba(15, 23, 42, 0.98) 100%);
   border: 2px solid rgba(239, 68, 68, 0.85);
   box-shadow: 0 16px 45px rgba(220, 38, 38, 0.35), 0 0 35px rgba(239, 68, 68, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
-.epic-card.epic-tier-3::after {
-  content: '👑';
-  position: absolute;
-  right: 16px;
-  bottom: 8px;
-  font-size: 80px;
-  opacity: 0.12;
-  pointer-events: none;
-  line-height: 1;
 }
 .epic-card.epic-tier-3:hover {
   transform: translateY(-7px) scale(1.01);
@@ -1171,19 +1161,9 @@ HTML_SUPPORTERS = """
 
 /* Tier 2 Epic Card - VELKÝ PODPOROVATEL */
 .epic-card.epic-tier-2 {
-  background: radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.32) 0%, rgba(35, 25, 20, 0.96) 65%, rgba(15, 23, 42, 0.98) 100%);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.20) 0%, rgba(30, 20, 16, 0.92) 60%, rgba(15, 23, 42, 0.98) 100%);
   border: 2px solid rgba(245, 158, 11, 0.8);
   box-shadow: 0 14px 40px rgba(245, 158, 11, 0.25), 0 0 25px rgba(245, 158, 11, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-}
-.epic-card.epic-tier-2::after {
-  content: '🚀';
-  position: absolute;
-  right: 16px;
-  bottom: 8px;
-  font-size: 75px;
-  opacity: 0.1;
-  pointer-events: none;
-  line-height: 1;
 }
 .epic-card.epic-tier-2:hover {
   transform: translateY(-6px) scale(1.01);
@@ -1287,7 +1267,10 @@ HTML_SUPPORTERS = """
   font-weight: 900;
   line-height: 1.2;
   margin: 0;
+  overflow-wrap: break-word;
   word-break: break-word;
+  max-width: 100%;
+  display: block;
 }
 
 /* Tier 3 Name: Colossal 34px with Radiant Fiery Gold/Crimson */
@@ -1341,6 +1324,8 @@ HTML_SUPPORTERS = """
   border: 1px solid rgba(255, 255, 255, 0.08);
   line-height: 1.5;
   margin-top: 14px;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 .epic-supp-msg i {
   color: rgba(255, 255, 255, 0.3);
