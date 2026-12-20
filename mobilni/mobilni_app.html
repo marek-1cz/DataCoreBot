@@ -1065,7 +1065,7 @@ function deskItem(l, hl) {
   const k = catOf(l), H = hl || (t => [String(t || '')]);
   return el('button', { class: 'link-suggestion-item cat-item cat-' + k, onclick: () => pickDesktopLine(l) },
     el('span', { class: 'lsi-badge', style: catBadgeStyle(k) }, ...H(l.short)),
-    el('span', { class: 'lsi-meta' }, el('span', {}, ...H(l.smer || ('Linka ' + l.short))), el('small', {}, CAT[k].label + ' · ' + l.stops_count + ' zast.' + (l.trips_count ? ' · ' + l.trips_count + ' spojů' : ''))));
+    el('span', { class: 'lsi-meta' }, el('span', {}, ...H(formatStopName(l.smer || ('Linka ' + l.short)))), el('small', {}, CAT[k].label + ' · ' + l.stops_count + ' zast.' + (l.trips_count ? ' · ' + l.trips_count + ' spojů' : ''))));
 }
 function renderDeskGroups(lines) {
   const g = { original: [], community: [], custom: [] };

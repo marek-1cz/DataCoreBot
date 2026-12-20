@@ -937,7 +937,7 @@ def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
         "file": filename,
         "id": line_raw or filename,
         "short": short,
-        "smer": smer or (stops[0]["display"] + " → " + stops[-1]["display"] if len(stops) >= 2 else (stops[0]["display"] if stops else "")),
+        "smer": _smer_display(smer, stops, trips),
         "zdroj": zdroj or ("VLASTNÍ" if "custom" in filename else "ORIGINÁL"),
         "category": _line_category(filename, zdroj or ("VLASTNÍ" if "custom" in filename else "ORIGINÁL")),
         "stops_count": len(stops),
@@ -945,6 +945,25 @@ def _parse_desktop_line_file(filepath: str, filename: str) -> dict:
         "stops": stops,
         "trips": trips,
     }
+
+
+def _smer_display(smer, stops, trips):
+    if smer:
+        val = smer
+    elif trips and len(trips) >= 2:
+        val = trips[0]["first_stop"] + " → " + trips[-1]["last_stop"]
+    elif stops and len(stops) >= 2:
+        val = stops[0]["display"] + " → " + stops[-1]["display"]
+    elif stops:
+        val = stops[0]["display"]
+    elif trips:
+        val = trips[0]["first_stop"]
+    else:
+        val = ""
+    return (val.replace("autobusová stanice", "aut. st.")
+             .replace("Autobusová stanice", "Aut. st.")
+             .replace("železniční stanice", "žel. st.")
+             .replace("Železniční stanice", "Žel. st."))
 
 
 def _is_mobile_request():
