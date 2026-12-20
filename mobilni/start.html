@@ -24,9 +24,16 @@
 .net.off i{background:var(--bad)}
 .hello{font-weight:700;font-size:38px;line-height:1;text-transform:uppercase;letter-spacing:.01em}
 .meta{display:flex;justify-content:space-between;gap:12px;border-top:2px solid var(--line);margin-top:26px;padding-top:12px;font-size:17px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+/* Loading screen – automatické přihlášení */
+.bootload{position:fixed;inset:0;z-index:50;background:#03568a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.bootload .spin{width:40px;height:40px;border-radius:50%;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bootload p{font-weight:700;font-size:clamp(24px,8vw,40px);text-transform:uppercase;margin:0}
+.bootload small{font-size:clamp(14px,4vw,20px);opacity:.9;text-transform:uppercase;letter-spacing:.04em}
 </style>
 </head>
 <body>
+<div class="bootload" id="bootload"><span class="spin" aria-hidden="true"></span><p>PŘIHLAŠOVÁNÍ</p><small>automatické přihlášení</small></div>
 <main class="app">
   <header class="brand"><span class="tag">Mobilní verze</span><span class="net" id="net"><i></i><span>Online</span></span></header>
   <div class="grow"></div>
@@ -52,6 +59,7 @@ $('#go').addEventListener('click', (e) => { if (!navigator.onLine) { e.preventDe
 fetch('/api/mobilni/me', { credentials: 'include' })
   .then(r => r.json())
   .then(me => {
+    $('#bootload').hidden = true;
     // Přihlášení už proběhlo dříve a session stále platí (role OK, účet není
     // zablokovaný, aplikace není vypnutá) → rovnou do aplikace, bez přihlašovací
     // obrazovky. Login se tak zobrazí jen při prvním přihlášení na zařízení.
@@ -64,7 +72,7 @@ fetch('/api/mobilni/me', { credentials: 'include' })
         : 'Tvoje role nemá přístup do mobilní aplikace.';
     }
   })
-  .catch(() => {});
+  .catch(() => { $('#bootload').hidden = true; });
 </script>
 </body>
 </html>

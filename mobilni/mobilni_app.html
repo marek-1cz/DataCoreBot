@@ -450,7 +450,7 @@ function slug(s) {
 }
 // ZÁSTUPNÉ implementace (originální cleanLineDisplay / formatStopName / formatMultiZone nebyly v podkladech)
 function cleanLineDisplay(l) { return String(l == null ? '' : l).trim(); }
-function formatStopName(n) { return String(n || '').replace(/,\s*,\s*/g, ', ').replace(/,(?!\s)/g, ', ').replace(/\s+/g, ' ').trim(); }
+function formatStopName(n) { let s = String(n || '').replace(/,\s*,\s*/g, ', ').replace(/,(?!\s)/g, ', ').replace(/\s+/g, ' ').trim(); s = s.replace(/autobusová stanice/i, 'aut. st.').replace(/Autobusová stanice/i, 'Aut. st.').replace(/železniční stanice/i, 'žel. st.').replace(/Železniční stanice/i, 'Žel. st.'); return s; }
 function formatMultiZone(z) {
   if (z == null || z === '') return '';
   const parts = Array.isArray(z) ? z : String(z).split(/[\s,;\/]+/);
