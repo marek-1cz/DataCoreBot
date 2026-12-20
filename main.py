@@ -4431,21 +4431,6 @@ def _report_mobile_anomaly(kind, detail=""):
     except Exception:
         pass
 
-
-init_mobilni_app(
-    app,
-    get_cached_session_user=get_cached_session_user,
-    get_current_authenticated_user=get_current_authenticated_user,
-    get_setting=get_cached_setting,
-    is_admin_bypass_active=is_admin_bypass_active,
-    admin_bypass_bar=ADMIN_BYPASS_BAR,
-    render_error_page=render_error_page,
-    on_anomaly=_report_mobile_anomaly,
-    # NOVÉ dle handoffu 15-12:
-    invalidate_session_cache=_invalidate_session_cache,
-    get_client_ip=_get_client_ip,
-)
-
 @app.route('/pomoc')
 def stranka_pomoc():
     try:
@@ -6994,6 +6979,21 @@ def get_current_authenticated_user(db=None):
     if u and (u.get("is_banned") or u.get("is_deleted")):
         return None
     return u
+
+init_mobilni_app(
+    app,
+    get_cached_session_user=get_cached_session_user,
+    get_current_authenticated_user=get_current_authenticated_user,
+    get_setting=get_cached_setting,
+    is_admin_bypass_active=is_admin_bypass_active,
+    admin_bypass_bar=ADMIN_BYPASS_BAR,
+    render_error_page=render_error_page,
+    on_anomaly=_report_mobile_anomaly,
+    # NOVÉ dle handoffu 15-12:
+    invalidate_session_cache=_invalidate_session_cache,
+    get_client_ip=_get_client_ip,
+)
+
 
 def _is_user_admin(u, min_level: str = 'admin') -> bool:
     if not u or u.get('is_banned') or u.get('is_deleted'):

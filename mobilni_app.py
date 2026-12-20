@@ -1445,6 +1445,7 @@ def init_mobilni_app(
     invalidate_session_cache=None,
     get_session_user_fresh=None,
     get_client_ip=None,
+    get_current_authenticated_user=None,
 ):
     """Registruje samostatný modul mobilní aplikace OIS IDPK do Flask aplikace."""
     _deps["get_cached_session_user"] = get_cached_session_user
@@ -1456,6 +1457,7 @@ def init_mobilni_app(
     _deps["invalidate_session_cache"] = invalidate_session_cache
     _deps["get_session_user_fresh"] = get_session_user_fresh
     _deps["get_client_ip"] = get_client_ip
+    _deps["get_current_authenticated_user"] = get_current_authenticated_user
     app.register_blueprint(mobilni_app_bp)
 
     def _warm_desktop_cache():

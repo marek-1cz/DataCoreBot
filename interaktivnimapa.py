@@ -2072,14 +2072,14 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
                 <input type="checkbox" id="nt-deliv-discord" checked>
                 <span style="font-size:13px;color:white;"><b>Discord DM</b> – <span id="nt-deliv-discord-lbl" style="color:#94a3b8;font-size:11px;">přímá zpráva od bota</span></span>
               </label>
-              <a id="nt-add-discord" href="/ucet" target="_blank" style="display:none;padding:3px 9px;border-radius:6px;border:1px solid rgba(88,101,242,0.5);background:rgba(88,101,242,0.18);color:#c7d2fe;font-size:11px;font-weight:bold;text-decoration:none;">+ Přidat Discord</a>
+              <a id="nt-add-discord" href="/ucet#notifikace" target="_blank" style="display:none;padding:3px 9px;border-radius:6px;border:1px solid rgba(88,101,242,0.5);background:rgba(88,101,242,0.18);color:#c7d2fe;font-size:11px;font-weight:bold;text-decoration:none;">+ Přidat Discord</a>
             </div>
             <div id="notif-delivery-email-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <label id="notif-delivery-email" style="display:none; cursor:pointer; align-items:center; gap:8px;">
                 <input type="checkbox" id="nt-deliv-email">
                 <span style="font-size:13px;color:white;"><b>E-mail</b> – <span id="nt-deliv-email-lbl" style="color:#94a3b8;font-size:11px;">notifikace do schránky</span></span>
               </label>
-              <a id="nt-add-email" href="/ucet" target="_blank" style="display:none;padding:3px 9px;border-radius:6px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.15);color:#bae6fd;font-size:11px;font-weight:bold;text-decoration:none;">+ Přidat e-mail</a>
+              <a id="nt-add-email" href="/ucet#notifikace" target="_blank" style="display:none;padding:3px 9px;border-radius:6px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.15);color:#bae6fd;font-size:11px;font-weight:bold;text-decoration:none;">+ Přidat e-mail</a>
             </div>
             <div id="notif-delivery-none" style="color:#f59e0b;font-size:12px;display:none;">
               ⚠️ Váš profil nemá připojený Discord ani e-mail. Nastavte je v účtu.
