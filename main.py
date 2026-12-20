@@ -4435,6 +4435,7 @@ def _report_mobile_anomaly(kind, detail=""):
 init_mobilni_app(
     app,
     get_cached_session_user=get_cached_session_user,
+    get_current_authenticated_user=get_current_authenticated_user,
     get_setting=get_cached_setting,
     is_admin_bypass_active=is_admin_bypass_active,
     admin_bypass_bar=ADMIN_BYPASS_BAR,

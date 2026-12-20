@@ -6400,11 +6400,11 @@ function renderDashboardUI() {
   if (_dashData.auto_resolve) {
     autoBtn.style.background = 'linear-gradient(135deg, #059669, #10b981)';
     autoBtn.style.borderColor = '#10b981';
-    autoLbl.innerText = 'Automode: AKTIVNÍ';
+    autoLbl.innerText = 'Full Auto Mode';
   } else {
     autoBtn.style.background = '#334155';
     autoBtn.style.borderColor = '#475569';
-    autoLbl.innerText = 'Automode: Vypnuto';
+    autoLbl.innerText = 'Schvalování admin SPZ';
   }
 
   // Automode status banner (přehledný informační pás)
@@ -6420,7 +6420,7 @@ function renderDashboardUI() {
             <div>
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <span style="font-size: 15px; font-weight: 800; color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.5px;">
-                  <i class="fas fa-check-circle" style="color: #10b981;"></i> Automode je AKTIVNÍ – Spolehlivé rozluštění duplicit
+                  <i class="fas fa-check-circle" style="color: #10b981;"></i> Full Auto Mode je AKTIVNÍ – Admin SPZ se opravují automaticky (log pouze na Dashboard)
                 </span>
                 <span style="background: rgba(16, 185, 129, 0.2); color: #a7f3d0; border: 1px solid #10b981; font-size: 11px; padding: 2px 8px; border-radius: 6px; font-weight: bold;">
                   Ověřování linky & polohy Arriva (do 850m)
@@ -6436,7 +6436,7 @@ function renderDashboardUI() {
           </div>
           <div style="display: flex; gap: 10px; align-items: center;">
             <button onclick="toggleAutoResolve()" style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #fca5a5; padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s;">
-              <i class="fas fa-pause"></i> Pozastavit Automode
+              <i class="fas fa-pause"></i> Přepnout na Schvalování admin SPZ
             </button>
           </div>
         </div>
@@ -6451,7 +6451,7 @@ function renderDashboardUI() {
             <div>
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <span style="font-size: 15px; font-weight: 800; color: #fde68a; text-transform: uppercase; letter-spacing: 0.5px;">
-                  <i class="fas fa-pause-circle" style="color: #f59e0b;"></i> Automode je POZASTAVEN – Režim manuálního schvalování
+                  <i class="fas fa-pause-circle" style="color: #f59e0b;"></i> Režim: Schvalování admin SPZ (Discord + Dashboard)
                 </span>
               </div>
               <div style="color: #cbd5e1; font-size: 13px; margin-top: 5px; line-height: 1.5;">
@@ -6461,7 +6461,7 @@ function renderDashboardUI() {
           </div>
           <div style="display: flex; gap: 10px; align-items: center;">
             <button onclick="toggleAutoResolve()" style="background: linear-gradient(135deg, #059669, #10b981); border: none; color: white; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);">
-              <i class="fas fa-play"></i> Zapnout Automode
+              <i class="fas fa-play"></i> Zapnout Full Auto Mode
             </button>
           </div>
         </div>

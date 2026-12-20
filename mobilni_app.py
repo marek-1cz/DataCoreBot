@@ -478,6 +478,13 @@ def _get_current_mobile_user():
     if not cookie_token:
         cookie_token = (request.headers.get("X-Session-Token") or "").strip()
     user = get_user(cookie_token) if (get_user and cookie_token) else None
+    if not user:
+        get_auth = _deps.get("get_current_authenticated_user")
+        if get_auth:
+            try:
+                user = get_auth()
+            except Exception:
+                user = None
     if not user and session.get("logged_in"):
         # Dřív se tu důvěřovalo roli z Flask session natvrdo s is_banned=False, takže zabanovaný
         # nebo „odebraný“ kupující s ještě platnou session zůstal uvnitř. Teď jen přes čerstvý lookup.

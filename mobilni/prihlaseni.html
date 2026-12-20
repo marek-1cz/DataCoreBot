@@ -305,14 +305,22 @@ $('#f-discord').onsubmit = async (e) => {
 };
 // z webu
 async function web() {
+  const rb = $('#web-retry');
+  if (rb) { rb.disabled = true; rb.textContent = '⏳ Ověřuji přihlášení…'; }
   $('#web-h').textContent = 'Hledám přihlášení z webu'; $('#web-wait').hidden = false; $('#web-no').hidden = true;
   try {
     const r = await api('webSession');
     if (r.ok) { token = r.token; verify(); return; }
+    if (r.error === 'banned' || r.error === 'disabled') { denied(r.error, r); return; }
+    if (r.error === 'forbidden') { denied('role', r); return; }
     $('#web-h').textContent = 'Nenašli jsme přihlášení'; $('#web-wait').hidden = true; $('#web-no').hidden = false; $('#web-open').href = CONFIG.webLogin;
   } catch (_) { fail('Web neodpovídá', 'Zkus to za chvíli nebo zvol jiný způsob.', web); }
+  finally { if (rb) { rb.disabled = false; rb.innerHTML = '<span data-i="retry"></span>Zkusit znovu'; } }
 }
 $('#web-retry').onclick = web;
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && view === 'web' && !$('#web-no').hidden) web();
+});
 
 /* ======================= ověření role ======================= */
 const roleName = (r) => (ROLE_LABEL[r] || r || 'neznámá');

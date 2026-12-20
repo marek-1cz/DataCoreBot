@@ -2062,19 +2062,27 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
 
         <!-- Kam poslat (Kanály) -->
         <div style="margin-bottom:18px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:12px 14px;">
-          <div style="color:#38bdf8;font-size:11px;font-weight:bold;text-transform:uppercase;margin-bottom:6px;">📬 Kam odeslat zprávu?</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <span style="color:#38bdf8;font-size:11px;font-weight:bold;text-transform:uppercase;">📬 Kam odeslat zprávu?</span>
+            <button type="button" id="nt-verify-account-btn" onclick="if(window.loadNotifDeliveryInfo)window.loadNotifDeliveryInfo(true);" style="padding:2px 8px;border-radius:6px;border:1px solid rgba(56,189,248,0.4);background:rgba(56,189,248,0.12);color:#bae6fd;font-size:11px;font-weight:600;cursor:pointer;">🔄 Ověřit účet</button>
+          </div>
           <div id="notif-delivery-info" style="display:flex;flex-direction:column;gap:6px;">
-            <label id="notif-delivery-discord" style="display:none; cursor:pointer; align-items:center; gap:8px;">
-              <input type="checkbox" id="nt-deliv-discord" checked>
-              <span style="font-size:13px;color:white;"><b>Discord DM</b> – <span id="nt-deliv-discord-lbl" style="color:#94a3b8;font-size:11px;">přímá zpráva od bota</span></span>
-            </label>
-            <label id="notif-delivery-email" style="display:none; cursor:pointer; align-items:center; gap:8px;">
-              <input type="checkbox" id="nt-deliv-email">
-              <span style="font-size:13px;color:white;"><b>E-mail</b> – <span id="nt-deliv-email-lbl" style="color:#94a3b8;font-size:11px;">notifikace do schránky</span></span>
-            </label>
+            <div id="notif-delivery-discord-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <label id="notif-delivery-discord" style="display:none; cursor:pointer; align-items:center; gap:8px;">
+                <input type="checkbox" id="nt-deliv-discord" checked>
+                <span style="font-size:13px;color:white;"><b>Discord DM</b> – <span id="nt-deliv-discord-lbl" style="color:#94a3b8;font-size:11px;">přímá zpráva od bota</span></span>
+              </label>
+              <a id="nt-add-discord" href="/ucet" target="_blank" style="display:none;padding:3px 9px;border-radius:6px;border:1px solid rgba(88,101,242,0.5);background:rgba(88,101,242,0.18);color:#c7d2fe;font-size:11px;font-weight:bold;text-decoration:none;">+ Přidat Discord</a>
+            </div>
+            <div id="notif-delivery-email-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <label id="notif-delivery-email" style="display:none; cursor:pointer; align-items:center; gap:8px;">
+                <input type="checkbox" id="nt-deliv-email">
+                <span style="font-size:13px;color:white;"><b>E-mail</b> – <span id="nt-deliv-email-lbl" style="color:#94a3b8;font-size:11px;">notifikace do schránky</span></span>
+              </label>
+              <a id="nt-add-email" href="/ucet" target="_blank" style="display:none;padding:3px 9px;border-radius:6px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.15);color:#bae6fd;font-size:11px;font-weight:bold;text-decoration:none;">+ Přidat e-mail</a>
+            </div>
             <div id="notif-delivery-none" style="color:#f59e0b;font-size:12px;display:none;">
               ⚠️ Váš profil nemá připojený Discord ani e-mail. Nastavte je v účtu.
-              <button type="button" id="nt-verify-account-btn" onclick="if(window.loadNotifDeliveryInfo)window.loadNotifDeliveryInfo(true);" style="margin-left:6px;margin-top:6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.15);color:#e0f2fe;font-size:11px;font-weight:bold;cursor:pointer;">🔄 Ověřit účet</button>
             </div>
           </div>
         </div>
@@ -3700,18 +3708,26 @@ window.openNotifModal = function(busId) {
       let dd = document.getElementById('notif-delivery-discord');
       let de = document.getElementById('notif-delivery-email');
       let dn = document.getElementById('notif-delivery-none');
+      let addDc = document.getElementById('nt-add-discord');
+      let addEm = document.getElementById('nt-add-email');
+      let dLbl = document.getElementById('nt-deliv-discord-lbl');
+      let eLbl = document.getElementById('nt-deliv-email-lbl');
       let cbDiscord = document.getElementById('nt-deliv-discord');
       let cbEmail = document.getElementById('nt-deliv-email');
       if(dd) {
         dd.style.display = d.has_discord ? 'flex' : 'none';
+        if (dLbl) dLbl.textContent = d.discord_label ? ('DM: ' + d.discord_label) : 'přímá zpráva od bota';
         if (!d.has_discord && cbDiscord) cbDiscord.checked = false;
         else if (d.has_discord && cbDiscord && !cbEmail?.checked) cbDiscord.checked = true;
       }
+      if(addDc) addDc.style.display = d.has_discord ? 'none' : 'inline-block';
       if(de) {
         de.style.display = d.has_email ? 'flex' : 'none';
+        if (eLbl) eLbl.textContent = d.email_label ? d.email_label : 'notifikace do schránky';
         if (!d.has_email && cbEmail) cbEmail.checked = false;
         else if (d.has_email && cbEmail && !d.has_discord) cbEmail.checked = true;
       }
+      if(addEm) addEm.style.display = d.has_email ? 'none' : 'inline-block';
       if(dn) dn.style.display = (!d.has_discord && !d.has_email) ? 'inline-block' : 'none';
       let adm = document.getElementById('notif-admin-target-container');
       if(adm) adm.style.display = d.is_admin ? 'block' : 'none';
@@ -4004,7 +4020,7 @@ async function saveNotifRule(isOneTime = true) {
   
   showNotifMsg('⏳ Ukládám...', true);
   try {
-    let r = await fetch('/api/notifications/create', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({identifier, identifier_type: idType, bus_id: _notifCurrentBusId, spz: _notifCurrentSpz, triggers, label, delivery_channels: deliveryChannels, is_one_time: isOneTime, target_user: targetUser})});
+    let r = await fetch('/api/notifications/create', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body: JSON.stringify({identifier, identifier_type: idType, bus_id: _notifCurrentBusId, spz: _notifCurrentSpz, triggers, label, delivery_channels: deliveryChannels, is_one_time: isOneTime, target_user: targetUser})});
     let d = await r.json();
     if(d.status==='success') {
       showNotifMsg(d.message || '✅ Pravidlo uloženo!', true);
@@ -7916,7 +7932,11 @@ class BusFusionEngine:
                                 not_locked_elsewhere = (a_spz_norm not in admin_locked_spz_map or admin_locked_spz_map[a_spz_norm] == p_id)
 
                                 # Bezpečná automatická výměna SPZ, pokud stará SPZ úplně zmizela z Arrivy a nová jede 5× po sobě přímo na stejném voze a lince
-                                if old_spz_absent and same_active_line and not_locked_elsewhere and tr["count"] >= 5:
+                                _do_auto = (
+                                    (bool(AUTO_RESOLVE_SPZ) and not_locked_elsewhere and tr["count"] >= 3)
+                                    or (old_spz_absent and same_active_line and not_locked_elsewhere and tr["count"] >= 5)
+                                )
+                                if _do_auto:
                                     old_lk_spz = lk_spz
                                     if isinstance(lk, dict):
                                         lk["spz"] = a_spz
@@ -7943,14 +7963,17 @@ class BusFusionEngine:
                                     except Exception:
                                         pass
                                     try:
-                                        log_spz_change(p_id, old_lk_spz, a_spz, reason="arriva_spz_replaced", admin_note="Automatická aktualizace po výměně SPZ na Arriva mapě")
+                                        log_spz_change(p_id, old_lk_spz, a_spz, reason="arriva_spz_replaced", admin_note="Full Auto Mode: automatická aktualizace po výměně SPZ na Arriva mapě")
                                     except Exception:
                                         pass
                                     try:
-                                        from main import send_log
-                                        send_log("🔄 Automatická výměna SPZ z Arrivy",
-                                                 f"**Vůz ID:** `{p_id}`\n**Linka:** {p_line or '?'}\n**Původní SPZ:** `{old_lk_spz}` (zmizela z Arrivy)\n**Nová SPZ:** `{a_spz}` (5× po sobě ověřeno na trase)",
-                                                 0x10b981)
+                                        log_automation_action(
+                                            "spz_change",
+                                            p_id,
+                                            f"Full Auto: SPZ #{p_id} změněna {old_lk_spz} -> {a_spz}",
+                                            f"Linka {p_line or '?'} · ověřeno na Arrivě ({tr['count']}×)",
+                                            spz=a_spz,
+                                        )
                                     except Exception:
                                         pass
                                 elif tr["count"] >= 3 and not tr.get("alerted"):
@@ -7961,12 +7984,23 @@ class BusFusionEngine:
                                     except Exception:
                                         pass
                                     try:
-                                        from main import send_log
-                                        send_log("⚠️ Nesoulad SPZ (3× po sobě na Arriva mapě)",
-                                                 f"**Vůz ID:** `{p_id}`\n**Linka:** {p_line or '?'}\n**Adminem uzamčená SPZ:** `{lk_spz}`\n**Arriva detekuje:** `{a_spz}`\nℹ️ *Admin zámek zůstává aktivní, SPZ nebyla automaticky přepsána.*",
-                                                 0xf59e0b)
+                                        log_automation_action(
+                                            "admin_spz_conflict",
+                                            p_id,
+                                            f"Nesoulad Admin SPZ #{p_id}: {lk_spz} vs Arriva {a_spz}",
+                                            f"Linka {p_line or '?'} · čeká na schválení adminem",
+                                            spz=a_spz,
+                                        )
                                     except Exception:
                                         pass
+                                    if not AUTO_RESOLVE_SPZ:
+                                        try:
+                                            from main import send_log
+                                            send_log("⚠️ Nesoulad SPZ (3× po sobě na Arriva mapě)",
+                                                     f"**Vůz ID:** `{p_id}`\n**Linka:** {p_line or '?'}\n**Adminem uzamčená SPZ:** `{lk_spz}`\n**Arriva detekuje:** `{a_spz}`\nℹ️ *Admin zámek zůstává aktivní, SPZ nebyla automaticky přepsána.*",
+                                                     0xf59e0b)
+                                        except Exception:
+                                            pass
                             else:
                                 tr["diff_spz"] = a_spz
                                 tr["count"] = 1
@@ -13073,19 +13107,27 @@ def api_notif_delivery_info():
     is_admin = False
     has_discord = False
     has_email = False
+    discord_label = ""
+    email_label = ""
     
     try:
         if admin_discord_id:
-            adm_res = db.table("users").select("role, discord_id, email").eq("discord_id", admin_discord_id).execute()
+            adm_res = db.table("users").select("nick, role, discord_id, email").eq("discord_id", admin_discord_id).execute()
             if adm_res.data:
                 adm_u = adm_res.data[0]
                 role = adm_u.get("role") or ""
                 if 'SA' in role or 'DEV' in role:
                     is_admin = True
-                has_discord = bool(adm_u.get("discord_id") or admin_discord_id)
-                has_email = bool(adm_u.get("email"))
+                did_val = str(adm_u.get("discord_id") or admin_discord_id or "").strip()
+                has_discord = bool(did_val)
+                if did_val:
+                    discord_label = f"{adm_u.get('nick') or ''} ({did_val})".strip() if adm_u.get('nick') else did_val
+                em_val = str(adm_u.get("email") or "").strip()
+                has_email = bool(em_val)
+                email_label = em_val
             else:
                 has_discord = bool(admin_discord_id)
+                discord_label = str(admin_discord_id or "")
                     
         if cookie_token:
             u = find_user_by_session_token(db, cookie_token)
@@ -13095,13 +13137,18 @@ def api_notif_delivery_info():
                     is_admin = True
                 if u.get("discord_id"):
                     has_discord = True
+                    did_val = str(u.get("discord_id")).strip()
+                    discord_label = f"{u.get('nick') or ''} ({did_val})".strip() if u.get('nick') else did_val
                 if u.get("email"):
                     has_email = True
+                    email_label = str(u.get("email")).strip()
                 
         return jsonify({
             "status": "success",
             "has_discord": has_discord,
             "has_email": has_email,
+            "discord_label": discord_label,
+            "email_label": email_label,
             "is_admin": is_admin
         })
     except Exception as e:
@@ -13136,17 +13183,19 @@ def api_notif_create():
                     role_tokens = {r.strip().upper() for r in re.split(r'[,;\s]+', str(a_u.get("role") or "")) if r.strip()}
                     if role_tokens & {'SA', 'DEV', 'ADMIN', 'SUPERADMIN'}:
                         is_admin = True
-                    if not cookie_token:
-                        user_session_val = str(a_u.get("app_id") or a_u["id"])
-                        discord_id = a_u.get("discord_id")
-                        email = a_u.get("email")
+                    user_session_val = str(a_u.get("app_id") or a_u["id"])
+                    discord_id = a_u.get("discord_id") or admin_discord_id
+                    email = a_u.get("email")
+            else:
+                user_session_val = str(admin_discord_id)
+                discord_id = str(admin_discord_id)
                     
         if cookie_token:
             u = find_user_by_session_token(db, cookie_token)
             if u and not u.get("is_banned") and not u.get("is_deleted"):
                 user_session_val = str(u.get("app_id") or u["id"])
-                discord_id = u.get("discord_id")
-                email = u.get("email")
+                discord_id = u.get("discord_id") or discord_id
+                email = u.get("email") or email
                 role_tokens = {r.strip().upper() for r in re.split(r'[,;\s]+', str(u.get("role") or "")) if r.strip()}
                 if role_tokens & {'SA', 'DEV', 'ADMIN', 'SUPERADMIN'}:
                     is_admin = True
