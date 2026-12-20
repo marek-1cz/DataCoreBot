@@ -7382,6 +7382,7 @@ def api_stats_summary():
             return None
 
         _prague = ZoneInfo('Europe/Prague')
+        _today_date = get_prague_time().date()
         day_sessions = {}   # klíč relace -> (canonical user key, start_dt, minuty)
         for s_row in sessions_today:
             try:
@@ -7389,14 +7390,13 @@ def api_stats_summary():
                 if not did or did == 'None':
                     continue
                 st = _parse_dt(s_row.get('start_time')); et = _parse_dt(s_row.get('end_time')) or st
-                if not st:
+                if not st or st.date() != _today_date:
                     continue
                 mins = max(0, int((et - st).total_seconds() / 60)) if et else 0
                 sid = str(s_row.get('session_id') or f"db_{did}_{s_row.get('start_time')}")
                 day_sessions[sid] = (canonical_user_key.get(did, did), st, mins)
             except Exception:
                 pass
-        _today_date = get_prague_time().date()
         try:
             with _LIVE_LOCK:
                 _live_copy = {k: dict(v) for k, v in _LIVE_SESSIONS.items()}

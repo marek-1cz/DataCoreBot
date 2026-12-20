@@ -46,9 +46,9 @@
     </div>
     <div class="sp3"></div>
     <div class="opts" data-rise>
+      <button class="opt" type="button" data-go="web"><span class="ic"><i data-i="web"></i></span><div><b>Jsem přihlášen na webu</b><span>Propojí se samo · <em class="pill" style="margin-left:2px">Doporučeno · Nejrychlejší</em></span></div><span class="go"><i data-i="go"></i></span></button>
       <button class="opt" type="button" data-go="email"><span class="ic"><i data-i="mail"></i></span><div><b><span style="white-space:nowrap">E-mailem</span></b><span>Pošleme ti šestimístný kód</span></div><span class="go"><i data-i="go"></i></span></button>
       <button class="opt" type="button" data-go="discord"><span class="ic"><i data-i="chat"></i></span><div><b>Přes Discord</b><span>Přihlášení účtem z Discordu</span></div><span class="go"><i data-i="go"></i></span></button>
-      <button class="opt" type="button" data-go="web"><span class="ic"><i data-i="web"></i></span><div><b>Jsem přihlášen na webu</b><span>Propojí se samo · <em class="pill" style="margin-left:2px">Nejrychlejší</em></span></div></button>
     </div>
     <div class="sp2"></div>
     <p class="small">Dovnitř se dostanou jen role Beta tester, Developer a Superadmin. Role ověříme po přihlášení.</p>
@@ -211,11 +211,18 @@ $('#back').onclick = () => { clearTimeout(demoTimer); go(prev.pop() || 'choose',
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (!b) return; const t = b.dataset.go; clearTimeout(demoTimer); if (t === 'choose') { go('choose'); return; } start(t); });
 
 /* ======================= API (v DEMO simulace) ======================= */
-async function api(name, payload) {
+async function api(name, payload, _retried) {
   if (!CONFIG.DEMO) {
-    const url = CONFIG.api[name], opt = { headers: { 'Content-Type': 'application/json' }, credentials: 'include' };
+    const url = CONFIG.api[name], opt = { headers: { 'Content-Type': 'application/json' }, credentials: 'include', cache: 'no-store' };
     if (payload && name !== 'discordStart' && name !== 'webSession' && name !== 'me') { opt.method = 'POST'; opt.body = JSON.stringify(payload); }
-    const r = await fetch(url, opt); if (!r.ok && r.status >= 500) throw new Error('server');
+    const r = await fetch(url, opt);
+    if (r.status === 401 && !_retried && (name === 'webSession' || name === 'me')) {
+      try {
+        const br = await fetch('/api/auth/session_bridge', { credentials: 'include', cache: 'no-store' });
+        if (br.ok) return await api(name, payload, true);
+      } catch (_) {}
+    }
+    if (!r.ok && r.status >= 500) throw new Error('server');
     const d = await r.json().catch(() => ({}));
     if (name === 'webSession' || name === 'me') return { ok: !!d.allowed, name: d.nick || '', role: d.role || '', error: d.error || '' };
     if (name === 'emailVerify' && !d.ok) return { ok: false, reason: /vyprs/i.test(d.error || '') || /platnost/i.test(d.error || '') ? 'expired' : 'code' };

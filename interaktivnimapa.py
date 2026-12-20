@@ -2072,7 +2072,10 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
               <input type="checkbox" id="nt-deliv-email">
               <span style="font-size:13px;color:white;"><b>E-mail</b> – <span id="nt-deliv-email-lbl" style="color:#94a3b8;font-size:11px;">notifikace do schránky</span></span>
             </label>
-            <span id="notif-delivery-none" style="color:#f59e0b;font-size:12px;display:none;">⚠️ Váš profil nemá připojený Discord ani e-mail. Nastavte je v účtu.</span>
+            <div id="notif-delivery-none" style="color:#f59e0b;font-size:12px;display:none;">
+              ⚠️ Váš profil nemá připojený Discord ani e-mail. Nastavte je v účtu.
+              <button type="button" id="nt-verify-account-btn" onclick="if(window.loadNotifDeliveryInfo)window.loadNotifDeliveryInfo(true);" style="margin-left:6px;margin-top:6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.15);color:#e0f2fe;font-size:11px;font-weight:bold;cursor:pointer;">🔄 Ověřit účet</button>
+            </div>
           </div>
         </div>
 
@@ -3685,34 +3688,39 @@ window.openNotifModal = function(busId) {
     stopInp.onblur = () => { setTimeout(() => { stopAc.style.display = 'none'; }, 200); };
   }
   // Načti info o doručení (discord/email) z API
-fetch('/api/notifications/delivery_info').then(r=>{
-  if(r.status===401){let w=document.getElementById('notif-login-btn-wrap');if(w)w.style.display='block';return null;}
-  return r.json();
-}).then(d=>{
-  if(!d) return;
-  window._deliveryInfo = d;
-    let dd = document.getElementById('notif-delivery-discord');
-    let de = document.getElementById('notif-delivery-email');
-    let dn = document.getElementById('notif-delivery-none');
-    
-    let cbDiscord = document.getElementById('nt-deliv-discord');
-    let cbEmail = document.getElementById('nt-deliv-email');
-    
-    if(dd) { 
-      dd.style.display = d.has_discord ? 'flex' : 'none'; 
-      if (!d.has_discord && cbDiscord) cbDiscord.checked = false;
-      else if (d.has_discord && cbDiscord && !cbEmail?.checked) cbDiscord.checked = true;
-    }
-    if(de) { 
-      de.style.display = d.has_email ? 'flex' : 'none'; 
-      if (!d.has_email && cbEmail) cbEmail.checked = false;
-      else if (d.has_email && cbEmail && !d.has_discord) cbEmail.checked = true;
-    }
-    if(dn) dn.style.display = (!d.has_discord && !d.has_email) ? 'inline-block' : 'none';
-    let adm = document.getElementById('notif-admin-target-container');
-    if(adm) adm.style.display = d.is_admin ? 'block' : 'none';
-    if(window.updateAdminTargetChannel) window.updateAdminTargetChannel();
-  }).catch(()=>{});
+  window.loadNotifDeliveryInfo = function(manual) {
+    let btn = document.getElementById('nt-verify-account-btn');
+    if (btn && manual) { btn.disabled = true; btn.textContent = '⏳ Ověřuji...'; }
+    return fetch('/api/notifications/delivery_info', { credentials: 'include', cache: 'no-store' }).then(r=>{
+      if(r.status===401){let w=document.getElementById('notif-login-btn-wrap');if(w)w.style.display='block';return null;}
+      return r.json();
+    }).then(d=>{
+      if(!d) return;
+      window._deliveryInfo = d;
+      let dd = document.getElementById('notif-delivery-discord');
+      let de = document.getElementById('notif-delivery-email');
+      let dn = document.getElementById('notif-delivery-none');
+      let cbDiscord = document.getElementById('nt-deliv-discord');
+      let cbEmail = document.getElementById('nt-deliv-email');
+      if(dd) {
+        dd.style.display = d.has_discord ? 'flex' : 'none';
+        if (!d.has_discord && cbDiscord) cbDiscord.checked = false;
+        else if (d.has_discord && cbDiscord && !cbEmail?.checked) cbDiscord.checked = true;
+      }
+      if(de) {
+        de.style.display = d.has_email ? 'flex' : 'none';
+        if (!d.has_email && cbEmail) cbEmail.checked = false;
+        else if (d.has_email && cbEmail && !d.has_discord) cbEmail.checked = true;
+      }
+      if(dn) dn.style.display = (!d.has_discord && !d.has_email) ? 'inline-block' : 'none';
+      let adm = document.getElementById('notif-admin-target-container');
+      if(adm) adm.style.display = d.is_admin ? 'block' : 'none';
+      if(window.updateAdminTargetChannel) window.updateAdminTargetChannel();
+    }).catch(()=>{}).finally(()=>{
+      if (btn && manual) { btn.disabled = false; btn.textContent = '🔄 Ověřit účet'; }
+    });
+  };
+  window.loadNotifDeliveryInfo(false);
 
   window.updateAdminTargetChannel = function() {
     let isOverride = !!document.getElementById('nt-admin-override')?.checked;
@@ -13052,7 +13060,7 @@ def _check_and_fire_notifications(db_client, bus_cache):
 @mapa_bp.route('/api/notifications/delivery_info', methods=['GET'])
 def api_notif_delivery_info():
     """Vrátí informace o tom, kam se doručují notifikace."""
-    cookie_token = request.cookies.get('web_session_token') or request.cookies.get('admin_session_token')
+    cookie_token = _map_session_token()
     admin_discord_id = session.get('discord_id') if session.get('logged_in') else None
     
     if not cookie_token and not admin_discord_id:
@@ -13068,11 +13076,16 @@ def api_notif_delivery_info():
     
     try:
         if admin_discord_id:
-            adm_res = db.table("users").select("role").eq("discord_id", admin_discord_id).execute()
+            adm_res = db.table("users").select("role, discord_id, email").eq("discord_id", admin_discord_id).execute()
             if adm_res.data:
-                role = adm_res.data[0].get("role") or ""
+                adm_u = adm_res.data[0]
+                role = adm_u.get("role") or ""
                 if 'SA' in role or 'DEV' in role:
                     is_admin = True
+                has_discord = bool(adm_u.get("discord_id") or admin_discord_id)
+                has_email = bool(adm_u.get("email"))
+            else:
+                has_discord = bool(admin_discord_id)
                     
         if cookie_token:
             u = find_user_by_session_token(db, cookie_token)
@@ -13080,8 +13093,10 @@ def api_notif_delivery_info():
                 role = u.get("role", "") or ""
                 if 'SA' in role or 'DEV' in role:
                     is_admin = True
-                has_discord = bool(u.get("discord_id"))
-                has_email = bool(u.get("email"))
+                if u.get("discord_id"):
+                    has_discord = True
+                if u.get("email"):
+                    has_email = True
                 
         return jsonify({
             "status": "success",
