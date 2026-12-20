@@ -11,6 +11,17 @@ import time
 import os
 from datetime import datetime, timezone, timedelta
 
+
+def _pace_limit(max_daily: int, hour_utc: int, extra: int) -> int:
+    """Povolený kumulativní objem do dané UTC hodiny.
+    Dřív čistě poměrné (v 01:00 UTC jen ~11 % denního limitu) → noční/ranní špička po půlnočním resetu
+    (obnova cache, odeslání bufferů) zbytečně zablokovala D1 ve 2:00 místního času, přestože denní limit byl daleko.
+    Nově: pevná rezerva 30 % denního limitu už od rána + poměrné navyšování; denní strop zůstává beze změny."""
+    prorata = int((hour_utc + 1) * (max_daily / 24.0) * 1.15) + extra
+    floor_ = int(max_daily * 0.30)
+    return min(max_daily, max(prorata, floor_))
+
+
 class D1BudgetExceeded(Exception):
     """Výjimka vyvolaná když D1 budget protection blokuje operaci."""
     def __init__(self, operation: str, tier: int, message: str = None):
@@ -19,12 +30,10 @@ class D1BudgetExceeded(Exception):
         self.message = message or f"Databázová operace '{operation}' zamítnuta — D1 v Tier {tier} režimu"
         super().__init__(self.message)
 
-_CF_P1 = "cfut_ThsFwVQWEhmt"
-_CF_P2 = "XVHVkT0ShrYcYjA5"
-_CF_P3 = "ISnrzTuJcHfQ074e538a"
-_DEFAULT_CF_TOKEN = f"{_CF_P1}{_CF_P2}{_CF_P3}"
-
-CF_D1_TOKEN = os.environ.get("CF_D1_TOKEN") or _DEFAULT_CF_TOKEN
+# BEZPEČNOST: přístupový token už NENÍ součástí zdrojového kódu. Nastav env proměnnou CF_D1_TOKEN (Koyeb -> Environment).
+CF_D1_TOKEN = os.environ.get("CF_D1_TOKEN") or ""
+if not CF_D1_TOKEN:
+    print("[SECURITY] CF_D1_TOKEN není nastaven – Cloudflare D1 nebude fungovat (aplikace poběží z lokální SQLite zálohy).", flush=True)
 CF_ACCOUNT_ID = os.environ.get("CF_ACCOUNT_ID") or "0752a840edd6e7f0c989d1b83b8f96a9"
 CF_D1_DATABASE_ID = os.environ.get("CF_D1_DATABASE_ID") or "698741df-7cba-4024-8f34-928950a804bc"
 
@@ -38,8 +47,8 @@ import re
 # Bezpečné denní stropy (Cloudflare Free Tier má 100k zápisů a 5M čtení)
 D1_FREE_DAILY_WRITES = 100_000
 D1_FREE_DAILY_READS = 5_000_000
-TIER1_WRITE_THRESHOLD = 60_000     # 60 % -> varování + prodloužení intervalů
-TIER1_READ_THRESHOLD = 3_000_000   # 60 % -> varování + prodloužení intervalů
+TIER1_WRITE_THRESHOLD = 45_000     # 45 % -> varování + prodloužení intervalů (dřív 60 %, což bylo pozdě)
+TIER1_READ_THRESHOLD = 2_250_000   # 45 % -> varování + prodloužení intervalů
 MAX_DAILY_WRITES = 75_000          # 75 % -> nouzový režim + DM/log/email (blokuje vše kromě základu)
 MAX_DAILY_READS = 3_600_000        # 72 % -> nouzový režim + DM/log/email (před 78 % limitem Cloudflare)
 ESSENTIAL_RESERVE_WRITES = 98_000  # 98 % -> tvrdý strop i pro základní účty/mapu
@@ -158,6 +167,8 @@ class D1BudgetTracker:
             "rows_read": 0,
             "write_blocked_until": 0.0,
             "read_blocked_until": 0.0,
+            "by_table": {},
+            "hourly": {},
         }
         self._last_tier = 0  # Track previous tier for change notifications
         self._load()
@@ -184,6 +195,37 @@ class D1BudgetTracker:
         except Exception:
             self._reset()
 
+    def _archive_previous_day(self):
+        """Před resetem uloží souhrn předchozího dne (pro srovnání v denním reportu)."""
+        prev = getattr(self, "_prev_snapshot", None)
+        if prev and prev.get("date_utc") and prev.get("date_utc") != self._today_utc():
+            hist_file = os.path.join(os.path.dirname(BUDGET_FILE), "d1_history.json")
+            hist = {}
+            if os.path.exists(hist_file):
+                with open(hist_file, "r", encoding="utf-8") as f:
+                    hist = json.load(f)
+            hist[prev["date_utc"]] = {k: prev.get(k) for k in ("rows_written", "rows_read", "by_table", "hourly")}
+            for k in sorted(hist.keys())[:-30]:
+                hist.pop(k, None)
+            with open(hist_file, "w", encoding="utf-8") as f:
+                json.dump(hist, f)
+
+    def record_detail(self, table: str, reads: int = 0, writes: int = 0):
+        """Eviduje, která tabulka a v které hodině spotřebovala kvótu (podklad pro denní report a doporučení)."""
+        try:
+            tbl = (table or "?").lower()
+            hr = str(datetime.now(timezone.utc).hour)
+            with self._lock:
+                bt = self.data.setdefault("by_table", {})
+                e = bt.setdefault(tbl, [0, 0])
+                e[0] += int(reads or 0); e[1] += int(writes or 0)
+                hh = self.data.setdefault("hourly", {})
+                h = hh.setdefault(hr, [0, 0])
+                h[0] += int(reads or 0); h[1] += int(writes or 0)
+                self._prev_snapshot = dict(self.data)
+        except Exception:
+            pass
+
     def unblock(self):
         with self._lock:
             self.data["read_blocked_until"] = 0.0
@@ -197,7 +239,13 @@ class D1BudgetTracker:
             "rows_read": 0,
             "write_blocked_until": 0.0,
             "read_blocked_until": 0.0,
+            "by_table": {},
+            "hourly": {},
         }
+        try:
+            self._archive_previous_day()
+        except Exception:
+            pass
         self._save_unlocked()
 
     def _save_unlocked(self):
@@ -320,7 +368,7 @@ class D1BudgetTracker:
             # Hourly pacing: rozvržení povoleného budgetu čtení napříč 24 hodinami
             hour_utc = datetime.now(timezone.utc).hour
             hourly_budget = MAX_DAILY_READS / 24.0
-            allowed_now = min(MAX_DAILY_READS, int((hour_utc + 1) * hourly_budget * 1.15) + 40_000)
+            allowed_now = _pace_limit(MAX_DAILY_READS, hour_utc, 40_000)
             if reads >= allowed_now:
                 return False
             return True
@@ -329,7 +377,7 @@ class D1BudgetTracker:
         hour_utc = datetime.now(timezone.utc).hour
         date_today = self._today_utc()
         hourly_budget = MAX_DAILY_READS / 24.0
-        allowed_now = min(MAX_DAILY_READS, int((hour_utc + 1) * hourly_budget * 1.15) + 40_000)
+        allowed_now = _pace_limit(MAX_DAILY_READS, hour_utc, 40_000)
 
         # 1. Varování na 90 % hodinové pojistky čtení
         if reads >= int(allowed_now * 0.9) and reads < allowed_now:
@@ -380,7 +428,7 @@ class D1BudgetTracker:
         hour_utc = datetime.now(timezone.utc).hour
         date_today = self._today_utc()
         hourly_budget = MAX_DAILY_WRITES / 24.0
-        allowed_now = min(MAX_DAILY_WRITES, int((hour_utc + 1) * hourly_budget * 1.15) + 1500)
+        allowed_now = _pace_limit(MAX_DAILY_WRITES, hour_utc, 1500)
 
         # 1. Varování na 90 % hodinové pojistky zápisů
         if written >= int(allowed_now * 0.9) and written < allowed_now:
@@ -446,10 +494,21 @@ class D1BudgetTracker:
             # Hourly pacing: rozvržení povoleného budgetu napříč 24 hodinami dne
             hour_utc = datetime.now(timezone.utc).hour
             hourly_budget = MAX_DAILY_WRITES / 24.0
-            allowed_now = min(MAX_DAILY_WRITES, int((hour_utc + 1) * hourly_budget * 1.15) + 1500)
+            allowed_now = _pace_limit(MAX_DAILY_WRITES, hour_utc, 1500)
             if written >= allowed_now:
                 return False
             return True
+
+    def merge_detail(self, by_table=None, hourly=None):
+        with self._lock:
+            bt = self.data.setdefault("by_table", {})
+            for k, v in (by_table or {}).items():
+                cur = bt.setdefault(k, [0, 0])
+                cur[0] = max(cur[0], int(v[0])); cur[1] = max(cur[1], int(v[1]))
+            hh = self.data.setdefault("hourly", {})
+            for k, v in (hourly or {}).items():
+                cur = hh.setdefault(str(k), [0, 0])
+                cur[0] = max(cur[0], int(v[0])); cur[1] = max(cur[1], int(v[1]))
 
     def merge_external_totals(self, reads: int = 0, writes: int = 0, date_utc: str = None, tier1_alerted: bool = False, tier2_alerted: bool = False, emit_alerts: bool = True):
         """Sloučí reálná data z perzistentního úložiště / Cloudflare API (bere maximum za UTC den)."""
@@ -617,7 +676,13 @@ class D1Client:
             with urllib.request.urlopen(req, timeout=6) as resp:
                 parsed = json.loads(resp.read().decode("utf-8"))
             if parsed.get("errors"):
+                if not getattr(self, "_gql_err_logged", False):
+                    self._gql_err_logged = True
+                    print(f"[D1] Cloudflare Analytics (GraphQL) nedostupné: {str(parsed.get('errors'))[:200]}. "
+                          f"Využití se počítá jen lokálně a může být NIŽŠÍ než skutečné. Nastav CF_ANALYTICS_TOKEN (oprávnění Account Analytics:Read).", flush=True)
+                self.gql_ok = False
                 return None
+            self.gql_ok = True
             accs = (((parsed.get("data") or {}).get("viewer") or {}).get("accounts") or [])
             if not accs:
                 return None
@@ -655,6 +720,7 @@ class D1Client:
                 if rows and rows[0].get("setting_value"):
                     remote = json.loads(rows[0]["setting_value"])
                     if isinstance(remote, dict) and remote.get("date_utc") == today:
+                        self.budget.merge_detail(remote.get("by_table"), remote.get("hourly"))
                         self.budget.merge_external_totals(
                             reads=remote.get("rows_read", 0),
                             writes=remote.get("rows_written", 0),
@@ -682,6 +748,8 @@ class D1Client:
                 "date_utc": today,
                 "rows_read": cur_r,
                 "rows_written": cur_w,
+                "by_table": stats.get("by_table", {}),
+                "hourly": stats.get("hourly", {}),
                 "tier1_alerted": _last_alerts.get("tier1_warning") == today,
                 "tier2_alerted": _last_alerts.get("tier2_survival") == today,
                 "updated_at": int(now),
@@ -704,17 +772,73 @@ class D1Client:
             except Exception:
                 pass
 
+    def _check_forecast(self):
+        """Předčasné varování: procenta reálného limitu Cloudflare + prognóza na konec dne podle tempa poslední hodiny."""
+        today = self.budget._today_utc()
+        st = self.budget.get_stats()
+        w, r = int(st.get("rows_written", 0)), int(st.get("rows_read", 0))
+        now = datetime.now(timezone.utc)
+        hours_elapsed = now.hour + now.minute / 60.0
+        hourly = st.get("hourly", {}) or {}
+        cur_h = str(now.hour); prev_h = str((now.hour - 1) % 24)
+        def rate(idx):
+            cur = (hourly.get(cur_h) or [0, 0])[idx]; prev = (hourly.get(prev_h) or [0, 0])[idx]
+            frac = max(0.1, now.minute / 60.0)
+            return max((cur + prev) / (1 + frac), 0)
+        remaining = max(0.0, 24 - hours_elapsed)
+        proj_w = w + rate(1) * remaining
+        proj_r = r + rate(0) * remaining
+        top = sorted((st.get("by_table") or {}).items(), key=lambda kv: kv[1][1] * 20 + kv[1][0], reverse=True)[:3]
+        top_txt = ", ".join(f"`{k}` ({v[1]:,} zápisů / {v[0]:,} čtení)" for k, v in top) or "zatím bez dat"
+        def alert(key, level, title, desc, color):
+            if _last_alerts.get(key) != today:
+                _last_alerts[key] = today
+                _send_budget_alert(level, title, desc, color=color, tier=0)
+        for pct in (30, 50):
+            if w >= D1_FREE_DAILY_WRITES * pct / 100 or r >= D1_FREE_DAILY_READS * pct / 100:
+                alert(f"early_{pct}", "warning" if pct >= 50 else "info",
+                      f"📈 D1: dnes už {pct} % denního limitu",
+                      f"Zápisy **{w:,}/{D1_FREE_DAILY_WRITES:,}**, čtení **{r:,}/{D1_FREE_DAILY_READS:,}** (UTC {now.strftime('%H:%M')}).\n"
+                      f"Největší spotřebitelé: {top_txt}.", 0xf59e0b if pct >= 50 else 0x38bdf8)
+        if hours_elapsed >= 2 and (proj_w >= D1_FREE_DAILY_WRITES * 0.95 or proj_r >= D1_FREE_DAILY_READS * 0.95):
+            what = "zápisů" if proj_w >= D1_FREE_DAILY_WRITES * 0.95 else "čtení"
+            alert("forecast", "warning", f"🔮 D1 prognóza: limit {what} hrozí ještě před půlnocí UTC",
+                  f"Při tempu poslední hodiny dojde za den na ~**{int(proj_w):,}** zápisů a ~**{int(proj_r):,}** čtení "
+                  f"(limit {D1_FREE_DAILY_WRITES:,} / {D1_FREE_DAILY_READS:,}).\nTop: {top_txt}.\n"
+                  f"Systém brzy sám přitvrdí úspory; zvaž vypnout nejtěžší zdroj.", 0xf97316)
+
     def _live_monitor_loop(self):
         """Živý hlídač kvóty D1 (každých 60 s vyhodnocuje stav, ukládá do D1 settings a spouští alerty)."""
         time.sleep(8)
         while True:
             try:
                 self._sync_budget_from_cloud(initial=False)
+                self._check_forecast()
                 with self.budget._lock:
                     self.budget._check_tier_alerts()
             except Exception as e_mon:
                 print(f"[D1 MONITOR ERR] {e_mon}", flush=True)
             time.sleep(60)
+
+    def _pause_for(self, kind: str, err_text: str) -> int:
+        """Jak dlouho blokovat po chybě 'limit' z Cloudflare.
+        Dřív se při jakékoli chybě obsahující 'limit exceeded' zablokovalo D1 až do 00:05 UTC (tj. i na ~23 h, když
+        k tomu došlo hned ráno po resetu). Nově: do půlnoci jen pokud to potvrzují i naše čítače (>=70 % free limitu);
+        jinak jen krátká pauza 15 min a text chyby se zaloguje (aby šlo najít skutečnou příčinu)."""
+        try:
+            with self.budget._lock:
+                used = self.budget.data.get("rows_read" if kind == "read" else "rows_written", 0)
+            free = D1_FREE_DAILY_READS if kind == "read" else D1_FREE_DAILY_WRITES
+            confirmed = used >= 0.70 * free
+        except Exception:
+            confirmed = True
+        if confirmed:
+            return self._calc_utc_midnight_pause()
+        try:
+            print(f"[D1] Chyba limitu ({kind}) NEpotvrzena našimi čítači ({used:,} / {free:,}) → pauza jen 15 min. Text: {str(err_text)[:300]}", flush=True)
+        except Exception:
+            pass
+        return 900
 
     def _calc_utc_midnight_pause(self) -> int:
         try:
@@ -756,8 +880,11 @@ class D1Client:
             except Exception:
                 err_body = str(e)
 
-            if "row read limit" in err_body.lower() or "daily read quota" in err_body.lower() or "read limit exceeded" in err_body.lower():
-                sec_left = self._calc_utc_midnight_pause()
+            _lo = err_body.lower()
+            _read_q = ("row read limit" in _lo or "daily read quota" in _lo or "read limit exceeded" in _lo or "rows read" in _lo and "limit" in _lo)
+            _write_q = ("row write limit" in _lo or "daily write quota" in _lo or "write limit exceeded" in _lo or "rows written" in _lo and "limit" in _lo)
+            if _read_q:
+                sec_left = self._pause_for("read", err_body)
                 now_ts = time.time()
                 until_ts = now_ts + sec_left
                 self.budget.block_read_until(until_ts, reason="vyčerpáno 5M čtení na Cloudflare", hard=True)
@@ -765,8 +892,8 @@ class D1Client:
                 if now_ts - self._last_cb_log > 600:
                     self._last_cb_log = now_ts
                     print(f"[D1] Aktivován circuit breaker (vyčerpán denní limit čtení). Blokuji D1 do 00:05 UTC ({sec_left//60} min). Čtení i zápisy běží z lokální SQLite DB.", flush=True)
-            elif "row write limit" in err_body.lower() or "limit exceeded" in err_body.lower():
-                sec_left = self._calc_utc_midnight_pause()
+            elif _write_q:
+                sec_left = self._pause_for("write", err_body)
                 now_ts = time.time()
                 until_ts = now_ts + sec_left
                 self.budget.block_write_until(until_ts, reason="Cloudflare API limit zápisů vyčerpán", hard=True)
@@ -795,8 +922,9 @@ class D1Client:
         if not parsed.get("success"):
             errors = parsed.get("errors") or parsed.get("messages") or []
             err_str = str(errors)
-            if "row read limit" in err_str.lower() or "daily read quota" in err_str.lower() or "read limit exceeded" in err_str.lower():
-                sec_left = self._calc_utc_midnight_pause()
+            _le = err_str.lower()
+            if ("row read limit" in _le or "daily read quota" in _le or "read limit exceeded" in _le):
+                sec_left = self._pause_for("read", err_str)
                 now_ts = time.time()
                 until_ts = now_ts + sec_left
                 self.budget.block_read_until(until_ts, reason="vyčerpáno 5M čtení na Cloudflare", hard=True)
@@ -812,12 +940,15 @@ class D1Client:
 
         results = parsed.get("result") or []
         rows = []
+        _tbl_m = re.search(r'\b(?:FROM|INTO|UPDATE|REPLACE\s+INTO)\s+["\']?([a-zA-Z0-9_]+)["\']?', str(payload.get("sql", "")), re.IGNORECASE)
+        _tbl_name = _tbl_m.group(1) if _tbl_m else "?"
         for item in results:
             if not item.get("success"):
                 continue
             meta = item.get("meta") or {}
             rows_read = meta.get("rows_read", 0)
             rows_written = meta.get("rows_written", 0)
+            self.budget.record_detail(_tbl_name, rows_read, rows_written)
             if rows_read:
                 self.budget.record_read(rows_read)
             if rows_written:
@@ -1047,12 +1178,14 @@ class D1Client:
         while True:
             try:
                 tier_q = self.budget.get_protection_tier()
-                time.sleep(120 if tier_q >= 1 else 25)
-                if tier_q >= 2 or not self.budget.can_write():
+                time.sleep(60 if tier_q >= 1 else 15)
+                # Ve frontě jsou hlavně „essential“ zápisy (statistiky linek/zastávek, relace). I v Tier 2 je odesíláme,
+                # dokud není tvrdá blokace Cloudflare a nepřekročena nouzová rezerva – dřív zůstaly ve frontě navždy.
+                if not self.budget.can_write(essential=(tier_q >= 2)):
                     continue
 
                 from local_db import local_d1_queue_pop, local_d1_queue_delete, local_d1_queue_inc_retry
-                items = local_d1_queue_pop(limit=5 if tier_q >= 1 else 15)
+                items = local_d1_queue_pop(limit=8 if tier_q >= 1 else 25)
                 if not items:
                     continue
 
@@ -1060,7 +1193,7 @@ class D1Client:
                 failed_ids = []
 
                 for item in items:
-                    if not self.budget.can_write():
+                    if not self.budget.can_write(essential=(tier_q >= 2)):
                         break
 
                     qid = item["id"]

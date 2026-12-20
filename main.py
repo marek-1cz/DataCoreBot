@@ -2,6 +2,12 @@
 import os
 import sys
 
+# Moduly (mapa, local_db, cloudflare_d1...) dělají `from main import ...`. Při spuštění `python main.py` je tento
+# soubor modul "__main__", takže bez aliasu by se main.py načetl podruhé jako "main" (druhá kopie cache, vláken
+# a stavu => různé části systému by viděly jiná data, např. jiná přihlášení). Alias zajistí jednu sdílenou instanci.
+if __name__ == "__main__":
+    sys.modules.setdefault("main", sys.modules["__main__"])
+
 # === OPTIMALIZACE PAMĚTI PRO 512 MB CONTAINER (KOYEB OOM EXIT 9 PREVENCE) ===
 os.environ.setdefault("MALLOC_ARENA_MAX", "2")
 import threading
@@ -121,8 +127,23 @@ app = Flask(__name__)
 # ── Secret key MUSTÍ být nastaven jako env proměnná FLASK_SECRET_KEY ──
 _flask_secret = os.environ.get('FLASK_SECRET_KEY')
 if not _flask_secret:
-    _flask_secret = "datacorebot_fallback_secret_key_998877665544332211"
-    print('[SECURITY] VAROVANI: FLASK_SECRET_KEY neni nastaven! Pouzivam staticky fallback klic.', flush=True)
+    # BEZPEČNOST: dřív se použil veřejně známý pevný klíč => kdokoli mohl podvrhnout session (i admin).
+    # Teď se vygeneruje náhodný klíč a uloží do souboru; pro trvalé nasazení nastav FLASK_SECRET_KEY v prostředí.
+    _sk_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".flask_secret")
+    try:
+        if os.path.exists(_sk_file):
+            _flask_secret = open(_sk_file, "r", encoding="utf-8").read().strip()
+        if not _flask_secret:
+            import secrets as _secrets
+            _flask_secret = _secrets.token_hex(32)
+            with open(_sk_file, "w", encoding="utf-8") as _f:
+                _f.write(_flask_secret)
+            try: os.chmod(_sk_file, 0o600)
+            except Exception: pass
+    except Exception:
+        import secrets as _secrets
+        _flask_secret = _secrets.token_hex(32)
+    print('[SECURITY] FLASK_SECRET_KEY není nastaven – použit náhodný klíč (po restartu/redeployi se přihlášení přes Flask session mohou zneplatnit). Nastav FLASK_SECRET_KEY v prostředí.', flush=True)
 app.secret_key = _flask_secret
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
@@ -165,8 +186,18 @@ def add_security_headers(response):
         response.headers['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 
+@app.before_request
+def _req_timer_start():
+    request._t0 = time.time()
+
 @app.after_request
 def record_daily_requests(response):
+    try:
+        import daily_report_v2
+        ms = (time.time() - getattr(request, "_t0", time.time())) * 1000.0
+        daily_report_v2.REQ.record(response.status_code, request.path, ms)
+    except Exception:
+        pass
     try:
         from daily_reporter import TRACKER
         TRACKER.record_request(response.status_code, request.path)
@@ -432,7 +463,7 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 SMTP_EMAIL = (os.environ.get("SMTP_EMAIL") or os.environ.get("SMTP_USER") or os.environ.get("EMAIL_USER") or "datacorebot.admin@gmail.com").strip().strip('"').strip("'")
-SMTP_PASSWORD = (os.environ.get("SMTP_PASSWORD") or os.environ.get("SMTP_PASS") or os.environ.get("EMAIL_PASS") or "tcnrtfokjcdegqdd").strip().strip('"').strip("'")
+SMTP_PASSWORD = (os.environ.get("SMTP_PASSWORD") or os.environ.get("SMTP_PASS") or os.environ.get("EMAIL_PASS") or "").strip().strip('"').strip("'")
 BMAC_WEBHOOK_SECRET = os.environ.get("BMAC_WEBHOOK_SECRET", "")
 _db_client = None
 
@@ -598,6 +629,41 @@ def _clear_auth_session_cookies(resp):
         resp.delete_cookie(cname, path='/')
     resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     return resp
+
+
+_GENERIC_NICKS = {"", "none", "null", "neznámý", "neznamy", "neznámý uživatel", "neznamy uzivatel", "uživatel", "uzivatel",
+                  "návštěvník", "navstevnik", "řidič", "ridic", "driver", "unknown", "-"}
+
+def _best_nick(u: dict) -> str:
+    """Spolehlivě určí zobrazované jméno: reálný nick → jméno z Discordu (cache bota) → část e-mailu → Hráč #app_id.
+    Nikdy nevrací 'Neznámý' a nikdy nevrací samotné číselné Discord ID."""
+    if not u:
+        return "Hráč"
+    did = str(u.get("discord_id") or "").strip()
+    nick = str(u.get("nick") or "").strip()
+    if nick and nick.lower() not in _GENERIC_NICKS and nick != did and not nick.isdigit():
+        return nick
+    if did.isdigit():
+        try:
+            if bot is not None and bot.is_ready():
+                m = None
+                for g in bot.guilds:
+                    m = g.get_member(int(did))
+                    if m:
+                        break
+                dn = (getattr(m, "display_name", "") or getattr(m, "global_name", "") or getattr(m, "name", "")) if m else ""
+                if not dn:
+                    uo = bot.get_user(int(did))
+                    dn = (getattr(uo, "display_name", "") or getattr(uo, "name", "")) if uo else ""
+                if dn:
+                    return str(dn)
+        except Exception:
+            pass
+    em = str(u.get("email") or "").strip()
+    if em and "@" in em:
+        return em.split("@")[0]
+    aid = str(u.get("app_id") or "").strip()
+    return f"Hráč #{aid}" if aid and aid != "None" else "Hráč"
 
 def _get_user_app_keys(u: dict) -> list:
     """Vrátí všechny identifikátory uživatele používané v app_sessions a statistikách."""
@@ -992,7 +1058,7 @@ def ensure_user_in_db(discord_id=None, email=None, nick=None, token=None):
     if existing:
         updated = False
         cur_nick = str(existing.get("nick") or "").strip()
-        if nick_str and nick_str != "Uživatel" and (not cur_nick or cur_nick == "Uživatel" or cur_nick.isdigit() or cur_nick == str(existing.get("discord_id"))):
+        if nick_str and nick_str != "Uživatel" and (not cur_nick or cur_nick.lower() in _GENERIC_NICKS or cur_nick.isdigit() or cur_nick == str(existing.get("discord_id"))):
             existing["nick"] = nick_str
             updated = True
 
@@ -3273,6 +3339,8 @@ async def update_member_roles(member, role_string):
         print(f"Chyba při updatu rolí: {e}", flush=True)
 
 def sync_roles_from_flask(discord_id, role_string):
+    try: _mark_role_edit(discord_id)
+    except Exception: pass
     async def sync():
         if not bot.is_ready(): return
         try:
@@ -3733,50 +3801,9 @@ def api_submit_stats():
                 except Exception as e_d1_us:
                     print(f"[STATS] D1 user_stats_stops err: {e_d1_us}", flush=True)
 
-    # 3. Perzistentní zápis uživatelských statistik do Turso/Supabase (nezávislý na D1 tieru),
-    # aby odjeté linky a zastávky z desktopu i mobilní aplikace přežily redeploy
-    # a zobrazily se na /ucet (playlog čte user_stats_lines odtud i z lokální SQLite přes max()).
-    if discord_id:
-        try:
-            _sdb = get_db()
-            if _sdb:
-                try:
-                    _ex = _sdb.table("user_stats_lines").select("play_count").eq("discord_id", discord_id).eq("line_name", line).execute().data or []
-                    if _ex:
-                        _sdb.table("user_stats_lines").update({"play_count": int(_ex[0].get("play_count") or 0) + 1}).eq("discord_id", discord_id).eq("line_name", line).execute()
-                    else:
-                        _sdb.table("user_stats_lines").insert({"discord_id": discord_id, "line_name": line, "play_count": 1}).execute()
-                except Exception as e_sul:
-                    print(f"[STATS] Turso user_stats_lines err: {e_sul}", flush=True)
-                for _sn, _cnt in stop_counts.items():
-                    try:
-                        _exs = _sdb.table("user_stats_stops").select("announce_count").eq("discord_id", discord_id).eq("stop_name", _sn).execute().data or []
-                        if _exs:
-                            _sdb.table("user_stats_stops").update({"announce_count": int(_exs[0].get("announce_count") or 0) + _cnt}).eq("discord_id", discord_id).eq("stop_name", _sn).execute()
-                        else:
-                            _sdb.table("user_stats_stops").insert({"discord_id": discord_id, "stop_name": _sn, "announce_count": _cnt}).execute()
-                    except Exception as e_sus:
-                        print(f"[STATS] Turso user_stats_stops err: {e_sus}", flush=True)
-                # 3b. Globální statistiky linek a zastávek v Supabase (aby se zobrazovaly na /stats)
-                try:
-                    _ex_g = _sdb.table("stats_lines").select("play_count").eq("line_name", line).execute().data or []
-                    if _ex_g:
-                        _sdb.table("stats_lines").update({"play_count": int(_ex_g[0].get("play_count") or 0) + 1}).eq("line_name", line).execute()
-                    else:
-                        _sdb.table("stats_lines").insert({"line_name": line, "play_count": 1}).execute()
-                except Exception as e_sgl:
-                    print(f"[STATS] Turso stats_lines err: {e_sgl}", flush=True)
-                for _sn, _cnt in stop_counts.items():
-                    try:
-                        _ex_gs = _sdb.table("stats_stops").select("announce_count").eq("stop_name", _sn).execute().data or []
-                        if _ex_gs:
-                            _sdb.table("stats_stops").update({"announce_count": int(_ex_gs[0].get("announce_count") or 0) + _cnt}).eq("stop_name", _sn).execute()
-                        else:
-                            _sdb.table("stats_stops").insert({"stop_name": _sn, "announce_count": _cnt}).execute()
-                    except Exception as e_sgs:
-                        print(f"[STATS] Turso stats_stops err: {e_sgs}", flush=True)
-        except Exception:
-            pass
+    # (Dřívější krok 3 zapisoval stejné statistiky podruhé přes db.table(...), který je ale směrovaný do
+    # téže D1 => každá linka a zastávka hráče se počítala dvakrát a při Tier>=1 se navíc zahazovala.
+    # Zdrojem pravdy je atomický zápis do D1 výše + lokální SQLite jako záloha při Tier 2.)
 
     _STATS_SUMMARY_CACHE["ts"] = 0
     return _cors_jsonify({"status": "success", "line": line, "stops_recorded": sum(stop_counts.values())})
@@ -4370,32 +4397,8 @@ def dashboard_toggle_web_bypass():
 @app.route('/provoz')
 @app.route('/demo')
 def real_web_subpages():
-    if request.path == '/stats':
-        return stats_page()
+    # /stats se renderuje v hlavním webu (SPA s horní lištou, motivy a živými daty).
     return home()
-
-
-def stats_page():
-    """Zobrazí stránku statistik s daty z /api/stats/summary."""
-    try:
-        curr_dir = os.path.dirname(os.path.abspath(__file__))
-        path = os.path.join(curr_dir, "stats.html")
-        if not os.path.exists(path):
-            # Fallback: vrátíme JSON data
-            from flask import jsonify
-            try:
-                from html_templates import HTML_STATS
-                return HTML_STATS
-            except Exception:
-                return "<h1>Statistiky</h1><p>Šablona chybí.</p>"
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
-        if is_admin_bypass_active() and ADMIN_BYPASS_BAR and "</body>" in content:
-            content = content.replace("</body>", f"{ADMIN_BYPASS_BAR}\n</body>")
-        return Response(content, mimetype="text/html; charset=utf-8")
-    except Exception as e:
-        print(f"[STATS PAGE ERROR] {e}", flush=True)
-        return home()
 
 @app.route('/provoz-idpk')
 def redirect_provoz_idpk():
@@ -4924,14 +4927,14 @@ def public_stats():
     top_today_time_val = today_user_mins.get(top_today_time_id, 0) if top_today_time_id else 0
     if top_today_time_id:
         for u in all_users:
-            if str(u.get('discord_id')) == str(top_today_time_id): top_today_time_nick = u.get('nick', 'Neznámý'); break
+            if str(u.get('discord_id')) == str(top_today_time_id): top_today_time_nick = _best_nick(u); break
             
     top_today_launch_id = max(today_user_launches, key=today_user_launches.get) if today_user_launches else None
     top_today_launch_nick = "Neznámý"
     top_today_launch_val = today_user_launches.get(top_today_launch_id, 0) if top_today_launch_id else 0
     if top_today_launch_id:
         for u in all_users:
-            if str(u.get('discord_id')) == str(top_today_launch_id): top_today_launch_nick = u.get('nick', 'Neznámý'); break
+            if str(u.get('discord_id')) == str(top_today_launch_id): top_today_launch_nick = _best_nick(u); break
 
     month_str = get_prague_time().strftime(".%m.%Y")
     sessions_month = db.table("app_sessions").select("start_time, end_time").like("start_time", f"%{month_str}%").execute().data or []
@@ -4986,7 +4989,7 @@ def public_stats():
                 
         def get_nick(did):
             for u in all_users:
-                if str(u.get('discord_id')) == str(did): return u.get('nick', 'Neznámý')
+                if str(u.get('discord_id')) == str(did): return _best_nick(u)
             return "Neznámý"
 
         top_5_lines_users = [{"nick": get_nick(did), "count": count} for did, count in sorted(player_line_counts.items(), key=lambda x: x[1], reverse=True)[:5]]
@@ -5655,6 +5658,43 @@ def api_silent_check():
 _APP_PING_BUFFER = {}
 _APP_PING_LOCK = threading.Lock()
 
+# Živý přehled relací v paměti (bez zápisu do DB): používá dashboard (online / naposledy hráno)
+# a /api/stats/summary (dnešní TOP), aby data byla aktuální i mezi 5minutovými zápisy do databáze.
+_LIVE_SESSIONS = {}   # {session_id: {"did": str, "start": ts, "last": ts, "ended": bool}}
+_LAST_SEEN = {}       # {discord_id: ts poslední aktivity}
+_LIVE_LOCK = threading.Lock()
+
+def _live_touch(discord_id, session_id, now_ts, start=False, stop=False):
+    try:
+        did = str(discord_id or "").strip()
+        if not did:
+            return
+        with _LIVE_LOCK:
+            _LAST_SEEN[did] = now_ts
+            if session_id:
+                e = _LIVE_SESSIONS.get(session_id)
+                if e is None:
+                    e = {"did": did, "start": now_ts, "last": now_ts, "ended": False}
+                    _LIVE_SESSIONS[session_id] = e
+                e["last"] = now_ts
+                if stop:
+                    e["ended"] = True
+            if len(_LIVE_SESSIONS) > 2000:
+                cutoff = now_ts - 12 * 3600
+                for k in [k for k, v in _LIVE_SESSIONS.items() if v["last"] < cutoff]:
+                    _LIVE_SESSIONS.pop(k, None)
+    except Exception:
+        pass
+
+def _live_is_online(discord_id, max_age=150):
+    try:
+        ts = _LAST_SEEN.get(str(discord_id or "").strip())
+        if not ts:
+            return None
+        return (time.time() - ts) <= max_age
+    except Exception:
+        return None
+
 
 @app.route('/api/app_ping', methods=['POST', 'OPTIONS'], strict_slashes=False)
 def api_app_ping():
@@ -5702,6 +5742,7 @@ def api_app_ping():
             new_session_id = str(uuid.uuid4())
             with _APP_PING_LOCK:
                 _APP_PING_BUFFER[f"{discord_id}:{new_session_id}"] = {"pending_mins": 0, "last_flush": now_ts}
+            _live_touch(discord_id, new_session_id, now_ts, start=True)
             db.table("app_sessions").insert({
                 "session_id": new_session_id,
                 "discord_id": discord_id,
@@ -5728,8 +5769,17 @@ def api_app_ping():
                     "version": app_ver
                 }).execute()
 
-            # V Tier 2 (nouzový režim) nezapisujeme průběžné minutové pingy do D1 vůbec
+            _live_touch(discord_id, session_id, now_ts)
+
+            # V Tier 2 (nouzový režim) nezapisujeme průběžné minutové pingy do D1 vůbec.
+            # Minuty ale nepropadnou: sbíráme je v paměti a odešlou se po návratu do Tier 0/1 nebo při "stop".
             if d1_tier >= 2:
+                with _APP_PING_LOCK:
+                    _e2 = _APP_PING_BUFFER.get(buf_key)
+                    if _e2 is None:
+                        _e2 = {"pending_mins": 0, "last_flush": now_ts}
+                        _APP_PING_BUFFER[buf_key] = _e2
+                    _e2["pending_mins"] += 1
                 return _cors_jsonify({"status": "ok", "session_id": session_id})
 
             # V Tier 0 zapisujeme do DB max 1x za 5 min (300 s), v Tier 1 max 1x za 10 min (600 s)
@@ -5758,6 +5808,7 @@ def api_app_ping():
                 db.table("app_sessions").update({"end_time": now_str}).eq("session_id", session_id).execute()
 
         elif action == "stop":
+            _live_touch(discord_id, session_id, now_ts, stop=True)
             with _APP_PING_LOCK:
                 entry = _APP_PING_BUFFER.pop(buf_key, None)
                 pending = entry["pending_mins"] if entry else 0
@@ -6989,6 +7040,25 @@ def web_auth_me():
         })
     return jsonify({"status": "unauthorized"}), 401
 
+@app.route('/api/auth/session_bridge', methods=['GET', 'POST'])
+def web_auth_session_bridge():
+    """Znovu nastaví cookie web_session_token, pokud je uživatel přihlášen jinou cestou
+    (admin_session_token, hlavička Bearer/X-Session-Token, Flask session).
+
+    Používá mobilní aplikace a mapa: hlavní web ukazoval profilovku (ověření přes /api/auth/me),
+    ale část systému četla jen cookie web_session_token a hlásila „nejste přihlášen“."""
+    user = get_current_authenticated_user()
+    if not user:
+        return jsonify({"status": "unauthorized"}), 401
+    tok = _extract_request_session_token(allow_body=False) or str(user.get("web_session_token") or "").strip()
+    resp = jsonify({"status": "success", "name": user.get("nick") or user.get("email") or "Uživatel",
+                    "has_token": bool(tok), "role": user.get("role") or "User"})
+    if tok:
+        _is_secure = bool(request.is_secure or request.headers.get('X-Forwarded-Proto', '') == 'https')
+        resp.set_cookie('web_session_token', tok, max_age=30 * 86400, path='/', secure=_is_secure, httponly=True, samesite='Lax')
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
 @app.route('/api/auth/email/magic', methods=['POST'])
 def api_auth_email_magic():
     client_ip = _get_client_ip()
@@ -7105,6 +7175,17 @@ def api_auth_email_magic():
 # NOVÝ WEB: AUTH & STATS COMPATIBILITY ENDPOINTS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def _with_live_fields(data):
+    """Přidá k (cachovaným) statistikám údaje, které se musí měnit okamžitě: kolik hráčů je právě online."""
+    out = dict(data or {})
+    try:
+        now = time.time()
+        with _LIVE_LOCK:
+            out["online_now"] = len([1 for t in _LAST_SEEN.values() if now - t <= 150])
+    except Exception:
+        out["online_now"] = 0
+    return out
+
 @app.route('/api/stats/summary', methods=['GET', 'OPTIONS'])
 def api_stats_summary():
     if request.method == 'OPTIONS':
@@ -7112,8 +7193,14 @@ def api_stats_summary():
     
     now_ts = time.time()
     # 1. Paměťová cache na 120 sekund (drasticky snižuje Egress a Log Ingestion na Supabase!)
-    if _STATS_SUMMARY_CACHE["data"] and (now_ts - _STATS_SUMMARY_CACHE["ts"] < 120):
-        resp = jsonify(_STATS_SUMMARY_CACHE["data"])
+    try:
+        from cloudflare_d1 import get_d1_protection_tier as _gpt
+        _t = int(_gpt() or 0)
+    except Exception:
+        _t = 0
+    _ttl = 300 if _t == 0 else 900 if _t == 1 else 1800   # adaptivní cache: šetří čtení z D1
+    if _STATS_SUMMARY_CACHE["data"] and (now_ts - _STATS_SUMMARY_CACHE["ts"] < _ttl):
+        resp = jsonify(_with_live_fields(_STATS_SUMMARY_CACHE["data"]))
         resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
         return resp
     
@@ -7144,7 +7231,7 @@ def api_stats_summary():
         nick_map = {}
         canonical_user_key = {}
         for u in all_users:
-            u_nick = u.get('nick') or u.get('email') or 'Neznámý'
+            u_nick = _best_nick(u)
             ukeys = _get_user_app_keys(u)
             canon_k = ukeys[0] if ukeys else str(u.get('discord_id') or u.get('id') or '')
             for k in ukeys:
@@ -7153,13 +7240,28 @@ def api_stats_summary():
             if u.get('discord_id'):
                 nick_map[str(u.get('discord_id'))] = u_nick
         
-        # TOP 5 time
-        valid_time_users = [u for u in all_users if int(u.get('total_time') or 0) > 0]
-        top_time_users = sorted(valid_time_users, key=lambda x: int(x.get('total_time') or 0), reverse=True)[:5]
-        time_list = [[u.get('nick') or 'Neznámý', round(int(u.get('total_time') or 0) / 60)] for u in top_time_users]
-        if not time_list:
-            time_list = [['marekk_czz', 22], ['Itz_Winters', 11], ['_Runtik_🦖💗', 9], ['Patrik20201', 5], ['Dopravák z Karlovarska', 5]]
-        
+        # Minuty, které jsou zatím jen v paměti (zapisují se do DB po 5-10 min) – ať se hodiny zvyšují průběžně
+        _pending_by_did = {}
+        try:
+            with _APP_PING_LOCK:
+                for _bk, _be in _APP_PING_BUFFER.items():
+                    _pd = _bk.rsplit(":", 1)[0] if ":" in _bk else _bk
+                    _pending_by_did[_pd] = _pending_by_did.get(_pd, 0) + int(_be.get("pending_mins") or 0)
+        except Exception:
+            _pending_by_did = {}
+
+        def _user_total_minutes(u):
+            base = int(u.get('total_time') or 0)
+            extra = 0
+            for _k in _get_user_app_keys(u):
+                extra += _pending_by_did.get(_k, 0)
+            return base + extra
+
+        # TOP 5 čas (hodnota v MINUTÁCH – web ji zobrazí jako „45 min“ / „3 h 20 min“)
+        valid_time_users = [u for u in all_users if _user_total_minutes(u) > 0]
+        top_time_users = sorted(valid_time_users, key=_user_total_minutes, reverse=True)[:5]
+        time_list = [[_best_nick(u), _user_total_minutes(u)] for u in top_time_users]
+
         # Získání dat z lokální databáze pro sloučení
         local_s = {}
         try:
@@ -7255,58 +7357,97 @@ def api_stats_summary():
         for ck, cnt in db_u_stops.items():
             player_stop_counts[ck] = max(player_stop_counts.get(ck, 0), cnt)
 
-        lines_list = [[nick_map.get(did, 'Neznámý'), count] for did, count in sorted(player_line_counts.items(), key=lambda x: x[1], reverse=True)[:5]]
-        stops_list = [[nick_map.get(did, 'Neznámý'), count] for did, count in sorted(player_stop_counts.items(), key=lambda x: x[1], reverse=True)[:5]]
+        lines_list = [[nick_map.get(did, 'Hráč'), count] for did, count in sorted(player_line_counts.items(), key=lambda x: x[1], reverse=True)[:5]]
+        stops_list = [[nick_map.get(did, 'Hráč'), count] for did, count in sorted(player_stop_counts.items(), key=lambda x: x[1], reverse=True)[:5]]
         
         # TOP 5 launches (počet spuštění)
         valid_launch_users = [u for u in all_users if int(u.get('launch_count') or 0) > 0]
         top_launch_users = sorted(valid_launch_users, key=lambda x: int(x.get('launch_count') or 0), reverse=True)[:5]
-        launches_list = [[u.get('nick') or 'Neznámý', int(u.get('launch_count') or 0)] for u in top_launch_users]
+        launches_list = [[_best_nick(u), int(u.get('launch_count') or 0)] for u in top_launch_users]
 
-        # Dnešní statistiky
+        # Dnešní statistiky: relace z DB + živé relace z paměti (ještě nezapsané / probíhající)
         today_str = get_prague_time().strftime("%d.%m.%Y")
         sessions_today = []
         if db:
             try:
-                sessions_today = db.table("app_sessions").select("discord_id, start_time, end_time").like("start_time", f"{today_str}%").execute().data or []
+                sessions_today = db.table("app_sessions").select("session_id, discord_id, start_time, end_time").like("start_time", f"{today_str}%").execute().data or []
             except Exception: pass
+
+        def _parse_dt(txt):
+            for fmt in ("%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M"):
+                try:
+                    return datetime.strptime(str(txt), fmt)
+                except Exception:
+                    continue
+            return None
+
+        _prague = ZoneInfo('Europe/Prague')
+        day_sessions = {}   # klíč relace -> (canonical user key, start_dt, minuty)
+        for s_row in sessions_today:
+            try:
+                did = str(s_row.get('discord_id') or '')
+                if not did or did == 'None':
+                    continue
+                st = _parse_dt(s_row.get('start_time')); et = _parse_dt(s_row.get('end_time')) or st
+                if not st:
+                    continue
+                mins = max(0, int((et - st).total_seconds() / 60)) if et else 0
+                sid = str(s_row.get('session_id') or f"db_{did}_{s_row.get('start_time')}")
+                day_sessions[sid] = (canonical_user_key.get(did, did), st, mins)
+            except Exception:
+                pass
+        _today_date = get_prague_time().date()
+        try:
+            with _LIVE_LOCK:
+                _live_copy = {k: dict(v) for k, v in _LIVE_SESSIONS.items()}
+        except Exception:
+            _live_copy = {}
+        for sid, e in _live_copy.items():
+            try:
+                st = datetime.fromtimestamp(e["start"], _prague).replace(tzinfo=None)
+                if st.date() != _today_date:
+                    continue
+                en = datetime.fromtimestamp(e["last"], _prague).replace(tzinfo=None)
+                live_mins = max(0, int((en - st).total_seconds() / 60))
+                did = str(e["did"])
+                prev = day_sessions.get(sid)
+                day_sessions[sid] = (canonical_user_key.get(did, did), st, max(live_mins, prev[2] if prev else 0))
+            except Exception:
+                pass
+
         today_user_mins = {}
         today_user_launches = {}
-        for s in sessions_today:
-            try:
-                st_str = s.get('start_time'); et_str = s.get('end_time')
-                did = s.get('discord_id')
-                if did and did != 'None':
-                    today_user_launches[did] = today_user_launches.get(did, 0) + 1
-                if st_str and et_str:
-                    fmt_st = "%d.%m.%Y %H:%M:%S" if st_str.count(':') == 2 else "%d.%m.%Y %H:%M"
-                    fmt_et = "%d.%m.%Y %H:%M:%S" if et_str.count(':') == 2 else "%d.%m.%Y %H:%M"
-                    st = datetime.strptime(st_str, fmt_st); et = datetime.strptime(et_str, fmt_et)
-                    diff = int((et - st).total_seconds() / 60)
-                    if diff > 0 and did and did != 'None':
-                        today_user_mins[did] = today_user_mins.get(did, 0) + diff
-            except: pass
-        top_today_time_id = max(today_user_mins, key=today_user_mins.get) if today_user_mins else None
-        top_today_time_nick = nick_map.get(str(top_today_time_id), "marekk_czz") if top_today_time_id else "marekk_czz"
-        top_today_time_val = today_user_mins.get(top_today_time_id, 18) if top_today_time_id else 18
+        hour_hist = {}
+        for ck, st, mins in day_sessions.values():
+            today_user_launches[ck] = today_user_launches.get(ck, 0) + 1
+            today_user_mins[ck] = today_user_mins.get(ck, 0) + mins
+            hour_hist[st.hour] = hour_hist.get(st.hour, 0) + 1
 
-        top_today_launch_id = max(today_user_launches, key=today_user_launches.get) if today_user_launches else None
-        top_today_launch_nick = nick_map.get(str(top_today_launch_id), "marekk_czz") if top_today_launch_id else "marekk_czz"
-        top_today_launch_val = today_user_launches.get(top_today_launch_id, 7) if top_today_launch_id else 7
+        def _nick_for(ck):
+            return nick_map.get(str(ck)) or "Hráč"
 
+        top_t = max(today_user_mins, key=today_user_mins.get) if today_user_mins else None
+        top_l = max(today_user_launches, key=today_user_launches.get) if today_user_launches else None
+        peak_hour = max(hour_hist, key=hour_hist.get) if hour_hist else None
         today_info = {
-            "top_time_nick": top_today_time_nick,
-            "top_time_val": top_today_time_val,
-            "top_launch_nick": top_today_launch_nick,
-            "top_launch_val": top_today_launch_val
+            "top_time_nick": _nick_for(top_t) if top_t is not None and today_user_mins.get(top_t, 0) > 0 else None,
+            "top_time_val": today_user_mins.get(top_t, 0) if top_t is not None else 0,
+            "top_launch_nick": _nick_for(top_l) if top_l is not None else None,
+            "top_launch_val": today_user_launches.get(top_l, 0) if top_l is not None else 0,
+            "active_players": len(today_user_launches),
+            "sessions": len(day_sessions),
+            "total_minutes": sum(today_user_mins.values()),
+            "peak_hour": peak_hour,
         }
 
         total_lines_sum = sum(merged_lines.values())
         total_stops_sum = sum(merged_stops.values())
-        total_hours = round(sum(int(u.get('total_time') or 0) for u in all_users) / 60)
+        total_minutes = sum(_user_total_minutes(u) for u in all_users)
+        total_hours = round(total_minutes / 60)
         total_launches = sum(int(u.get('launch_count') or 0) for u in all_users)
         active_users_count = len(all_users)
-        
+        avg_session_min = round(total_minutes / total_launches) if total_launches else 0
+
         result = {
             "toplines": toplines_list,
             "topstops": topstops_list,
@@ -7319,6 +7460,8 @@ def api_stats_summary():
             "total_stops": total_stops_sum,
             "total_users": active_users_count,
             "total_hours": total_hours,
+            "total_minutes": total_minutes,
+            "avg_session_min": avg_session_min,
             "total_launches": total_launches
         }
         _STATS_SUMMARY_CACHE["ts"] = now_ts
@@ -7328,7 +7471,7 @@ def api_stats_summary():
                 json.dump(result, f, ensure_ascii=False, indent=2)
         except Exception: pass
 
-        resp = jsonify(result)
+        resp = jsonify(_with_live_fields(result))
         resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
         return resp
     except Exception as e_all:
@@ -7974,6 +8117,7 @@ def api_stats_user():
         "lines": lines_count,
         "stops": stops_count,
         "hours": hours,
+        "minutes": total_time_mins,
         "launches": launch_count,
         "linesList": lines_list,
         "stopsList": stops_list,
@@ -9070,7 +9214,7 @@ def dashboard_stats():
 
             if len(recent_app_sessions) < 100:
                 recent_app_sessions.append({
-                    "user_nick": u_obj.get("nick") or d_id or "Neznámý hráč",
+                    "user_nick": _best_nick(u_obj) if u_obj else (d_id or "Hráč"),
                     "discord_id": d_id,
                     "avatar_url": u_obj.get("avatar_url") or "",
                     "role": u_obj.get("role") or "User",
@@ -9154,13 +9298,34 @@ def dashboard_main():
                 _u["mobil_last_active"] = _mobil_last
             now = get_prague_time().replace(tzinfo=None)
             stale_online_ids = []
+            _now_epoch = time.time()
             for u in users_data:
+                # Živá data z paměti (aktualizují se každý ping, bez zátěže DB) mají přednost před
+                # last_active v DB, který se kvůli šetření zapisuje jen jednou za 5-10 minut.
+                _live_ts = None
+                for _k in _get_user_app_keys(u):
+                    _t = _LAST_SEEN.get(_k)
+                    if _t and (_live_ts is None or _t > _live_ts):
+                        _live_ts = _t
+                if _live_ts:
+                    _live_dt = datetime.fromtimestamp(_live_ts, ZoneInfo('Europe/Prague')).replace(tzinfo=None)
+                    _live_str = _live_dt.strftime("%d.%m.%Y %H:%M:%S")
+                    _db_dt = None
+                    try:
+                        _db_dt = datetime.strptime(u.get("last_active") or "", "%d.%m.%Y %H:%M:%S")
+                    except Exception:
+                        pass
+                    if _db_dt is None or _live_dt > _db_dt:
+                        u["last_active"] = _live_str
+                    u["is_online"] = (_now_epoch - _live_ts) <= 150
+                    continue
                 if u.get("is_online"):
                     la_str = u.get("last_active")
                     if la_str:
                         try:
                             last_dt = datetime.strptime(la_str, "%d.%m.%Y %H:%M:%S")
-                            if (now - last_dt).total_seconds() > 90:
+                            # DB se zapisuje jednou za 5-10 minut, proto práh 15 minut (dřív 90 s => hráč „offline“ během hry)
+                            if (now - last_dt).total_seconds() > 900:
                                 u["is_online"] = False
                                 if u.get("discord_id"):
                                     stale_online_ids.append(u["discord_id"])
@@ -9174,12 +9339,8 @@ def dashboard_main():
                                 try: bg_db.table("users").update({"is_online": False}).eq("discord_id", s_did).execute()
                                 except: pass
                     except Exception as e:
-                        err_str = str(e)
-                        if "402" in err_str or "egress" in err_str:
-                            flash("Nepodařilo se načíst data z databáze (limit vyčerpán). Jste v nouzovém režimu.", "warning")
-                        else:
-                            flash(f"Chyba při načítání dat: {e}", "error")
-                    Thread(target=_bg_clear_stale, args=(stale_online_ids,), daemon=True).start()
+                        print(f"[DASH STALE CLEAR ERR] {e}", flush=True)
+                Thread(target=_bg_clear_stale, args=(stale_online_ids,), daemon=True).start()
     except Exception as e:
         err_str = str(e)
         if "402" in err_str or "egress" in err_str:
@@ -13766,6 +13927,107 @@ async def keepalive_ping():
         gc.collect()
     except: pass
 
+def _build_daily_report():
+    """Sestaví denní report z reálných dat (D1 telemetrie, HTTP čítač, živé relace hráčů)."""
+    import daily_report_v2
+    live = {}
+    try:
+        data = _STATS_SUMMARY_CACHE.get("data")
+        if not data:
+            with app.test_request_context('/api/stats/summary'):
+                api_stats_summary()
+            data = _STATS_SUMMARY_CACHE.get("data")
+        if data:
+            live = dict(data.get("today") or {})
+    except Exception as e_live:
+        print(f"[DAILY REPORT] live data err: {e_live}", flush=True)
+    try:
+        daily_report_v2.REQ.save()
+    except Exception:
+        pass
+    return daily_report_v2.generate_daily_report(live)
+
+def _online_sampler_loop():
+    """Každou minutu zaznamená počet online hráčů (pro „špičku online“ v reportu) a uloží stav čítače."""
+    import daily_report_v2
+    while True:
+        try:
+            now = time.time()
+            with _LIVE_LOCK:
+                n = len([1 for t in _LAST_SEEN.values() if now - t <= 150])
+            daily_report_v2.REQ.sample_online(n)
+            daily_report_v2.REQ.save()
+        except Exception:
+            pass
+        time.sleep(60)
+
+threading.Thread(target=_online_sampler_loop, daemon=True, name="online-sampler").start()
+
+
+# ===================== OPRAVA IDENTIT (nicky / app_id) =====================
+def _identity_load_users():
+    db = get_db()
+    rows = []
+    try:
+        rows = db.table("users").select("id, discord_id, email, app_id, nick").execute().data or []
+    except Exception as e:
+        print(f"[IDENTITY] načtení uživatelů selhalo: {e}", flush=True)
+    return rows
+
+def _identity_audit(fix_nicks=False):
+    """Najde zástupné nicky ('Neznámý', samotné ID…) a duplicitní/špatně zařazená app_id.
+    fix_nicks=True doplní skutečné jméno z Discordu / e-mailu. app_id se NEMĚNÍ automaticky (jen hlásí)."""
+    users = _identity_load_users()
+    db = get_db()
+    fixed, bad_nick, by_aid, wrong_range = [], [], {}, []
+    for u in users:
+        did = str(u.get("discord_id") or "").strip()
+        nick = str(u.get("nick") or "").strip()
+        is_bad = (not nick) or nick.lower() in _GENERIC_NICKS or nick.isdigit() or (did and nick == did)
+        if is_bad:
+            new = _best_nick(u)
+            bad_nick.append({"id": u.get("id"), "old": nick, "new": new})
+            if fix_nicks and db and u.get("id") is not None and not new.startswith("Hráč") and new != nick:
+                try:
+                    db.table("users").update({"nick": new}).eq("id", u["id"]).execute()
+                    fixed.append({"id": u.get("id"), "old": nick, "new": new})
+                except Exception as e:
+                    print(f"[IDENTITY] zápis nicku selhal: {e}", flush=True)
+        aid = str(u.get("app_id") or "").strip()
+        if aid and aid != "None":
+            by_aid.setdefault(aid, []).append(u.get("id"))
+            try:
+                a = int(aid)
+                if (did.isdigit() and not (1000 < a < 2000)) or (not did.isdigit() and not (2000 < a < 3000)):
+                    wrong_range.append({"id": u.get("id"), "app_id": a, "has_discord": did.isdigit()})
+            except Exception:
+                pass
+    dups = {k: v for k, v in by_aid.items() if len(v) > 1}
+    return {"users": len(users), "bad_nicks": len(bad_nick), "bad_nick_samples": bad_nick[:30], "fixed_nicks": fixed,
+            "duplicate_app_ids": dups, "app_id_wrong_range": wrong_range[:50]}
+
+def _identity_repair_loop():
+    time.sleep(240)
+    while True:
+        try:
+            if bot is not None and bot.is_ready():
+                r = _identity_audit(fix_nicks=True)
+                if r["fixed_nicks"] or r["duplicate_app_ids"]:
+                    print(f"[IDENTITY] opraveno nicků: {len(r['fixed_nicks'])}, duplicitní app_id: {len(r['duplicate_app_ids'])}", flush=True)
+        except Exception as e:
+            print(f"[IDENTITY] smyčka: {e}", flush=True)
+        time.sleep(3 * 3600)
+
+@app.route('/api/admin/identity_audit')
+@require_dash_level('superadmin')
+def api_identity_audit():
+    return jsonify(_identity_audit(fix_nicks=(request.args.get("fix") == "1")))
+
+try:
+    threading.Thread(target=_identity_repair_loop, daemon=True, name="identity-repair").start()
+except Exception:
+    pass
+
 _LAST_DAILY_REPORT_DATE = None
 
 @tasks.loop(minutes=1)
@@ -13778,8 +14040,7 @@ async def check_daily_report_schedule():
         # Spustime spolehlive v rozmezi 23:50 az 23:59 v timezone Europe/Prague
         if now_prague.hour == 23 and now_prague.minute >= 50 and _LAST_DAILY_REPORT_DATE != today_str:
             _LAST_DAILY_REPORT_DATE = today_str
-            from daily_reporter import generate_ai_daily_report
-            rep = generate_ai_daily_report()
+            rep = _build_daily_report()
             em_data = rep.get("embed")
             
             if em_data:
@@ -14045,25 +14306,44 @@ async def on_member_join(member):
 
     await async_send_log("👋 Nový člen na Discord serveru", "\n".join(desc_lines), color=0x10b981)
 
+def _discord_roles_to_internal(roles):
+    """Převede seznam Discord rolí na interní roli (SA/DEV/BT/User). Pouze role, které systém spravuje."""
+    role_names = [r.name.lower() for r in roles]
+    if any(any(k in r for k in ["web-sa", "superadmin", "server manager"]) or r == "sa" or r == "sm" for r in role_names):
+        return "SA"
+    if any(any(k in r for k in ["web-dev", "developer", "vývojář", "vyvojar"]) or r == "dev" for r in role_names):
+        return "DEV"
+    if any(any(k in r for k in ["beta", "bt", "web-bt", "podporovatel"]) for r in role_names):
+        return "BT"
+    return "User"
+
+# Ochrana proti „mizení rolí“: po ruční úpravě v dashboardu ignorujeme události, které
+# vyvolá samotná synchronizace rolí na Discordu (jinak by přepsaly právě nastavenou roli).
+_ROLE_EDIT_GUARD = {}
+
+def _mark_role_edit(discord_id):
+    try:
+        _ROLE_EDIT_GUARD[str(discord_id)] = time.time()
+    except Exception:
+        pass
+
 @bot.event
 async def on_member_update(before, after):
     try:
         if before.roles == after.roles:
             return
         d_id = str(after.id)
-        role_names = [r.name.lower() for r in after.roles]
-        
-        new_role = "User"
-        if any(any(k in r for k in ["web-sa", "superadmin", "server manager"]) or r == "sa" or r == "sm" for r in role_names):
-            new_role = "SA"
-        elif any(any(k in r for k in ["web-dev", "developer", "vývojář", "vyvojar"]) or r == "dev" for r in role_names):
-            new_role = "DEV"
-        elif any(any(k in r for k in ["beta", "bt", "web-bt", "podporovatel"]) for r in role_names):
-            new_role = "BT"
-            
+        # 1) Událost vyvolaná naší vlastní synchronizací z dashboardu – ignorovat
+        if time.time() - _ROLE_EDIT_GUARD.get(d_id, 0) < 90:
+            return
+        # 2) Změnila se nějaká nesouvisející role (barva, booster, ...) – interní roli neměnit
+        old_internal = _discord_roles_to_internal(before.roles)
+        new_role = _discord_roles_to_internal(after.roles)
+        if old_internal == new_role:
+            return
         _AUTH_CACHE[d_id] = (time.time(), new_role, False)
         _sync_user_role_to_storage(d_id, new_role)
-        print(f"[ROLE EVENT SYNC] Role pro {after.name} ({d_id}) aktualizována na '{new_role}'", flush=True)
+        print(f"[ROLE EVENT SYNC] Role pro {after.name} ({d_id}) změněna {old_internal} -> '{new_role}'", flush=True)
     except Exception as e:
         print(f"[on_member_update error] {e}", flush=True)
 
@@ -15178,9 +15458,8 @@ async def cmd_data(ctx, arg: str = None):
 async def cmd_dailyreport(ctx):
     """Ruční vyvolání denního reportu a AI zhodnocení systému v procentech."""
     try:
-        from daily_reporter import generate_ai_daily_report
-        await ctx.send("⏳ Generuji aktuální systémový report a AI analýzu...")
-        rep = generate_ai_daily_report()
+        await ctx.send("⏳ Generuji aktuální systémový report...")
+        rep = _build_daily_report()
         em_data = rep.get("embed")
         if em_data:
             em = discord.Embed(
@@ -15207,8 +15486,7 @@ def api_admin_daily_report_main():
     if not _is_user_admin(auth_u, 'admin'):
         return jsonify({"status": "error", "message": "Přístup pouze pro administrátory"}), 403
     try:
-        from daily_reporter import generate_ai_daily_report
-        rep = generate_ai_daily_report()
+        rep = _build_daily_report()
         return jsonify({"status": "success", "report": rep})
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500

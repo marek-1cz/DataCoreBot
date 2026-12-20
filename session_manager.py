@@ -1,8 +1,108 @@
 import json
+import os
+import hashlib
+import threading
 import uuid
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
+
+# ───────────── odolné ukládání přihlášení (přežije výpadek / blokaci databáze) ─────────────
+# Dřív se přihlášení ověřovalo VŽDY dotazem do DB. Když byla D1 zablokovaná (každé ráno kolem 2:00), dotaz
+# nevrátil nic → web, interaktivní mapa i mobilní aplikace hlásily „nejsi přihlášen“, přestože byl uživatel přihlášen.
+# Teď se po každém úspěšném ověření uloží (s hashem tokenu, ne samotný token) minimální údaje o uživateli do lokálního
+# souboru. Při výpadku DB se použijí max. PERSIST_MAX_AGE sekund; odhlášení / odebrání relace záznam smaže.
+_PERSIST_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sessions_persist.json")
+PERSIST_MAX_AGE = 3 * 86400
+_PERSIST_LOCK = threading.Lock()
+_PERSIST = None
+_PERSIST_KEEP_FIELDS = ("id", "discord_id", "email", "app_id", "nick", "role", "is_banned", "is_deleted",
+                        "avatar_url", "web_session_token", "hwid", "registered_at")
+
+
+def _th(token):
+    return hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+
+
+def _persist_load():
+    global _PERSIST
+    if _PERSIST is None:
+        try:
+            with open(_PERSIST_FILE, "r", encoding="utf-8") as f:
+                _PERSIST = json.load(f)
+            if not isinstance(_PERSIST, dict):
+                _PERSIST = {}
+        except Exception:
+            _PERSIST = {}
+    return _PERSIST
+
+
+def _persist_save_locked():
+    try:
+        tmp = _PERSIST_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_PERSIST, f, ensure_ascii=False)
+        os.replace(tmp, _PERSIST_FILE)
+    except Exception:
+        pass
+
+
+def persist_session_user(token, user):
+    if not token or not user:
+        return
+    try:
+        with _PERSIST_LOCK:
+            d = _persist_load()
+            h = _th(token)
+            old = d.get(h)
+            now = time.time()
+            slim = {k: user.get(k) for k in _PERSIST_KEEP_FIELDS if k in user}
+            changed = (not old) or (old.get("u", {}).get("role") != slim.get("role")) or \
+                      (old.get("u", {}).get("is_banned") != slim.get("is_banned"))
+            if changed or now - float(old.get("ts", 0)) > 6 * 3600:
+                d[h] = {"ts": now, "u": slim}
+                if len(d) > 5000:
+                    for k in sorted(d, key=lambda x: d[x].get("ts", 0))[:500]:
+                        d.pop(k, None)
+                _persist_save_locked()
+    except Exception:
+        pass
+
+
+def lookup_persisted_session(token):
+    try:
+        with _PERSIST_LOCK:
+            e = _persist_load().get(_th(token))
+        if e and time.time() - float(e.get("ts", 0)) <= PERSIST_MAX_AGE:
+            return dict(e.get("u") or {})
+    except Exception:
+        pass
+    return None
+
+
+def drop_persisted_session(token=None, user_id=None):
+    try:
+        with _PERSIST_LOCK:
+            d = _persist_load()
+            if token:
+                d.pop(_th(token), None)
+            if user_id is not None:
+                for k in [k for k, v in d.items() if str((v.get("u") or {}).get("id")) == str(user_id)]:
+                    d.pop(k, None)
+            _persist_save_locked()
+    except Exception:
+        pass
+
+
+def _db_degraded():
+    """True, pokud je čtení z D1 teď zablokované / pozastavené (výsledek prázdného dotazu pak nelze věřit)."""
+    try:
+        import cloudflare_d1
+        c = cloudflare_d1.get_d1_client()
+        return bool(c and (c.is_read_blocked() or c.budget.get_protection_tier() >= 2))
+    except Exception:
+        return False
+
 
 def get_prague_now_str():
     return datetime.now(ZoneInfo("Europe/Prague")).strftime("%d.%m.%Y %H:%M")
@@ -214,6 +314,7 @@ def remove_user_session_by_token(db, token: str) -> bool:
     if not user:
         return False
 
+    drop_persisted_session(token=token)
     sessions = get_user_sessions(user)
     updated = [s for s in sessions if s.get("token") != token]
     json_val = json.dumps(updated, ensure_ascii=False) if updated else ""
@@ -243,6 +344,8 @@ def remove_user_session_by_id(db, user_id, session_id: str) -> tuple:
         
         updated = [s for s in sessions if s.get("id") != session_id]
         json_val = json.dumps(updated, ensure_ascii=False) if updated else ""
+        if removed_token:
+            drop_persisted_session(token=removed_token)
         db.table("users").update({"web_session_token": json_val}).eq("id", user_id).execute()
         return True, removed_token
     except Exception as e:
@@ -273,6 +376,8 @@ def revoke_all_other_sessions(db, user_id, keep_token: str) -> bool:
                 "last_active": get_prague_now_str()
             }]
         json_val = json.dumps(keep, ensure_ascii=False)
+        drop_persisted_session(user_id=user_id)
+        persist_session_user(keep_token, user)
         db.table("users").update({"web_session_token": json_val}).eq("id", user_id).execute()
         return True
     except Exception as e:
@@ -294,8 +399,13 @@ def touch_session_activity(db, user_dict: dict, token: str) -> None:
         return
 
     now_str = get_prague_now_str()
-    if matched.get("last_active") == now_str:
-        return
+    # Zapisuj nejvýš jednou za 30 minut (dřív při každé změně minuty → zápis celého JSON relací do D1 skoro při každém požadavku)
+    try:
+        last = datetime.strptime(str(matched.get("last_active") or ""), "%d.%m.%Y %H:%M")
+        if (datetime.strptime(now_str, "%d.%m.%Y %H:%M") - last).total_seconds() < 1800:
+            return
+    except Exception:
+        pass
 
     matched["last_active"] = now_str
     json_val = json.dumps(sessions, ensure_ascii=False)
@@ -307,14 +417,27 @@ def touch_session_activity(db, user_dict: dict, token: str) -> None:
 
 
 def find_user_by_session_token(db, token: str):
-    """Najde uživatele podle cookie session tokenu (podporuje single token i multi-session JSON)."""
+    """Najde uživatele podle cookie session tokenu (podporuje single token i multi-session JSON).
+    Při výpadku/blokaci DB použije lokálně uloženou kopii posledního úspěšného ověření."""
     if not db or not token:
         return None
+    import re as _re
+    # token pochází z cookie/hlavičky (nedůvěryhodný vstup) → povol jen bezpečné znaky,
+    # jinak by šlo vložit vlastní podmínky do PostgREST filtru (or_ ... ,id.gt.0 ...)
+    if not _re.fullmatch(r"[A-Za-z0-9._~\-]{8,512}", str(token)):
+        return None
+    failed = False
     try:
         res = db.table("users").select("*").or_(f"web_session_token.eq.{token},web_session_token.like.%{token}%").execute()
         for u in (res.data or []):
             if user_has_session_token(u, token):
+                persist_session_user(token, u)
                 return u
     except Exception as e:
+        failed = True
         print(f"[SESSION] Chyba při vyhledávání uživatele: {e}", flush=True)
+    if failed or _db_degraded():
+        u = lookup_persisted_session(token)
+        if u:
+            return u
     return None

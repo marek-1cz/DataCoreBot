@@ -471,6 +471,12 @@ def _user_can_access_mobile_app(user: dict) -> bool:
 def _get_current_mobile_user():
     get_user = _deps["get_cached_session_user"]
     cookie_token = request.cookies.get("web_session_token") or request.cookies.get("admin_session_token")
+    if not cookie_token:
+        auth = request.headers.get("Authorization", "")
+        if auth.lower().startswith("bearer "):
+            cookie_token = auth[7:].strip()
+    if not cookie_token:
+        cookie_token = (request.headers.get("X-Session-Token") or "").strip()
     user = get_user(cookie_token) if (get_user and cookie_token) else None
     if not user and session.get("logged_in"):
         # Dřív se tu důvěřovalo roli z Flask session natvrdo s is_banned=False, takže zabanovaný

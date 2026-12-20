@@ -2336,6 +2336,14 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
       </div>
     </div>
 
+    <!-- Dnes živě (nová statistika) -->
+    <div class="today-grid" style="margin-top:14px">
+      <div class="card today-card reveal"><div class="today-ico-box">🟢</div><div class="today-info"><span class="today-badge">Právě online</span><b class="today-val" id="liveOnline">–</b></div></div>
+      <div class="card today-card reveal d1"><div class="today-ico-box">📅</div><div class="today-info"><span class="today-badge">Dnes celkem</span><b class="today-val" id="liveToday">–</b></div></div>
+      <div class="card today-card reveal"><div class="today-ico-box">🔥</div><div class="today-info"><span class="today-badge">Dnešní nejrušnější hodina</span><b class="today-val" id="livePeak">–</b></div></div>
+      <div class="card today-card reveal d1"><div class="today-ico-box">⏳</div><div class="today-info"><span class="today-badge">Průměrná délka relace</span><b class="today-val" id="liveAvg">–</b></div></div>
+    </div>
+
     <!-- Žebříček TOP 5 hráčů (2 symetrické karty vedle sebe) -->
     <div class="cols cols-2" style="margin-top:18px">
       <div class="card reveal">
@@ -2738,6 +2746,7 @@ const STATS={
   topstops:[],
   launches:[]
 };
+function fmtMin(m){m=Math.max(0,Math.round(Number(m)||0));if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;return h+' h'+(r?' '+r+' min':'')}
 function bars(id,rows,unit){
   const el=document.getElementById(id);
   if(!el) return;
@@ -2770,10 +2779,10 @@ function bars(id,rows,unit){
       badge = `<span class="rk-badge top5" title="5. Místo">#5</span>`;
     }
     const pct = max > 0 ? (r[1] / max * 100).toFixed(0) : 0;
-    return `<div class="bar clickable ${rkClass}" onclick="window.searchUser('${esc(r[0])}')" title="Klikněte pro zobrazení osobních statistik hráče ${esc(r[0])}"><div class="bar-left">${badge}<span class="n" title="${esc(r[0])}">${esc(r[0])}</span></div><span class="v">${r[1].toLocaleString('cs-CZ')} ${unit}</span><i style="--w:${pct}%"></i></div>`;
+    return `<div class="bar clickable ${rkClass}" onclick="window.searchUser('${esc(r[0])}')" title="Klikněte pro zobrazení osobních statistik hráče ${esc(r[0])}"><div class="bar-left">${badge}<span class="n" title="${esc(r[0])}">${esc(r[0])}</span></div><span class="v">${unit==='min'?fmtMin(r[1]):r[1].toLocaleString('cs-CZ')+' '+unit}</span><i style="--w:${pct}%"></i></div>`;
   }).join('') + '</div>';
 }
-bars('s-time',STATS.time,' h');bars('s-launches',STATS.launches,'×');
+bars('s-time',STATS.time,'min');bars('s-launches',STATS.launches,'×');
 
 
 
@@ -3027,15 +3036,26 @@ window.loadGlobalStats = function() {
         }
       };
       if (d.total_users !== undefined) anim('statActiveUsers', d.total_users);
-      if (d.total_hours !== undefined) anim('statTotalTime', d.total_hours, ' h');
+      if (d.total_minutes !== undefined) {
+        const el = document.getElementById('statTotalTime');
+        if (el) { el.removeAttribute('data-to'); el.textContent = fmtMin(d.total_minutes); }
+      } else if (d.total_hours !== undefined) anim('statTotalTime', d.total_hours, ' h');
       if (d.total_launches !== undefined) anim('statTotalLaunches', d.total_launches, '×');
       if (d.total_lines !== undefined) anim('statTotalLines', d.total_lines, '×');
       if (d.total_stops !== undefined) anim('statTotalStops', d.total_stops, '×');
 
       if (d.today) {
         const tt = document.getElementById('todayTime');
+        if (tt && !d.today.top_time_nick) { tt.textContent = 'Zatím nikdo'; tt.onclick = null; tt.style.cursor = ''; }
+        const tl0 = document.getElementById('todayLaunch');
+        if (tl0 && !d.today.top_launch_nick) { tl0.textContent = 'Zatím nikdo'; tl0.onclick = null; tl0.style.cursor = ''; }
+        const setT = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+        setT('liveOnline', (d.online_now || 0) + (d.online_now === 1 ? ' hráč' : ' hráčů'));
+        setT('liveAvg', d.avg_session_min ? fmtMin(d.avg_session_min) : '–');
+        setT('liveToday', (d.today.active_players || 0) + ' hráčů · ' + (d.today.sessions || 0) + ' relací · ' + fmtMin(d.today.total_minutes || 0));
+        setT('livePeak', (d.today.peak_hour === null || d.today.peak_hour === undefined) ? 'Zatím žádná data' : (String(d.today.peak_hour).padStart(2, '0') + ':00–' + String((Number(d.today.peak_hour) + 1) % 24).padStart(2, '0') + ':00'));
         if (tt && d.today.top_time_nick) {
-          tt.textContent = `${d.today.top_time_nick} · ${d.today.top_time_val} min`;
+          tt.textContent = `${d.today.top_time_nick} · ${fmtMin(d.today.top_time_val)}`;
           tt.style.cursor = 'pointer';
           tt.title = `Klikněte pro zobrazení statistik hráče ${d.today.top_time_nick}`;
           tt.onclick = () => window.searchUser(d.today.top_time_nick);
@@ -3050,7 +3070,7 @@ window.loadGlobalStats = function() {
       }
 
       drawGlobalLists();
-      bars('s-time', STATS.time, ' h');
+      bars('s-time', STATS.time, 'min');
       bars('s-launches', STATS.launches, '×');
       if(typeof window.refreshStatUsers === 'function') window.refreshStatUsers();
     }).catch(()=>{});
@@ -3060,6 +3080,12 @@ window.loadGlobalStats();
 document.addEventListener('ois:page', e => {
   if (e.detail === 'stats') window.loadGlobalStats();
 });
+/* živé obnovování statistik (jen když je karta Statistiky vidět) */
+setInterval(() => {
+  if (document.hidden) return;
+  const sp = document.getElementById('statGlobal');
+  if (sp && sp.offsetParent !== null) window.loadGlobalStats();
+}, 30000);
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', window.loadGlobalStats);
 }
@@ -3090,7 +3116,7 @@ if (document.readyState === 'loading') {
           name:d.name||name,
           lines:d.lines,
           stops:d.stops,
-          time:d.hours,
+          time:(d.minutes!==undefined?d.minutes:Math.round((Number(d.hours)||0)*60)),
           launches:d.launches,
           avatar:d.avatar,
           linesList:(d.linesList&&d.linesList.length)?d.linesList:(baseU?STATS.users[baseU].lines:[]),
@@ -3128,14 +3154,14 @@ if (document.readyState === 'loading') {
       rkText = `#${r} v žebříčku`;
     }
     const valDisplay = (num === undefined || num === null) ? '0' : Number(num).toLocaleString('cs-CZ');
-    return `<div class="card stat"><div class="stat-ico">${ico}</div><div class="num">${valDisplay}${suf}</div><div class="lbl">${lbl}</div><span class="rk ${rkClass}">${rkText}</span></div>`;
+    return `<div class="card stat"><div class="stat-ico">${ico}</div><div class="num">${suf==='min'?fmtMin(num):valDisplay+suf}</div><div class="lbl">${lbl}</div><span class="rk ${rkClass}">${rkText}</span></div>`;
   };
   function show(u){
     err.hidden=true;sug.hidden=true;
     $('uName').textContent=u.name;
     const av=$('uAv');av.textContent='';
     if(u.avatar){const im=document.createElement('img');im.src=u.avatar;im.alt='';im.style.cssText='width:100%;height:100%;object-fit:cover';av.appendChild(im)}else av.textContent=[...u.name.replace(/^[^A-Za-z0-9ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽáčďéěíňóřšťúůýž]+/,'')][0]?.toUpperCase()||'?';
-    $('uGrid').innerHTML=card(u.lines,'×','Odjetých linek',u.linesRank,'🚌')+card(u.stops,'×','Vyhlášených zastávek',u.stopsRank,'🚏')+card(u.time,' h','Nahraný čas',u.timeRank,'⏱️')+card(u.launches,'×','Počet spuštění',u.launchesRank,'🚀');
+    $('uGrid').innerHTML=card(u.lines,'×','Odjetých linek',u.linesRank,'🚌')+card(u.stops,'×','Vyhlášených zastávek',u.stopsRank,'🚏')+card(u.time,'min','Nahraný čas',u.timeRank,'⏱️')+card(u.launches,'×','Počet spuštění',u.launchesRank,'🚀');
     listCard('uLines',u.linesList,'×','linek','Hledat linku');listCard('uStops',u.stopsList,'×','zastávek','Hledat zastávku');
     glob.hidden=true;box.hidden=false;
     box.scrollIntoView({behavior:'smooth',block:'start'});
@@ -5149,5 +5175,6 @@ const OIS_SET=(function(){
   applyLang(store.get('ois-lang') || 'cs');
 })();
 </script>
+<script src="/static/ois-discord-nudge.js?v=1" defer></script>
 </body>
 </html>

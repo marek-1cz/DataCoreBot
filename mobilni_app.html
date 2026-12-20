@@ -582,7 +582,7 @@ function submitRideStats() {
   ride.statsSent = true;
   try { saveRide(); } catch (e) {}
   fetch('/api/submit_stats', { method: 'POST', credentials: 'include', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ line: lineToSend, stops: stops, discord_id: meAppKey, email: meEmail, trip_uid: ride.statsTripUid, source: 'mobilni' }) })
-    .then(() => {}).catch(() => { ride.statsSent = false; });
+    .then(r => r.json().catch(() => ({}))).then(j => { /* odpověď serveru se dřív ignorovala → 403/429/chyba = statistika ztracena */ const okSt = j && /^(success|duplicate_ignored|ignored)$/.test(j.status || ''); if (!okSt) { ride.statsFails = (ride.statsFails || 0) + 1; if (ride.statsFails <= 3) ride.statsSent = false; if (j && /^(forbidden|device|unauth)$/.test(j.reason || '')) { try { checkAccess(true); } catch (e) {} } } }).catch(() => { ride.statsFails = (ride.statsFails || 0) + 1; if (ride.statsFails <= 3) ride.statsSent = false; });
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { submitRideStats(); }
@@ -1012,10 +1012,24 @@ function _apiLoadingEnd() {
     const b = $('api-loading'); if (b) b.style.display = 'none';
   }
 }
-async function api0(path) {
+/* Když server vrátí 401, ale uživatel je na webu přihlášen (jiný cookie/token), zkusíme jednou obnovit cookie přes
+   /api/auth/session_bridge a požadavek zopakovat – tím se vyřeší „nejsem přihlášen“ i když přihlášení existuje. */
+let _bridgeTried = 0;
+async function _tryBridge() {
+  if (Date.now() - _bridgeTried < 15000) return false;
+  _bridgeTried = Date.now();
+  try { const r = await fetch('/api/auth/session_bridge', { credentials: 'include', cache: 'no-store' }); if (!r.ok) return false; const j = await r.json(); return !!(j && j.status === 'success' && j.has_token); }
+  catch (e) { return false; }
+}
+async function api0(path, _retried) {
   const lim = path.indexOf('/api/jr/') === 0 ? 30000 : 20000;
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), lim);
-  try { const r = await fetch(CFG.api + path, { signal: ac.signal, cache: 'no-store', credentials: 'include' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  try {
+    const r = await fetch(CFG.api + path, { signal: ac.signal, cache: 'no-store', credentials: 'include' });
+    if (r.status === 401 && !_retried && path.indexOf('/api/mobilni/') === 0 && await _tryBridge()) { clearTimeout(t); return await api0(path, true); }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  }
   finally { clearTimeout(t); }
 }
 const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '';

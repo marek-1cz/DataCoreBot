@@ -70,7 +70,53 @@ except ImportError:
     HAS_SUPABASE = False
     print("[MAPA-WARN] Modul 'supabase' neni dostupny!")
 
-from session_manager import find_user_by_session_token
+from session_manager import find_user_by_session_token as _sm_find_user_by_session_token
+
+
+def find_user_by_session_token(db, token):
+    """Jednotné ověření přihlášení v mapě.
+
+    Dřív mapa ověřovala jen přes session_manager, zatímco hlavní web (/api/auth/me) používá širší
+    logiku (paměťová cache, přímý dotaz na users.web_session_token, launcherové tokeny lt1.*).
+    Výsledek: web ukazoval profilovku, ale mapa hlásila „nejste přihlášen“. Teď mapa zkusí všechny cesty.
+    """
+    if not token:
+        return None
+    u = None
+    try:
+        u = _sm_find_user_by_session_token(db, token)
+    except Exception:
+        u = None
+    if u:
+        return u
+    try:
+        from main import get_cached_session_user, _verify_launcher_session_token
+        if str(token).startswith("lt1."):
+            u = _verify_launcher_session_token(token, db)
+        else:
+            u = get_cached_session_user(token)
+        if u:
+            return u
+    except Exception:
+        pass
+    try:
+        if db and len(str(token)) >= 16:
+            rows = db.table("users").select("*").eq("web_session_token", str(token)).execute().data
+            if rows:
+                return rows[0]
+    except Exception:
+        pass
+    return None
+
+
+def _map_session_token():
+    """Token přihlášení z cookie (web / admin) nebo z hlavičky Authorization: Bearer / X-Session-Token."""
+    try:
+        auth_hdr = (request.headers.get('Authorization') or '').strip()
+        hdr_tok = auth_hdr[7:].strip() if auth_hdr.lower().startswith('bearer ') else (request.headers.get('X-Session-Token') or '').strip()
+        return hdr_tok or request.cookies.get('web_session_token') or request.cookies.get('admin_session_token') or None
+    except Exception:
+        return None
 
 mapa_bp = Blueprint('mapa_bp', __name__)
 
@@ -8977,9 +9023,9 @@ def _process_depot_tracking(bus_id, c, now):
                 c["pvvd_lost_time"] = now.strftime('%d.%m. %H:%M')
                 c["status"] = f"Vozovna: {depot_name} (Zmizel z PVVD {c['pvvd_lost_time']})"
                 try:
-                    from cloudflare_d1 import get_d1_client as get_d1
+                    from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
                     if active_sess.get("id"):
-                        get_d1().update("depot_history", {"pvvd_lost_at": active_sess["pvvd_lost_at"]}, "id", active_sess["id"])
+                        (get_d1_protection_tier() < 1) and get_d1().update("depot_history", {"pvvd_lost_at": active_sess["pvvd_lost_at"]}, "id", active_sess["id"])
                 except Exception:
                     pass
 
@@ -8987,9 +9033,9 @@ def _process_depot_tracking(bus_id, c, now):
             if eff_spz and (not active_sess.get("spz") or str(active_sess.get("spz")).startswith("[ID:")):
                 active_sess["spz"] = eff_spz
                 try:
-                    from cloudflare_d1 import get_d1_client as get_d1
+                    from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
                     if active_sess.get("id"):
-                        get_d1().update("depot_history", {"spz": eff_spz}, "id", active_sess["id"])
+                        (get_d1_protection_tier() < 1) and get_d1().update("depot_history", {"spz": eff_spz}, "id", active_sess["id"])
                 except Exception:
                     pass
                 norm_spz = normalize_spz_key(eff_spz)
@@ -10538,6 +10584,14 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
             from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
             if get_d1_protection_tier() >= 1:
                 return
+            # Denní strop pro historii jízd v D1 (lokální SQLite má vše; D1 je jen kopie)
+            _tk = datetime.now(ZoneInfo("Europe/Prague")).strftime("%Y-%m-%d")
+            _cnt = globals().setdefault("_BUS_TRIPS_D1_COUNT", {"d": _tk, "n": 0})
+            if _cnt["d"] != _tk:
+                _cnt["d"], _cnt["n"] = _tk, 0
+            if _cnt["n"] >= int(os.environ.get("D1_BUS_TRIPS_DAILY_CAP", "2500")):
+                return
+            _cnt["n"] += 1
             _d1 = get_d1()
             first_s = c.get("first_stop_name") or ""
             first_t = c.get("actual_start_time") or c.get("first_dep_time") or ""
@@ -13042,7 +13096,7 @@ def api_notif_delivery_info():
 @mapa_bp.route('/api/notifications/create', methods=['POST'])
 def api_notif_create():
     """Vytvoří nové pravidlo notifikace. Vyžaduje přihlášení."""
-    cookie_token = request.cookies.get('web_session_token')
+    cookie_token = _map_session_token()
     admin_discord_id = session.get('discord_id') if session.get('logged_in') else None
     is_admin_check, admin_uname = _check_admin_request()
     
@@ -13276,7 +13330,7 @@ def api_notif_create():
 @mapa_bp.route('/api/notifications/list')
 def api_notif_list():
     """Vrátí pravidla notifikací přihlášeného uživatele."""
-    cookie_token = request.cookies.get('web_session_token')
+    cookie_token = _map_session_token()
     admin_tok = request.cookies.get('admin_session_token')
     admin_discord_id = session.get('discord_id') if session.get('logged_in') else None
     
@@ -13348,7 +13402,7 @@ def api_notif_list():
 @mapa_bp.route('/api/notifications/delete', methods=['POST'])
 def api_notif_delete():
     """Smaže pravidlo notifikace (pouze vlastní nebo admin)."""
-    cookie_token = request.cookies.get('web_session_token')
+    cookie_token = _map_session_token()
     admin_tok = request.cookies.get('admin_session_token')
     admin_discord_id = session.get('discord_id') if session.get('logged_in') else None
     
@@ -17765,7 +17819,7 @@ def api_admin_delete_depot_zone():
 @mapa_bp.route('/api/notifications/history')
 def api_notif_user_history():
     """Vrátí historii proběhlých notifikací pro přihlášeného uživatele."""
-    cookie_token = request.cookies.get('web_session_token')
+    cookie_token = _map_session_token()
     admin_discord_id = session.get('discord_id') if session.get('logged_in') else None
     user_session_val = None
     

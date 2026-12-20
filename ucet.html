@@ -2754,6 +2754,8 @@ html[data-color-mode="light"] .mx.demo{background:rgba(15,23,42,.05)!important;b
 html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10)!important;border-color:rgba(2,132,199,.35)!important;color:#0f172a!important}
 
 </style>
+<script>/*ois-shell-early*/(function(){try{var m=localStorage.getItem('ois-color-mode')||'default';if(m!=='dark'&&m!=='light')m='default';document.documentElement.setAttribute('data-color-mode',m);var t=localStorage.getItem('ois-theme');if(t)document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('ois-calm')==='1')document.documentElement.classList.add('calm')}catch(e){}})();</script>
+<link rel="stylesheet" href="/static/ois-shell.css?v=1">
 </head>
 
 <body data-page="ucet">
@@ -2860,7 +2862,7 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
   <a href="/podpora" style="color:var(--text);"><svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:var(--cyan);fill:none;stroke-width:2;vertical-align:-2.5px;margin-right:5px;display:inline-block;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M4.93 4.93l3.54 3.54M15.53 15.53l3.54 3.54M4.93 19.07l3.54-3.54M15.53 8.47l3.54-3.54"/></svg>Podpora</a>
   <a class="cta" href="/demo" data-r="demo">Demo verze</a>
   <span class="nav-arr r" aria-hidden="true"><i>›</i></span>
-  <button class="gearbtn" id="setBtn" type="button" aria-label="Nastavení" aria-haspopup="dialog" onclick="location.href='/#set'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
+  <button class="gearbtn" id="setBtn" type="button" aria-label="Nastavení" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
   <button class="acct" id="acctBtn" type="button" aria-label="Účet" aria-haspopup="true" aria-expanded="false"><span class="av" id="acctAv"><svg viewBox="0 0 48 48"><use href="#ic-user" width="48" height="48"/></svg></span><span class="an" id="acctName" hidden></span></button>
   <button class="nav-burger" id="navBurger" type="button" aria-expanded="false" aria-controls="menuSheet"><span id="navLabel">Účet</span><span class="nb-ico" aria-hidden="true"><i></i><i></i></span></button>
 </div>
@@ -2892,7 +2894,7 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
       <a class="mx sm" style="--i:4" href="/team" data-r="team" aria-label="Náš tým"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-team" width="48" height="48"/></svg></span><b>Tým</b></a>
       <a class="mx sm" style="--i:5" href="/stats" data-r="stats" aria-label="Statistiky"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-stats" width="48" height="48"/></svg></span><b>Statistiky</b></a>
       <a class="mx sm" style="--i:6" href="/led-panel" aria-label="LED Panel Simulátor"><span class="mi"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-led" width="48" height="48"/></svg></span><b>LED panel</b></a>
-      <button class="mx sm" style="--i:7" id="setBtnM" type="button" aria-haspopup="dialog" aria-label="Nastavení" onclick="location.href='/#set'"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></span><b>Nastavení</b></button>
+      <button class="mx sm" style="--i:7" id="setBtnM" type="button" aria-haspopup="dialog" aria-label="Nastavení"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10.39 4.78 L10.68 1.89 L13.32 1.89 L13.61 4.78 L15.96 5.75 L18.22 3.91 L20.09 5.78 L18.25 8.04 L19.22 10.39 L22.11 10.68 L22.11 13.32 L19.22 13.61 L18.25 15.96 L20.09 18.22 L18.22 20.09 L15.96 18.25 L13.61 19.22 L13.32 22.11 L10.68 22.11 L10.39 19.22 L8.04 18.25 L5.78 20.09 L3.91 18.22 L5.75 15.96 L4.78 13.61 L1.89 13.32 L1.89 10.68 L4.78 10.39 L5.75 8.04 L3.91 5.78 L5.78 3.91 L8.04 5.75Z"/><circle cx="12" cy="12" r="3.1"/></svg></span><b>Nastavení</b></button>
     </div>
     <a class="mx demo" style="--i:8" href="/demo" data-r="demo" aria-label="Demo verze"><span class="dot"></span><b>Demo verze</b><span class="go s"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#m-arrow" width="48" height="48"/></svg></span></a>
     <a class="mx lead" style="--i:9; background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.35); margin-top: 6px;" href="/podpora" aria-label="Podpora a hlášení chyb">
@@ -3887,7 +3889,7 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
 
       const setBtn = document.getElementById('setBtn');
       if (setBtn) {
-        setBtn.addEventListener('click', () => { window.location.href = '/'; });
+        /* nastavení řeší sdílená skořápka (ois-shell.js) */
       }
 
       const outBtn = document.getElementById('acctOut');
@@ -4129,6 +4131,7 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
     })();
   </script>
 
+<script src="/static/ois-shell.js?v=1" defer></script>
 </body>
 
 </html>

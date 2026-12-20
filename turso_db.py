@@ -21,9 +21,10 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 _DEFAULT_TURSO_URL = os.environ.get("TURSO_DATABASE_URL") or os.environ.get("TURSO_URL") or "libsql://datacorebot-marek-1cz.aws-eu-north-1.turso.io"
-_T1 = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTI5MTUwMDIsImlkIjoiMDFhMTcyMGUtZDgwMS03YjM5LTk3Y2QtMjY3OGU5NTVhN2M4Iiwia2lkIjoiSUVKRndGUkI5TUczOFYtdUlvMk9TVnI4MEZXeXFlSEZQZGwtVi1Gdk1CUSIsInJpZCI6ImVjYTE0YWJiLTU1YjEtNDE2Ny04NTFlLWExNzNmMTU0NzNmZSJ9"
-_T2 = "3eEe_wV8-SHd1qLmP4pZdBY2yHtNG0iXncOmFAbVZjUo3k7BC07MT0ZwW9iT6CuBTBZLUXtG-apUN4Iz8zPKBw"
-_DEFAULT_TURSO_TOKEN = os.environ.get("TURSO_AUTH_TOKEN") or f"{_T1}.{_T2}"
+# BEZPEČNOST: token už není ve zdrojovém kódu – nastav env TURSO_AUTH_TOKEN.
+_DEFAULT_TURSO_TOKEN = os.environ.get("TURSO_AUTH_TOKEN") or ""
+if not _DEFAULT_TURSO_TOKEN:
+    print("[SECURITY] TURSO_AUTH_TOKEN není nastaven – Turso nebude dostupné.", flush=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # READ BUDGET, CIRCIUT BREAKER & STATUS MONITORING
@@ -487,8 +488,15 @@ def _merge_users_with_backup(res_rows, where_clauses=None, args=None, order_by=N
 
         u_copy = dict(r)
         if local_u:
+            # Cloud (D1) je zdroj pravdy. Lokální záloha přepíše jen pole, která čekají na odeslání
+            # do cloudu (_dirty) – jinak by zastaralá záloha (po redeployi / restartu) vracela staré role,
+            # dashboard_access apod. a role by „sami mizely“. Chybějící (prázdné) hodnoty se dál doplňují ze zálohy.
+            dirty = local_u.get("_dirty") or {}
             for fld in ("role", "hwid", "ip_address", "is_banned", "is_deleted", "deleted_at", "dashboard_access", "nick", "email", "web_login_at", "login_token", "download_token", "app_id", "registered_at", "avatar_url", "notify", "dashboard_level"):
-                if fld in local_u and local_u[fld] is not None:
+                if fld not in local_u or local_u[fld] is None:
+                    continue
+                cloud_empty = (u_copy.get(fld) is None or str(u_copy.get(fld)).strip() in ("", "None"))
+                if fld in dirty or cloud_empty:
                     u_copy[fld] = local_u[fld]
 
         # Pojistka: pokud uživatel v cloudu neměl app_id (None), ale v záloze existuje nebo je potřeba přidělit
@@ -516,6 +524,7 @@ def _merge_users_with_backup(res_rows, where_clauses=None, args=None, order_by=N
                     web_ids = [a for a in used_ids if a >= 2000]
                     u_copy["app_id"] = (max(web_ids) + 1) if web_ids else 2001
 
+        u_copy.pop("_dirty", None)
         k = did or (f"id_{uid}" if uid else (f"aid_{aid}" if aid else f"_cloud_{idx}"))
         merged_dict[k] = u_copy
         cloud_keys.add(k)
@@ -530,7 +539,9 @@ def _merge_users_with_backup(res_rows, where_clauses=None, args=None, order_by=N
             aid = str(bu.get("app_id") or "").strip()
             k = did or (f"id_{uid}" if uid else f"aid_{aid}")
             if k not in merged_dict:
-                merged_dict[k] = dict(bu)
+                _bu_copy = dict(bu)
+                _bu_copy.pop("_dirty", None)
+                merged_dict[k] = _bu_copy
 
     result = []
     for k, u in merged_dict.items():
@@ -558,6 +569,106 @@ def _merge_users_with_backup(res_rows, where_clauses=None, args=None, order_by=N
 
     return result
 
+
+# ── Pole uživatele, u kterých sledujeme „čeká na odeslání do cloudu“ (ochrana proti vracení starých hodnot) ──
+_DIRTY_TRACKED_FIELDS = frozenset({
+    "role", "hwid", "ip_address", "is_banned", "is_deleted", "deleted_at", "dashboard_access",
+    "nick", "email", "avatar_url", "notify", "dashboard_level",
+})
+_USERS_BACKUP_LOCK = threading.RLock()
+
+def _clear_user_dirty(where_clauses, args, fields):
+    """Po úspěšném zápisu do cloudu smaže příznak _dirty u daných polí (cloud je opět aktuální)."""
+    try:
+        with _USERS_BACKUP_LOCK:
+            u_file = _find_file("users_backup.json")
+            if not os.path.exists(u_file):
+                return
+            with open(u_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            changed = False
+            for u in data:
+                d = u.get("_dirty")
+                if isinstance(d, dict) and d and _match_user_dict(u, where_clauses, args):
+                    for fld in fields:
+                        if fld in d:
+                            d.pop(fld, None)
+                            changed = True
+                    if not d:
+                        u.pop("_dirty", None)
+            if changed:
+                tmp = u_file + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+                os.replace(tmp, u_file)
+    except Exception as e:
+        print(f"[USERS DIRTY CLEAR ERR] {e}", flush=True)
+
+def _resync_dirty_users_once():
+    """Zkusí poslat do cloudu změny, které se při zápisu nepodařily (D1 limit, výpadek). Vrací počet odeslaných uživatelů."""
+    sent = 0
+    try:
+        _, d1_c = _get_d1_protection_info()
+        if not d1_c:
+            return 0
+        with _USERS_BACKUP_LOCK:
+            u_file = _find_file("users_backup.json")
+            if not os.path.exists(u_file):
+                return 0
+            with open(u_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            changed = False
+            for u in data:
+                d = u.get("_dirty")
+                if not isinstance(d, dict) or not d:
+                    continue
+                if u.get("id"):
+                    wcol, wval = "id", u.get("id")
+                elif u.get("discord_id") and str(u.get("discord_id")) not in ("None", "", "čeká na odpověd"):
+                    wcol, wval = "discord_id", str(u.get("discord_id"))
+                elif u.get("app_id"):
+                    wcol, wval = "app_id", u.get("app_id")
+                else:
+                    continue
+                flds = [k for k in d.keys() if k in u]
+                if not flds:
+                    u.pop("_dirty", None); changed = True
+                    continue
+                sql = 'UPDATE "users" SET ' + ", ".join(f'"{k}" = ?' for k in flds) + f' WHERE "{wcol}" = ?;'
+                try:
+                    d1_c.execute(sql, [_py_to_d1_param(u[k]) for k in flds] + [wval], essential=True)
+                    u.pop("_dirty", None); changed = True; sent += 1
+                except Exception:
+                    # D1 pořád nepřijímá zápisy – zkusíme znovu při dalším běhu
+                    continue
+            if changed:
+                tmp = u_file + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+                os.replace(tmp, u_file)
+        if sent:
+            invalidate_query_cache("users")
+    except Exception as e:
+        print(f"[USERS RESYNC ERR] {e}", flush=True)
+    return sent
+
+def _users_resync_loop():
+    time.sleep(45)
+    while True:
+        try:
+            _resync_dirty_users_once()
+        except Exception:
+            pass
+        time.sleep(180)
+
+_users_resync_started = False
+def start_users_resync_thread():
+    global _users_resync_started
+    if _users_resync_started:
+        return
+    _users_resync_started = True
+    threading.Thread(target=_users_resync_loop, daemon=True, name="users-dirty-resync").start()
+
 def _local_update_users(where_clauses, args, payload_data):
     u_file = _find_file("users_backup.json")
     data = []
@@ -569,9 +680,15 @@ def _local_update_users(where_clauses, args, payload_data):
             data = []
 
     updated = []
+    _now_ts = time.time()
+    _dirty_marks = {k: _now_ts for k in (payload_data or {}).keys() if k in _DIRTY_TRACKED_FIELDS}
     for u in data:
         if _match_user_dict(u, where_clauses, args):
             u.update(payload_data)
+            if _dirty_marks:
+                _d = u.get("_dirty") if isinstance(u.get("_dirty"), dict) else {}
+                _d.update(_dirty_marks)
+                u["_dirty"] = _d
             updated.append(u.copy())
 
     if not updated:
@@ -583,6 +700,8 @@ def _local_update_users(where_clauses, args, payload_data):
             if rows:
                 for row in rows:
                     row.update(payload_data)
+                    if _dirty_marks:
+                        row["_dirty"] = dict(_dirty_marks)
                     data.append(row)
                     updated.append(row.copy())
         except Exception:
@@ -1780,6 +1899,8 @@ class TursoQueryBuilder:
             set_args = [_py_to_d1_param(v) for v in self.payload_data.values()]
             sql = f'UPDATE "{self.table_name}" SET {", ".join(set_clauses)}{where_sql};'
             d1.execute(sql, set_args + raw_args, essential=is_ess)
+            if self.table_name == "users":
+                _clear_user_dirty(self.where_clauses, self.args, list(self.payload_data.keys()))
             return TursoResponse(data=ret_data, count=len(ret_data))
 
         elif self.action == "DELETE":
@@ -2143,6 +2264,10 @@ _GLOBAL_TURSO_CLIENT = None
 _CLIENT_LOCK = threading.RLock()
 
 def get_turso_db():
+    try:
+        start_users_resync_thread()
+    except Exception:
+        pass
     global _GLOBAL_TURSO_CLIENT
     if _GLOBAL_TURSO_CLIENT is None:
         with _CLIENT_LOCK:

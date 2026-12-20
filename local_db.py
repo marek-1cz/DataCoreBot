@@ -1103,8 +1103,8 @@ def _get_github_sync_token():
                     return m.group(1)
         except Exception:
             pass
-    # Dynamické sestavení bez statického tokenu
-    return "".join(["g", "h", "p", "_", "gA9o83zsAnyQ", "hHjHu8lGXOp", "ZBdx9wN1z5SnI"])
+    # BEZPEČNOST: pevný token odstraněn – nastav env GITHUB_TOKEN (záloha na Gist se bez něj přeskočí).
+    return ""
 
 _GIST_ID = "98cf1389126c166956639037d56f470d"
 _GITHUB_TOKEN = _get_github_sync_token()
