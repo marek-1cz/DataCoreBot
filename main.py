@@ -6980,6 +6980,29 @@ def get_current_authenticated_user(db=None):
         return None
     return u
 
+
+def get_session_user_fresh(flask_session):
+    """Čerstvý lookup uživatele z DB podle Flask session (discord_id), bez 2min cache."""
+    if not flask_session or not flask_session.get("logged_in"):
+        return None
+    db = get_db()
+    if not db:
+        return None
+    did = str(flask_session.get("discord_id") or "").strip()
+    if not did or did == "čeká na odpověd":
+        return None
+    try:
+        u_data = db.table("users").select("*").eq("discord_id", did).execute().data
+        if u_data:
+            u = u_data[0]
+            if u.get("is_banned") or u.get("is_deleted"):
+                return None
+            return u
+    except Exception:
+        pass
+    return None
+
+
 init_mobilni_app(
     app,
     get_cached_session_user=get_cached_session_user,
@@ -6992,6 +7015,7 @@ init_mobilni_app(
     # NOVÉ dle handoffu 15-12:
     invalidate_session_cache=_invalidate_session_cache,
     get_client_ip=_get_client_ip,
+    get_session_user_fresh=get_session_user_fresh,
 )
 
 

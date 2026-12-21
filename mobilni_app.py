@@ -477,24 +477,33 @@ def _get_current_mobile_user():
             cookie_token = auth[7:].strip()
     if not cookie_token:
         cookie_token = (request.headers.get("X-Session-Token") or "").strip()
-    user = get_user(cookie_token) if (get_user and cookie_token) else None
-    if not user:
-        get_auth = _deps.get("get_current_authenticated_user")
-        if get_auth:
-            try:
-                user = get_auth()
-            except Exception:
-                user = None
-    if not user and session.get("logged_in"):
-        # Dřív se tu důvěřovalo roli z Flask session natvrdo s is_banned=False, takže zabanovaný
-        # nebo „odebraný“ kupující s ještě platnou session zůstal uvnitř. Teď jen přes čerstvý lookup.
+
+    # 1) Nejprve čerstvý lookup z DB podle Flask session (role se může刚 změnit, cache je stará)
+    if session.get("logged_in"):
         fresh = _deps.get("get_session_user_fresh")
         if fresh:
             try:
                 user = fresh(session)
+                if user:
+                    return user
             except Exception:
-                user = None
-    return user
+                pass
+
+    # 2) Fallback na session cache (2 min TTL)
+    user = get_user(cookie_token) if (get_user and cookie_token) else None
+    if user:
+        return user
+
+    # 3) Fallback na get_current_authenticated_user
+    get_auth = _deps.get("get_current_authenticated_user")
+    if get_auth:
+        try:
+            u2 = get_auth()
+            if u2:
+                return u2
+        except Exception:
+            pass
+    return None
 
 
 def _mobile_app_enabled():
@@ -521,6 +530,9 @@ def _check_mobile_auth(require_device=False):
     if not _mobile_app_enabled():
         _track_anomaly("disabled")
         return user, ("disabled", 403)
+    # Pokud má uživatel platnou roli, vymazat jeho revokaci (role byla obnovena)
+    if _user_can_access_mobile_app(user):
+        clear_mobile_revocation(*_user_keys(user))
     if _is_revoked(user) or not _user_can_access_mobile_app(user):
         _track_anomaly("forbidden")
         return user, ("forbidden", 403)
