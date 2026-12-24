@@ -1559,17 +1559,42 @@ body.nt-add-active #map{cursor:crosshair !important;}
 #stop-info-pop.train .sip-ic{border-radius:9px;}
 .sip-tt{flex:1;min-width:0;}.sip-tt b{display:block;font-size:16px;line-height:1.2;color:#fff;}.sip-tt small{color:#94a3b8;font-size:11.5px;}
 .sip-x{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#e2e8f0;font-size:15px;cursor:pointer;}
-.sip-lines{display:flex;flex-wrap:wrap;gap:5px;padding:0 14px 10px;max-height:58px;overflow-y:auto;flex:none;}
+.sip-lines{display:flex;flex-wrap:wrap;gap:5px;padding:8px 14px 10px;max-height:58px;overflow-y:auto;flex:none;}
 .sip-lines:empty{display:none;}
 #sip-note{padding:0 14px 8px;font-size:11.5px;color:#f59e0b;}#sip-note:empty{display:none;}
-#sip-board{overflow-y:auto;border-top:1px solid #1e293b;min-height:60px;}
-.dep{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;padding:9px 14px;border-bottom:1px solid #16233a;}
-.dep.live{cursor:pointer;}.dep.live:hover{background:#12233f;}
-.dep-l{background:var(--sc);color:#04121f;border-radius:7px;font-weight:800;font-size:13px;text-align:center;padding:5px 2px;overflow:hidden;}
-.dep-d{min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.dep-d small{display:block;font-weight:500;font-size:11px;color:#94a3b8;margin-top:1px;}
-.dep-t{text-align:right;font-weight:800;font-size:15px;color:#fff;font-variant-numeric:tabular-nums;}
-.dep-t small{display:block;font-weight:600;font-size:11px;color:#94a3b8;}
+#sip-board{overflow-y:auto;border-top:1px solid #1e293b;min-height:60px;padding:4px 10px 12px;flex:1 1 auto;}
+.dep{display:grid;grid-template-columns:46px minmax(0,1fr) auto 36px;gap:10px;align-items:center;margin-top:6px;padding:9px 8px 9px 10px;border-radius:12px;background:#111f36;cursor:pointer;}
+.dep:hover{background:#172a48;}
+.dep.live{--lv:#34d399;background:linear-gradient(90deg,rgba(52,211,153,.17),#111f36 75%);}
+.dep.late{--lv:#f87171;background:linear-gradient(90deg,rgba(248,113,113,.17),#111f36 75%);}
+.dep-l{background:var(--sc);color:#04121f;border-radius:8px;font-weight:800;font-size:14px;text-align:center;padding:6px 2px;overflow:hidden;}
+.dep-d{font-size:13.5px;font-weight:600;line-height:1.25;color:#fff;}.dep-d span{display:block;}
+.dep-d small{display:inline-block;margin:4px 7px 0 0;font-weight:500;font-size:11.5px;color:#94a3b8;}
+.dep-d small:empty{display:none;}
+.dep.live .dep-d small{color:var(--lv);font-weight:700;}
+.dep.live .dep-d small::before{content:'';display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--lv);}
+.dep-t{text-align:right;font-weight:800;font-size:16px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.dep.live .dep-t span{color:var(--lv);}
+.dep-t small{display:block;margin-top:2px;font-weight:600;font-size:11.5px;color:#94a3b8;}
+.dep-jr{width:36px;height:36px;border:0;border-radius:10px;background:rgba(255,255,255,.07);color:#cbd5e1;font-size:14px;cursor:pointer;}
+.dep-jr:hover{background:var(--sc);color:#04121f;}
+.dep-d .dep-f{margin-top:4px;}
+.dep-f{border:0;border-radius:20px;padding:3px 10px;background:#34d399;color:#04121f;font:700 11.5px 'Segoe UI',system-ui,sans-serif;cursor:pointer;}
+.dep-day{margin:14px 2px 0;font-size:12px;font-weight:700;color:#94a3b8;}.dep-day::first-letter{text-transform:uppercase;}
+.tt-head b{display:none;}
+.tl-top{--sc:#38bdf8;display:flex;align-items:center;gap:12px;margin:0 36px 14px 0;font-family:'Segoe UI',system-ui,sans-serif;}.tl-top.train{--sc:#f59e0b;}
+.tl-top .dep-l{min-width:46px;padding:7px 6px;box-sizing:border-box;}
+.tl-top div{flex:1;min-width:0;}.tl-top b{display:block;font-size:16px;line-height:1.25;}.tl-top small{color:#94a3b8;font-size:12.5px;}
+.tl-top .dep-f{padding:9px 14px;font-size:12.5px;}
+.tl{list-style:none;margin:0;padding:0;font:500 14px/1.3 'Segoe UI',system-ui,sans-serif;color:#e2e8f0;}
+.tl li{position:relative;display:flex;gap:34px;align-items:center;padding:9px 8px;border-radius:10px;}
+.tl time{width:42px;font-weight:700;font-variant-numeric:tabular-nums;}
+.tl li::before{content:'';position:absolute;left:66px;top:0;bottom:0;width:2px;background:#33507a;}
+.tl li:first-child::before{top:50%;}.tl li:last-child::before{bottom:50%;}
+.tl li::after{content:'';position:absolute;left:62px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#0f172a;border:2px solid #38bdf8;box-sizing:border-box;}
+.tl .past{color:#7488a5;}.tl .past::after{border-color:#33507a;}
+.tl .here{background:rgba(56,189,248,.14);color:#fff;font-weight:700;}.tl .here::after{background:#38bdf8;}
+#settings-panel{max-height:calc(100vh - 120px);}
 .sip-msg{padding:16px 14px;font-size:12.5px;color:#94a3b8;text-align:center;line-height:1.5;}
 .sip-foot{padding:9px 14px;font-size:11.5px;color:#64748b;border-top:1px solid #1e293b;flex:none;}.sip-foot a{color:#38bdf8;}
 .pub-dot.big{width:22px !important;height:22px !important;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;box-sizing:border-box;}
@@ -1626,7 +1651,7 @@ body.nt-add-active #map{cursor:crosshair !important;}
   #hf{width:220px; padding: 10px;}
   
   /* Log and main popups - bottom sheet style */
-  #log-panel, #nt-edit-pop, #bus-detail-pop, #stop-info-pop {
+  #log-panel, #nt-edit-pop, #bus-detail-pop {
     top: auto !important;
     bottom: 10px !important;
     left: 10px !important;
@@ -1815,7 +1840,7 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
   #top-nav .user-avatar-wrap { position: fixed !important; top: 10px; right: 58px; width: 44px; height: 44px; box-sizing: border-box; justify-content: center; padding: 0 !important; margin: 0 !important; border-radius: 50%; background: #08101e !important; }
   #settings-btn-wrap { top: 10px; right: 10px; z-index: 4805; }
   #settings-toggle-btn { width: 44px; height: 44px; background: #08101e !important; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
-  #settings-panel { position: fixed !important; top: 62px; left: 10px; right: 10px; width: auto !important; margin: 0 !important; box-sizing: border-box; max-height: calc(100vh - 140px) !important; max-height: calc(100dvh - 74px - var(--bar)) !important; }
+  #settings-panel { position: fixed !important; left: 0; right: 0; bottom: 0; width: auto !important; margin: 0 !important; padding: 0 18px 20px !important; box-sizing: border-box; max-height: 75vh; border-width: 1px 0 0 !important; border-radius: 18px 18px 0 0 !important; transition: none !important; overscroll-behavior: contain; }
   .only-pc { display: none !important; }
   .only-mob { display: inline !important; }
 
@@ -1832,18 +1857,54 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
   /* Detail vozu, vozovny a zastávky jako list zespodu */
   .leaflet-popup.sheet { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; margin: 0 !important; transform: none !important; z-index: 4900; }
   .sheet .leaflet-popup-tip-container { display: none; }
-  .sheet .leaflet-popup-content-wrapper { border-radius: 18px 18px 0 0; border-width: 1px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.4) !important; overflow: hidden; }
-  .sheet .leaflet-popup-content { width: auto !important; max-height: 58vh !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom, 0px); }
-  .sheet a.leaflet-popup-close-button { position: absolute; top: 5px; right: 6px; width: 40px; height: 40px; font: 26px/38px sans-serif; text-align: center; text-decoration: none; color: #cbd5e1; background: #0f172a; border-radius: 50%; }
-  .sheet .ph { padding: 14px 54px 12px 16px; }
+  .sheet .leaflet-popup-content-wrapper { display: flex; flex-direction: column; box-sizing: border-box; max-height: 58vh; border-radius: 18px 18px 0 0; border-width: 1px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.4) !important; overflow: hidden; }
+  .sheet .leaflet-popup-content { width: auto !important; flex: 1 1 auto; min-height: 0; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .sheet a.leaflet-popup-close-button { position: absolute; top: 5px; right: 6px; width: 40px; height: 40px; font: 26px/38px sans-serif; text-align: center; text-decoration: none; color: #cbd5e1; background: #0f172a; border-radius: 50%; z-index: 4; }
+  .sheet .ph { position: sticky; top: 0; z-index: 2; padding: 18px 54px 12px 16px; }
   .sheet .pb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 16px; font-size: 14px; }
   .sheet .pb > * { grid-column: 1 / -1; margin: 0 !important; }
   .sheet .pb > div:empty { display: none; }
   .sheet .pb > .pa { grid-column: auto; }
   .sheet .pb > [id^="route-btn"] { grid-column: 1 / -1; }
   .sheet .pa { min-height: 44px; display: flex; align-items: center; justify-content: center; margin: 0; box-sizing: border-box; border-radius: 10px; font-size: 13px; line-height: 1.2; text-decoration: none; }
-  #stop-info-pop { left: 0 !important; right: 0 !important; bottom: 0 !important; max-height: 58vh !important; border-width: 1px 0 0; border-radius: 18px 18px 0 0; z-index: 4900 !important; }
+  #stop-info-pop { left: 0 !important; right: 0 !important; bottom: 0 !important; box-sizing: border-box; width: auto; max-width: none; max-height: 58vh; border-width: 1px 0 0; border-radius: 18px 18px 0 0; z-index: 4900 !important; }
   .sip-x { width: 40px; height: 40px; }
+  .sip-head { position: relative; padding-top: 18px; }
+  .dep-jr { height: 44px; }
+  .dep-f { padding: 5px 12px; }
+
+  #ttm { align-items: flex-end; }
+  #ttb { width: 100%; max-width: none; max-height: 80vh; box-sizing: border-box; padding: 0 16px 20px; border-width: 1px 0 0; border-radius: 18px 18px 0 0; overscroll-behavior: contain; }
+  #ttc > div > div:first-child:empty, #ttc th { display: none; }
+  #ttc > div { font-family: inherit !important; }
+  #ttc td { border-width: 0 0 1px; padding: 10px 4px; font-size: 14px; }
+  #ttc td:last-child { font-weight: 700; text-align: right; }
+  .tt-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; margin: 0 -16px 8px; padding: 14px 8px 6px 16px; background: #0f172a; }
+  .tt-head b { display: block; font-size: 16px; color: #fff; }
+  #ttc-btn { position: static; width: 40px; height: 40px; font-size: 15px; background: rgba(255,255,255,.1); color: #e2e8f0; }
+  .tl-top { margin-right: 0; }
+
+  .set-head { position: sticky; top: 0; z-index: 2; margin: 0 -18px 12px !important; padding: 16px 10px 8px 18px; background: #0f172a; }
+  .set-head button { width: 40px; height: 40px; }
+
+  /* Úchyt, za který jde list vytáhnout */
+  .sip-head::before, .tt-head::before, .set-head::before, .sheet .leaflet-popup-content-wrapper::before { content: ''; position: absolute; z-index: 3; top: 7px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgba(226,232,240,.4); }
+
+  /* Jemné animace; na nízké grafice a při omezení pohybu v telefonu se vypnou */
+  #stop-info-pop, #ttb, #settings-panel, .sheet .leaflet-popup-content-wrapper { animation: sheetIn .28s cubic-bezier(.2,.8,.3,1); }
+  #ttm, #settings-overlay { animation: softIn .2s ease-out; }
+  #tools-wrap.open #tools-menu, #lines-overlay-panel, #hud, #spz-results:not(:empty) { animation: popIn .2s ease-out; }
+  .dep.in { animation: popIn .25s ease-out backwards; }
+  .n-btn i, .n-btn img, .pa, .dep, .dep-jr, .dep-f, #settings-toggle-btn { transition: transform .15s ease-out, color .15s, background-color .15s; }
+  .n-btn:active i, .n-btn:active img { transform: scale(.82); }
+  .pa:active, .dep:active, .dep-jr:active, .dep-f:active, #settings-toggle-btn:active { transform: scale(.96); }
+  body.low-graphics :is(#stop-info-pop, #ttb, #ttm, #settings-panel, #settings-overlay, .leaflet-popup-content-wrapper, #tools-menu, #lines-overlay-panel, #hud, #spz-results, .dep) { animation: none !important; }
+}
+@keyframes sheetIn { from { transform: translateY(100%); } }
+@keyframes softIn { from { opacity: 0; } }
+@keyframes popIn { from { opacity: 0; transform: translateY(10px); } }
+@media(max-width:768px) and (prefers-reduced-motion:reduce){
+  :is(#stop-info-pop, #ttb, #ttm, #settings-panel, #settings-overlay, .leaflet-popup-content-wrapper, #tools-menu, #lines-overlay-panel, #hud, #spz-results, .dep) { animation: none !important; }
 }
 </style>
 
@@ -1919,7 +1980,7 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
     <div style="font-size:13px;color:#cbd5e1;text-align:left;line-height:1.6;margin-bottom:20px;">
       Přizpůsobte si mapu přesně podle svých potřeb:<br><br>
       <b>Základní mapa:</b> Přepínejte mezi světlým, tmavým nebo satelitním motivem a objevujte další mapové podklady.<br><br>
-      <b>Design navigace:</b> Změňte si vzhled a chování horního panelu (na výběr je například moderní průhledný, nebo klasický plný vzhled).<br><br>
+      <span class="only-pc"><b>Design navigace:</b> Změňte si vzhled a chování horního panelu (na výběr je například moderní průhledný, nebo klasický plný vzhled).<br><br></span>
       <b>Výkon a grafika:</b> Upravte si množství detailů a animací s ohledem na výkon vašeho zařízení, abyste zajistili co nejplynulejší chod aplikace.
     </div>
     <button onclick="tutNext(4)" style="background:#38bdf8;color:#0f172a;border:none;padding:10px 20px;border-radius:8px;font-weight:bold;cursor:pointer;width:100%;font-size:14px;box-shadow:0 4px 15px rgba(56,189,248,0.4);">Další ➔</button>
@@ -1942,8 +2003,8 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
     <div style="font-size:12px;font-weight:normal;opacity:.9;">Probíhá načítání dat — vyčkejte prosím…</div>
     <div id="sw-cd" style="margin-top:5px;font-size:11px;opacity:.8;"></div>
   </div>
-  <div id="ttm"><div id="ttb">
-    <button id="ttc-btn" onclick="closeTimetable()">X</button>
+  <div id="ttm" onclick="if(event.target===this)closeTimetable()"><div id="ttb">
+    <div class="tt-head"><b>Jízdní řád</b><button id="ttc-btn" onclick="closeTimetable()" aria-label="Zavřít">✕</button></div>
     <div id="ttc" style="color:white;">Načítám…</div>
   </div></div>
 
@@ -2260,8 +2321,8 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
   <!-- Overlay pro zavření kliknutím mimo panel -->
   <div id="settings-overlay" onclick="closeSettingsPanel(event)" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:4999;"></div>
   
-  <div id="settings-panel" style="display:none;margin-top:8px;background:rgba(15,23,42,0.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(56,189,248,0.4);border-radius:16px;width:min(290px,92vw);max-height:calc(100vh - 120px);overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.8);padding:20px;transform-origin:top right;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);position:relative;z-index:5001;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+  <div id="settings-panel" style="display:none;margin-top:8px;background:rgba(15,23,42,0.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(56,189,248,0.4);border-radius:16px;width:min(290px,92vw);overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.8);padding:20px;transform-origin:top right;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);position:relative;z-index:5001;">
+    <div class="set-head" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <div style="color:#38bdf8;font-weight:800;font-size:15px;letter-spacing:1px;text-transform:uppercase;">Nastavení</div>
       <button onclick="closeSettingsPanel(event)" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;padding:0 4px;" title="Zavřít">✕</button>
     </div>
@@ -2991,7 +3052,7 @@ function tutNext(step) {
     }
   } else if (step === 3) {
     if (setBtn) { setBtn.style.zIndex = '10001'; setBtn.style.pointerEvents = 'none'; }
-    if (setPan) {
+    if (setPan && !MOBILE_MAP.matches) { // na mobilu by list zakryl tlačítko Další
       setPan.style.zIndex = '10001';
       setPan.style.display = 'block';
       setTimeout(() => setPan.classList.add('open'), 10);
@@ -3352,10 +3413,65 @@ map.on('popupopen', e => {
   if (!MOBILE_MAP.matches || !/dark-popup/.test(e.popup.options.className)) return;
   let el = e.popup.getElement();
   el.classList.add('sheet');
-  document.body.appendChild(el);
-  let p = map.latLngToContainerPoint(e.popup.getLatLng()), s = map.getSize();
-  if (p.y < 80 || p.y > s.y * 0.38 || p.x < 30 || p.x > s.x - 30) map.panBy([p.x - s.x / 2, p.y - s.y * 0.24]);
+  sheetReset(el.querySelector('.leaflet-popup-content-wrapper'));
+  document.getElementById('map-wrap').appendChild(el);
+  panAboveSheet(e.popup.getLatLng());
 });
+function panAboveSheet(ll) {
+  let p = map.latLngToContainerPoint(ll), s = map.getSize();
+  if (p.y < 80 || p.y > s.y * 0.38 || p.x < 30 || p.x > s.x - 30) map.panBy([p.x - s.x / 2, p.y - s.y * 0.24]);
+}
+
+map.on('popupclose', e => {
+  let el = e.popup.getElement();
+  if (!el || !el.classList.contains('sheet') || sheetCalm()) return;
+  document.getElementById('map-wrap').appendChild(el);
+  sheetHide(el.querySelector('.leaflet-popup-content-wrapper'), () => el.remove());
+});
+
+// Mobil: list jde za horní okraj vytáhnout nahoru, stáhnout zpátky a tahem dolů zavřít
+const sheetCalm = () => !MOBILE_MAP.matches || document.body.classList.contains('low-graphics') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+function sheetReset(box) {
+  box.getAnimations().forEach(a => a.cancel());
+  box.style.height = box.style.maxHeight = box.style.transform = '';
+}
+function sheetHide(box, done) {
+  if (sheetCalm()) return done();
+  let a = box.animate({transform: 'translateY(100%)'}, {duration: 200, easing: 'ease-in', fill: 'forwards'});
+  a.onfinish = () => { done(); sheetReset(box); };
+}
+function sheetClose(box) {
+  if (box.id === 'stop-info-pop') closeStopInfo();
+  else if (box.id === 'ttb') closeTimetable();
+  else if (box.id === 'settings-panel') closeSettingsPanel();
+  else map.closePopup();
+}
+document.addEventListener('touchstart', e => {
+  if (!MOBILE_MAP.matches || e.touches.length > 1 || e.target.closest('button,a,input,select,label')) return;
+  let box = e.target.closest('#stop-info-pop,#ttb,#settings-panel,.sheet .leaflet-popup-content-wrapper'), y0 = e.touches[0].clientY;
+  if (!box || y0 - box.getBoundingClientRect().top > 60) return;
+  let h0 = box.offsetHeight, max = innerHeight - 62, big = !!box.style.maxHeight, dy = 0;
+  const move = ev => {
+    ev.preventDefault();
+    dy = ev.touches[0].clientY - y0;
+    if (big || dy < 0) { box.style.maxHeight = max + 'px'; box.style.height = Math.min(max, h0 - dy) + 'px'; }
+    box.style.transform = !big && dy > 0 ? `translateY(${dy}px)` : '';
+  };
+  const end = () => {
+    e.target.removeEventListener('touchmove', move);
+    e.target.removeEventListener('touchend', end);
+    e.target.removeEventListener('touchcancel', end);
+    if (!dy) return;
+    if (dy > (big ? h0 * 0.55 : 90)) return sheetClose(box);
+    let from = {height: box.offsetHeight + 'px', maxHeight: max + 'px', transform: box.style.transform || 'none'};
+    box.style.height = box.style.transform = '';
+    box.style.maxHeight = dy < -40 || (big && dy < 40) ? max + 'px' : '';
+    if (!sheetCalm()) box.animate([from, {height: box.offsetHeight + 'px', maxHeight: max + 'px', transform: 'none'}], {duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)'});
+  };
+  e.target.addEventListener('touchmove', move, {passive: false});
+  e.target.addEventListener('touchend', end);
+  e.target.addEventListener('touchcancel', end);
+}, {passive: true, capture: true}); // capture: Leaflet dotyk z okna vozu dál nepouští
 
 // Dokud se mapa hýbe (tažení, dojezd, přibližování), značky se nepřepočítávají, jinak se pohyb zasekne
 let _moveSince = 0;
@@ -4342,18 +4458,65 @@ function updateHud(b){
 }
 
 // === JR MODAL ===
-async function showTT(busId){
+let _ttReq=0;
+function openTT(){
+  sheetReset(document.getElementById('ttb'));
   document.getElementById('ttm').classList.add('open');
   // Skrýt ozubené kolečko (nastavení) když je JŘ otevřené
   let setWrap = document.getElementById('settings-btn-wrap');
   if (setWrap) setWrap.style.display = 'none';
   document.getElementById('ttc').innerHTML="<div style='text-align:center;padding:40px;color:#38bdf8;'><i class='fas fa-circle-notch fa-spin fa-2x'></i><p style='margin-top:14px;font-weight:bold;'>📋 Načítám JízdníŘád…...</p></div>";
-  try{let r=await fetch('/api/bus_detail/'+busId);document.getElementById('ttc').innerHTML=await r.text();}
-  catch(e){document.getElementById('ttc').innerHTML="<p style='color:#ef4444;padding:20px;text-align:center;'>Chyba pri nacitani JR.</p>";}
+  return ++_ttReq;
+}
+async function showTT(busId){
+  let req=openTT(),h;
+  try{h=await(await fetch('/api/bus_detail/'+busId)).text();}
+  catch(e){h="<p style='color:#ef4444;padding:20px;text-align:center;'>Chyba pri nacitani JR.</p>";}
+  if(req===_ttReq)document.getElementById('ttc').innerHTML=h;
+}
+// Jízdní řád spoje z okna odjezdů: autobus z našich dat, vlak ze Spojenky (jeden dotaz až po kliknutí)
+const _tripCache=new Map();
+async function showTrip(d,stopName){
+  if(!d.trip_id&&!d.conn)return showTT(d.bus_id);
+  let req=openTT(),key=d.trip_id||d.conn,stops=_tripCache.get(key),box=document.getElementById('ttc');
+  try{
+    if(!stops){
+      stops=d.trip_id?(await(await fetch('/api/trip_stops/'+encodeURIComponent(d.trip_id))).json()).stops
+        :(await(await fetch(`${SPOJENKA}/connections/${encodeURIComponent(d.conn)}?route=true&trajectory=false`,{headers:{'X-API-Level':'20'}})).json()).route
+          .map(x=>({name:x.stopPostRef.stationRef.name,time:(x.departureTime||x.arrivalTime).slice(11,16)}));
+      if(stops.length)_tripCache.set(key,stops);
+    }
+  }catch(e){appLog('Jízdní řád spoje: '+e,'warn');}
+  if(req!==_ttReq)return;
+  if(!stops||!stops.length){box.innerHTML='<div class="sip-msg">Jízdní řád tohoto spoje se nepodařilo načíst.</div>';return;}
+  let same=n=>_sNorm(n).replace(/[^a-z0-9]/g,'')===_sNorm(d.stop||stopName).replace(/[^a-z0-9]/g,'');
+  let here=stops.findIndex(x=>same(x.name)&&x.time===d.time);
+  if(here<0)here=stops.findIndex(x=>same(x.name));
+  box.innerHTML='<div class="tl-top"><span class="dep-l"></span><div><b></b><small></small></div></div><ol class="tl"></ol>';
+  let top=box.firstChild,ol=box.lastChild;
+  top.classList.toggle('train',!!d.train);
+  top.children[0].textContent=d.line;
+  top.querySelector('b').textContent=_stopTxt(stops[stops.length-1].name);
+  top.querySelector('small').textContent=[d.train?'vlak '+d.train:d.spoj?'spoj '+d.spoj:'',d.day||(d.tomorrow?'zítra':''),d.delay===null?'':d.delay>0?`zpoždění ${d.delay} min`:'jede včas'].filter(Boolean).join(' · ');
+  if(d.bus_id){let b=document.createElement('button');b.className='dep-f';b.textContent='Sledovat na mapě';b.onclick=()=>followFromStop(d.bus_id);top.appendChild(b);}
+  stops.forEach((x,i)=>{
+    let li=document.createElement('li'),t=document.createElement('time');
+    li.className=i<here?'past':i===here?'here':'';
+    t.textContent=x.time;li.append(t,_stopTxt(x.name));ol.appendChild(li);
+  });
+  if(here>3)document.getElementById('ttb').scrollTop=ol.children[here].offsetTop-150;
+}
+const _stopTxt=n=>String(n).replace(/,+/g,', ').replace(/\\s+/g,' ');
+function followFromStop(id){
+  let b=lastArr.find(x=>String(x.id)===String(id));
+  if(!b){showAdminToast('Tenhle spoj už na mapě není.',false);return;}
+  closeTimetable();closeStopInfo();
+  if(followId===b.id)map.setView([b.lat,b.lng],16);else toggleFollow(b.id,b.id);
 }
 
 function closeTimetable() {
-  document.getElementById('ttm').classList.remove('open');
+  _ttReq++;
+  if (document.getElementById('ttm').classList.contains('open')) sheetHide(document.getElementById('ttb'), () => document.getElementById('ttm').classList.remove('open'));
   // Zobrazit ozubené kolečko (nastavení) zpět
   let setWrap = document.getElementById('settings-btn-wrap');
   if (setWrap) setWrap.style.display = '';
@@ -5355,7 +5518,7 @@ function closeSettingsPanel(e) {
   let p = document.getElementById('settings-panel');
   let ov = document.getElementById('settings-overlay');
   let b = document.getElementById('settings-toggle-btn');
-  if(p) p.style.display = 'none';
+  if(p && p.style.display !== 'none') sheetHide(p, () => { p.style.display = 'none'; });
   if(ov) ov.style.display = 'none';
   if(b) {
     b.classList.remove('is-open');
@@ -5375,6 +5538,7 @@ function toggleSettingsPanel(e) {
   if(isOpen) {
     closeSettingsPanel(e);
   } else {
+    sheetReset(p);
     p.style.display = 'block';
     if(ov) ov.style.display = 'block';
     if(b) {
@@ -5501,7 +5665,8 @@ let pubMoveTimer=null;
 
 let _openStop=null,_stopRing=null,_stopTimer=null;
 function closeStopInfo(){
-  document.getElementById('stop-info-pop').style.display='none';
+  let pop=document.getElementById('stop-info-pop');
+  if(_openStop)sheetHide(pop,()=>{pop.style.display='none';});
   clearInterval(_stopTimer);_openStop=null;
   if(_stopRing){map.removeLayer(_stopRing);_stopRing=null;}
 }
@@ -5523,7 +5688,9 @@ function showStopInfo(s){
   document.getElementById('sip-idos').href=`https://idos.cz/${train?'vlaky':s.mode==='mixed'?'vlakyautobusymhdvse':'autobusy'}/odjezdy/vysledky/?f=${encodeURIComponent(s.name)}`;
   document.getElementById('sip-board').innerHTML='<div class="sip-msg">Načítám odjezdy…</div>';
   _stopRing=L.circleMarker([s.lat,s.lng],{radius:20,color:train?'#f59e0b':'#38bdf8',weight:4,fillOpacity:.15,interactive:false}).addTo(map);
+  sheetReset(pop);
   pop.style.display='flex';
+  if(MOBILE_MAP.matches)panAboveSheet([s.lat,s.lng]);
   loadDepartures(s);
   _stopTimer=setInterval(()=>loadDepartures(s),30000);
 }
@@ -5541,7 +5708,7 @@ async function spojenkaDepartures(s){
       let r=await fetch(`${SPOJENKA}/stations/${st.persistentId}/departures?limit=20`,{method:'POST',headers:h,body:'{}'});
       return (await r.json()).map(d=>{
         let c=d.connection,no=(a,n)=>((a||[]).find(x=>x.registryName===n)||{}).number,ids=((c.line&&c.line.ids)||[]).find(x=>x.ids==='IDPK');
-        return {at:Date.parse(d.departureTime),time:d.departureTime.slice(11,16),dest:c.destination.stationRef.name,train:no(c.numbers,'KADR'),
+        return {conn:c.persistentId,stop:d.post&&d.post.stationRef.name,at:Date.parse(d.departureTime),time:d.departureTime.slice(11,16),dest:c.destination.stationRef.name,train:no(c.numbers,'KADR'),
           line:(ids&&ids.localLineCode)||no(c.line&&c.line.numbers,'KADR_LA')||no(c.line&&c.line.numbers,'CISJR')||no(c.numbers,'KADR')||''};
       });
     })()};
@@ -5568,24 +5735,31 @@ async function loadDepartures(s){
   }
   if(_openStop!==s)return;
   document.getElementById('sip-spojenka').style.display=spojenka?'':'none';
+  let first=!board.querySelector('.dep'),day='';
   board.innerHTML='';
   if(data.status!=='success'||!data.departures.length){
     let m=document.createElement('div');m.className='sip-msg';
     m.textContent=data.status!=='success'?data.message:s.mode==='train'?'Odjezdy vlaků se teď nepodařilo načíst.':'Dnes ani zítra odsud podle jízdního řádu nic nejede.';
     board.appendChild(m);return;
   }
-  data.departures.forEach(d=>{
-    let row=document.createElement('div');row.className='dep'+(d.bus_id?' live':'');
-    row.innerHTML='<div class="dep-l"></div><div class="dep-d"><span></span><small></small></div><div class="dep-t"><span></span><small></small></div>';
-    row.children[0].textContent=d.line;
-    if(String(d.line).length>5)row.children[0].style.fontSize='10px';
-    row.children[1].children[0].textContent=String(d.dest).replace(/,+/g,', ').replace(/\\s+/g,' ');
-    let sub=row.children[1].children[1];
-    if(d.delay===null)sub.textContent=(d.train?'vlak '+d.train+' · ':'')+(d.day||(d.tomorrow?'zítra':'podle jízdního řádu'));
-    else{sub.textContent=d.delay>0?`● na mapě, zpoždění ${d.delay} min`:'● na mapě, jede včas';sub.style.color=d.delay>=5?'#f87171':'#34d399';}
-    row.children[2].children[0].textContent=d.time;
-    row.children[2].children[1].textContent=d.in_min<1?'teď':d.in_min<60?`za ${d.in_min} min`:d.tomorrow||d.day?'':`za ${Math.floor(d.in_min/60)} h ${d.in_min%60} min`;
-    if(d.bus_id)row.onclick=()=>{let b=lastArr.find(x=>String(x.id)===String(d.bus_id));if(b)zoomToSpz(b.lat,b.lng,String(b.id));};
+  data.departures.forEach((d,i)=>{
+    let dd=d.day||(d.tomorrow?'zítra':'');
+    if(dd!==day){let h=document.createElement('div');h.className='dep-day';h.textContent=day=dd;board.appendChild(h);}
+    let row=document.createElement('div'),late=d.delay>=5;
+    row.className='dep'+(d.bus_id?' live':'')+(late?' late':'')+(first?' in':'');
+    if(first)row.style.animationDelay=Math.min(i,8)*25+'ms';
+    row.innerHTML='<div class="dep-l"></div><div class="dep-d"><span></span><small></small></div><div class="dep-t"><span></span><small></small></div><button class="dep-jr" title="Jízdní řád spoje" aria-label="Jízdní řád spoje"><i class="fas fa-list-ul"></i></button>';
+    let [l,dest,t,jr]=row.children;
+    l.textContent=d.line;
+    if(String(d.line).length>5)l.style.fontSize='10px';
+    dest.children[0].textContent=_stopTxt(d.dest);
+    dest.children[1].textContent=d.bus_id?(d.delay>0?`+${d.delay} min`:'jede včas'):d.train?'vlak '+d.train:d.spoj?'spoj '+d.spoj:'';
+    if(d.bus_id){let b=document.createElement('button');b.className='dep-f';b.textContent='Sledovat';dest.appendChild(b);}
+    let soon=!dd&&d.in_min<60;
+    t.children[0].textContent=!soon?d.time:d.in_min<1?'teď':d.in_min+' min';
+    t.children[1].textContent=soon?d.time:dd?'':`za ${Math.floor(d.in_min/60)} h ${d.in_min%60} min`;
+    jr.onclick=e=>{e.stopPropagation();showTrip(d,s.name);};
+    row.onclick=()=>d.bus_id?followFromStop(d.bus_id):showTrip(d,s.name);
     board.appendChild(row);
   });
 }
@@ -5716,7 +5890,7 @@ function zoomToSpz(lat,lng,busId){
 }
 function openStop(s){
   _closeSearch();
-  map.setView([s.lat,s.lng],16);
+  map.setView([s.lat,s.lng],16,{animate:!MOBILE_MAP.matches});
   if(!pubStopsMode)togglePubStops();
   showStopInfo(s);
 }
@@ -17384,7 +17558,8 @@ def _bus_departures(name, pos, now, limit):
                 line = str(r["route_short_name"])
                 out.append({"line": line[3:].lstrip("0") if len(line) == 6 else line, "line_id": line, "spoj": r["spoj_cislo"],
                             "dest": last["name"], "time": f"{dep // 60 % 24:02d}:{dep % 60:02d}", "in_min": dep + max(0, delay) - now_min,
-                            "tomorrow": offset == 1, "delay": delay if bus else None, "bus_id": bus.get("id") if bus else None})
+                            "tomorrow": offset == 1, "delay": delay if bus else None, "bus_id": bus.get("id") if bus else None,
+                            "trip_id": r["trip_id"]})
                 if len(out) >= limit:
                     return out
     finally:
@@ -17443,6 +17618,21 @@ def api_stop_departures():
         return jsonify({"status": "error", "message": "Odjezdy se teď nepodařilo načíst"}), 500
     deps.sort(key=lambda d: d["in_min"])
     return jsonify({"status": "success", "departures": deps})
+
+
+@mapa_bp.route('/api/trip_stops/<trip_id>')
+def api_trip_stops(trip_id):
+    """Zastávky a časy jednoho spoje pro jízdní řád otevřený z odjezdů."""
+    if not os.path.exists(GTFS_DB_PATH):
+        return jsonify({"stops": []})
+    conn = _gtfs_conn()
+    try:
+        rows = conn.execute("SELECT s.name, st.departure_time FROM stop_times st JOIN stops s ON s.stop_id = st.stop_id "
+                            "WHERE st.trip_id = ? ORDER BY st.stop_sequence", (trip_id,)).fetchall()
+    finally:
+        conn.close()
+    mins = [(r["name"], _hm_to_min(r["departure_time"]) or 0) for r in rows]
+    return jsonify({"stops": [{"name": n, "time": f"{m // 60 % 24:02d}:{m % 60:02d}"} for n, m in mins]})
 
 
 @mapa_bp.route('/api/history_spz/<spz>')
