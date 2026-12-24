@@ -1406,6 +1406,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0f172a;}
 #panel-zone{position:fixed;top:0;left:0;right:0;height:40px;z-index:3000;pointer-events:none;}
 #top-nav{position:fixed;top:-72px;left:0;right:0;min-height:58px;background:rgba(8,16,30,0.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);z-index:2999;transition:top 0.3s cubic-bezier(.4,0,.2,1);display:flex;align-items:center;justify-content:center;padding:6px 14px;gap:6px;box-shadow:0 4px 24px rgba(0,0,0,0.7);flex-wrap:wrap;}
 #top-nav.vis{top:0;}
+#top-nav em{font-style:normal;white-space:pre;}
+.only-mob{display:none;}
 #nav-handle{position:fixed;top:0;left:50%;transform:translateX(-50%);width:90px;height:7px;background:rgba(56,189,248,.55);border-radius:0 0 8px 8px;z-index:3001;cursor:pointer;transition:opacity .3s,background .2s,width .2s;}
 #nav-handle:hover{background:rgba(56,189,248,.95);width:130px;}
 #nav-handle.hid{opacity:0;pointer-events:none;}
@@ -1589,21 +1591,11 @@ body.nt-add-active #map{cursor:crosshair !important;}
 #log-body .lg-warn{color:#fbbf24;}
 #log-body .lg-ok{color:#34d399;}
 @media(max-width:768px){
-  #top-nav{gap:4px;padding:6px 4px;height:auto;min-height:50px;flex-wrap:wrap;justify-content:center;align-items:center;z-index:4800 !important;width: 100% !important; border-radius: 0;}
   .n-title,.n-warn,.n-clock{display:none !important;}
   #top-nav .n-logo{display:none;}
-  #top-nav > .n-btn, #tools-wrap > .n-btn { padding: 0 11px; }
-  #top-nav > .n-btn span, #tools-wrap > .n-btn span { display: none; }
-  #icons-btn { padding: 0 8px !important; }
-  #icons-btn img { width: 30px; }
-  body.nav-glass #top-nav { gap: 4px !important; padding: 6px 8px !important; }
-  #icons-btn .sw { display: inline-block !important; }
   #top-nav > .n-btn[aria-label="Discord"], #top-nav .user-avatar-wrap > span { display: none; }
-  #top-nav .user-avatar-wrap { padding: 2px !important; margin-left: 0 !important; }
-  #spz-search-wrap { order: 9; flex: 1 1 100%; }
   #spz-search-inp { width: 100%; font-size: 16px; }
   #spz-results { left: 0; right: 0; width: auto; max-width: none; }
-  #tools-menu { position: fixed; top: 60px; left: 50%; right: auto; transform: translateX(-50%); }
   .user-avatar-wrap { padding: 4px 10px 4px 4px !important; margin-left: 5px !important; }
   .user-avatar-wrap span { font-size: 11px !important; max-width: 70px !important; }
   .user-avatar-wrap .fa-user-circle { font-size: 30px !important; }
@@ -1623,12 +1615,7 @@ body.nt-add-active #map{cursor:crosshair !important;}
     z-index: 9999 !important;
   }
   
-  body.nav-glass #top-nav { width: 98vw !important; max-width: 98vw !important; border-radius: 14px !important; left: 50% !important; transform: translateX(-50%) !important; top: 10px !important; flex-wrap: wrap !important; height: auto !important; box-sizing: border-box; }
-  body.nav-glass-hide #top-nav { top: -160px !important; }
-  body.nav-glass-hide #top-nav.vis { top: 10px !important; }
 
-  .leaflet-top.leaflet-left { top: 85px !important; }
-  #sw { top: 116px; width: auto; left: 12px; right: 68px; transform: none; animation: none; font-size: 12px; }
 
   /* Průhledné sklo a stíny telefon počítá při každém posunu znovu, proto jsou na mobilu vypnuté */
   #top-nav, #settings-panel, #close-route-btn, #edit-route-btn, #save-route-btn { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
@@ -1637,8 +1624,6 @@ body.nt-add-active #map{cursor:crosshair !important;}
   .bus-off { opacity: .5 !important; }
 
   #hf{width:220px; padding: 10px;}
-  .dark-popup .leaflet-popup-content-wrapper{overflow:hidden !important;}
-  .dark-popup .leaflet-popup-content{width:265px!important;max-height:70vh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;}
   
   /* Log and main popups - bottom sheet style */
   #log-panel, #nt-edit-pop, #bus-detail-pop, #stop-info-pop {
@@ -1673,13 +1658,9 @@ body.nt-add-active #map{cursor:crosshair !important;}
   #nt-add-bar{left:10px;right:10px;transform:none;flex-wrap:wrap;gap:5px;top:90px;}
   
   /* HUD floating higher up to not collide with bottom popups */
-  #hud { top: auto !important; bottom: 80px !important; left: 10px !important; right: auto !important; z-index: 4500 !important; }
   
-  #close-route-btn { top: auto !important; bottom: 70px !important; left: 50% !important; transform: translateX(-50%) !important; padding: 8px 22px !important; font-size: 13px !important; z-index: 5000 !important; }
-  #edit-route-btn, #save-route-btn { top: auto !important; bottom: 110px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 5000 !important; }
 
   /* Settings button in right corner */
-  #settings-btn-wrap { top: 116px !important; bottom: auto !important; right: 12px !important; left: auto !important; transform: none !important; z-index: 5000 !important; align-items: flex-end !important; }
   
   /* Center all tutorial boxes on mobile and hide arrows */
   .tut-box {
@@ -1792,15 +1773,6 @@ body.dark-map #settings-toggle-btn.is-open, body.bw-dark-map #settings-toggle-bt
   color: #ffffff !important;
   box-shadow: 0 0 20px rgba(56, 189, 248, 0.6), 0 4px 16px rgba(0,0,0,0.9) !important;
 }
-@media (max-width: 768px) {
-  #settings-btn-wrap {
-    top: 116px !important;
-    right: 12px !important;
-    left: auto !important;
-    transform: none !important;
-    align-items: flex-end !important;
-  }
-}
 
 body.nav-static #top-nav { top: 0 !important; }
 body.nav-glass #top-nav { top: 15px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important; width: max-content !important; max-width: 98vw !important; border-radius: 16px !important; padding: 6px 12px !important; gap: 6px !important; flex-wrap: nowrap !important; background: rgba(8, 16, 30, 0.82) !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; backdrop-filter: blur(16px) saturate(180%) !important; -webkit-backdrop-filter: blur(16px) saturate(180%) !important; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35) !important; }
@@ -1808,10 +1780,71 @@ body.nav-glass-hide #top-nav { top: -150px !important; }
 body.nav-glass-hide #top-nav.vis { top: 15px !important; }
 body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn { display: none !important; }
 
-@media(max-width:768px){
-  body.nav-glass #top-nav { flex-wrap: wrap !important; background: rgba(8,16,30,.96) !important; }
-}
 .map-bw-filter { filter: grayscale(100%) contrast(1.1) opacity(0.9); }
+
+/* === MOBIL: nahoře hledání, dole lišta s popisky, detaily vyjíždějí zespodu === */
+@media(max-width:768px){
+  :root { --bar: calc(58px + env(safe-area-inset-bottom, 0px)); --notify-top: 66px !important; }
+  body, body button, body input, body select { font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }
+  #top-nav em { display: none; }
+  #top-nav .n-btn span::first-letter { text-transform: uppercase; }
+
+  body #top-nav, body.nav-glass #top-nav, body.nav-glass-hide #top-nav, body.nav-glass-hide #top-nav.vis {
+    top: auto !important; bottom: 0 !important; left: 0 !important; right: 0 !important; transform: none !important;
+    width: auto !important; max-width: none !important; height: var(--bar) !important; min-height: 0; box-sizing: border-box;
+    padding: 0 4px env(safe-area-inset-bottom, 0px) !important; gap: 0 !important; flex-wrap: nowrap !important; justify-content: space-around;
+    border: 0 !important; border-top: 1px solid #1e3352 !important; border-radius: 0 !important; background: #08101e !important; box-shadow: none !important; z-index: 4800;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  #nav-handle, #nav-pin-btn { display: none !important; }
+  #top-nav > .n-btn, #tools-wrap > .n-btn { flex: 1 1 0; min-width: 0; height: 56px; padding: 0; flex-direction: column; justify-content: center; gap: 4px; border: 0; background: none; color: #94a3b8; font-size: 11px; font-weight: 600; }
+  #top-nav > .n-btn i, #tools-wrap > .n-btn i { font-size: 19px; line-height: 20px; color: #94a3b8; }
+  #top-nav > .n-btn.on, #top-nav > .n-btn.on i, #tools-wrap.open > .n-btn, #tools-wrap.open > .n-btn i { color: #38bdf8; background: none; }
+  #icons-btn img { width: 44px; height: 20px; object-fit: contain; filter: grayscale(1); opacity: .6; }
+  #icons-btn.on img { filter: none; opacity: 1; }
+  #icons-btn .sw { display: none; }
+  #tools-wrap { flex: 1 1 0; min-width: 0; }
+  #tools-wrap > .n-btn { width: 100%; }
+  #tools-menu { position: fixed; top: auto; bottom: calc(var(--bar) + 8px); left: 10px; right: 10px; width: auto; transform: none; }
+  #tools-menu .n-btn { height: 44px; font-size: 14px; }
+  body:has(#tools-wrap.open) #admin-screen-freeze-btn { display: none !important; }
+
+  #spz-search-wrap { position: fixed; top: 10px; left: 10px; right: 108px; z-index: 4810; }
+  #spz-search-inp { width: 100%; height: 44px; border-radius: 22px; background: #08101e; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  #spz-results { top: 50px; right: -98px; max-height: 55vh; }
+  #top-nav .user-avatar-wrap { position: fixed !important; top: 10px; right: 58px; width: 44px; height: 44px; box-sizing: border-box; justify-content: center; padding: 0 !important; margin: 0 !important; border-radius: 50%; background: #08101e !important; }
+  #settings-btn-wrap { top: 10px; right: 10px; z-index: 4805; }
+  #settings-toggle-btn { width: 44px; height: 44px; background: #08101e !important; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  #settings-panel { position: fixed !important; top: 62px; left: 10px; right: 10px; width: auto !important; margin: 0 !important; box-sizing: border-box; max-height: calc(100vh - 140px) !important; max-height: calc(100dvh - 74px - var(--bar)) !important; }
+  .only-pc { display: none !important; }
+  .only-mob { display: inline !important; }
+
+  .leaflet-control-zoom { display: none; }
+  .leaflet-bottom { bottom: var(--bar); }
+  #sw { top: 64px; left: 10px; right: 10px; width: auto; max-width: none; transform: none; animation: none; font-size: 12px; }
+  #lines-overlay-panel, #line-editor-panel, #depot-admin-panel { top: 64px !important; max-height: calc(100vh - 140px) !important; }
+  #hud { top: auto; bottom: calc(var(--bar) + 12px); left: 10px; right: auto; z-index: 4500; }
+  #close-route-btn, #edit-route-btn, #save-route-btn { top: auto; bottom: calc(var(--bar) + 14px); padding: 10px 20px; font-size: 13px; z-index: 4700; }
+  #close-route-btn { left: 30%; } #edit-route-btn, #save-route-btn { left: 72%; }
+  #admin-toast { bottom: calc(var(--bar) + 66px) !important; }
+  #admin-screen-freeze-btn { left: 10px !important; bottom: calc(var(--bar) + 12px) !important; z-index: 4400 !important; }
+
+  /* Detail vozu, vozovny a zastávky jako list zespodu */
+  .leaflet-popup.sheet { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; margin: 0 !important; transform: none !important; z-index: 4900; }
+  .sheet .leaflet-popup-tip-container { display: none; }
+  .sheet .leaflet-popup-content-wrapper { border-radius: 18px 18px 0 0; border-width: 1px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.4) !important; overflow: hidden; }
+  .sheet .leaflet-popup-content { width: auto !important; max-height: 58vh !important; overflow-y: auto !important; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .sheet a.leaflet-popup-close-button { position: absolute; top: 5px; right: 6px; width: 40px; height: 40px; font: 26px/38px sans-serif; text-align: center; text-decoration: none; color: #cbd5e1; background: #0f172a; border-radius: 50%; }
+  .sheet .ph { padding: 14px 54px 12px 16px; }
+  .sheet .pb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 16px; font-size: 14px; }
+  .sheet .pb > * { grid-column: 1 / -1; margin: 0 !important; }
+  .sheet .pb > div:empty { display: none; }
+  .sheet .pb > .pa { grid-column: auto; }
+  .sheet .pb > [id^="route-btn"] { grid-column: 1 / -1; }
+  .sheet .pa { min-height: 44px; display: flex; align-items: center; justify-content: center; margin: 0; box-sizing: border-box; border-radius: 10px; font-size: 13px; line-height: 1.2; text-decoration: none; }
+  #stop-info-pop { left: 0 !important; right: 0 !important; bottom: 0 !important; max-height: 58vh !important; border-width: 1px 0 0; border-radius: 18px 18px 0 0; z-index: 4900 !important; }
+  .sip-x { width: 40px; height: 40px; }
+}
 </style>
 
 <div id="map-wrap">
@@ -1822,10 +1855,10 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
       <img src="/static/img/datacorebot_n.png" alt="OIS IDPK">
     </a>
     __AD_BTN__
-    <button id="pub-stops-btn" onclick="togglePubStops()" class="n-btn" title="Zastávky a odjezdy z nich"><i class="fas fa-map-marker-alt"></i> <span>Zastávky a odjezdy</span></button>
+    <button id="pub-stops-btn" onclick="togglePubStops()" class="n-btn" title="Zastávky a odjezdy z nich"><i class="fas fa-map-marker-alt"></i> <span>Zastávky<em> a odjezdy</em></span></button>
     <button id="lines-overlay-btn-pub" onclick="toggleLinesPanel()" class="n-btn" title="Zobrazit trasy linek"><i class="fas fa-route"></i> <span>Linky</span></button>
-    <button id="moving-only-btn" onclick="toggleOnlyMovingBuses()" class="n-btn" title="Zobrazit pouze vozy v jízdě (skrýt odstavené, vozovny a neaktivní)"><i class="fas fa-play"></i> <span>Jen v jízdě</span></button>
-    <button id="icons-btn" onclick="toggleVehicleIcons(!window.vehicleIconsOn)" class="n-btn" title="Zobrazit vozy jako obrázky autobusů, nebo jako barevná kolečka"><img src="/static/img/mapa/iveco13.webp" alt=""> <span>Ikony vozů</span> <b class="sw"></b></button>
+    <button id="moving-only-btn" onclick="toggleOnlyMovingBuses()" class="n-btn" title="Zobrazit pouze vozy v jízdě (skrýt odstavené, vozovny a neaktivní)"><i class="fas fa-play"></i> <span><em>Jen </em>v jízdě</span></button>
+    <button id="icons-btn" onclick="toggleVehicleIcons(!window.vehicleIconsOn)" class="n-btn" title="Zobrazit vozy jako obrázky autobusů, nebo jako barevná kolečka"><img src="/static/img/mapa/iveco13.webp" alt=""> <span>Ikony<em> vozů</em></span> <b class="sw"></b></button>
     <div id="spz-search-wrap">
       <i class="fas fa-search"></i>
       <input id="spz-search-inp" type="search" autocomplete="off" placeholder="SPZ, linka, zastávka…" aria-label="Hledat na mapě"
@@ -1873,10 +1906,10 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
   </div>
   <div id="tut-step-2" class="tut-box" style="display:none;position:absolute;top:90px;left:50%;transform:translateX(-50%);width:90%;max-width:400px;background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.8);color:white;text-align:center;">
     <div class="tut-arrow-up" style="position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:15px solid transparent;border-right:15px solid transparent;border-bottom:15px solid #38bdf8;"></div>
-    <h3 style="margin-bottom:15px;color:#38bdf8;">Horní navigační panel</h3>
+    <h3 style="margin-bottom:15px;color:#38bdf8;"><span class="only-pc">Horní navigační panel</span><span class="only-mob">Hledání a spodní lišta</span></h3>
     <div style="font-size:13px;color:#cbd5e1;text-align:left;line-height:1.6;margin-bottom:20px;">
-      Tento panel slouží k rychlému <b>vyhledávání spojů</b> a zobrazení konkrétních <b>zastávek či linek</b> přímo na mapě.<br><br>
-      <b>Důležité upozornění:</b> Kliknutím na modré <b>logo</b> v levé části panelu se můžete kdykoliv rychle vrátit na hlavní domovskou stránku.
+      Tento panel slouží k rychlému <b>vyhledávání spojů</b> a zobrazení konkrétních <b>zastávek či linek</b> přímo na mapě.<span class="only-pc"><br><br>
+      <b>Důležité upozornění:</b> Kliknutím na modré <b>logo</b> v levé části panelu se můžete kdykoliv rychle vrátit na hlavní domovskou stránku.</span>
     </div>
     <button onclick="tutNext(3)" style="background:#38bdf8;color:#0f172a;border:none;padding:10px 20px;border-radius:8px;font-weight:bold;cursor:pointer;width:100%;font-size:14px;box-shadow:0 4px 15px rgba(56,189,248,0.4);">Další ➔</button>
   </div>
@@ -2243,8 +2276,8 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
       <button id="bm-btn-bw" class="bm-btn" onclick="setBaseMap('bw')" style="background:#1e293b;border:1px solid #334155;color:#cbd5e1;padding:8px;border-radius:8px;font-size:11px;font-weight:bold;cursor:pointer;transition:0.2s;">⚪ Černobílá</button>
     </div>
 
-    <div style="color:white;font-size:12px;font-weight:bold;margin-bottom:8px;padding-left:4px;">Design navigace</div>
-    <select id="settings-nav-design" onchange="setNavDesign(this.value)" style="width:100%;background:rgba(255,255,255,0.05);color:white;border:1px solid #334155;border-radius:8px;padding:8px;font-size:12px;outline:none;cursor:pointer;margin-bottom:16px;">
+    <div class="only-pc" style="color:white;font-size:12px;font-weight:bold;margin-bottom:8px;padding-left:4px;">Design navigace</div>
+    <select id="settings-nav-design" class="only-pc" onchange="setNavDesign(this.value)" style="width:100%;background:rgba(255,255,255,0.05);color:white;border:1px solid #334155;border-radius:8px;padding:8px;font-size:12px;outline:none;cursor:pointer;margin-bottom:16px;">
       <option value="classic" style="background:#0f172a;">Klasická (srolovací)</option>
       <option value="static" style="background:#0f172a;">Klasická (stálá)</option>
       <option value="glass" style="background:#0f172a;">Nový design (Glass - stálá)</option>
@@ -3212,7 +3245,7 @@ if(qLat && qLng && !isNaN(parseFloat(qLat)) && !isNaN(parseFloat(qLng))){
   dLat=parseFloat(hp[0]);dLng=parseFloat(hp[1]);dZoom=17;
 }
 
-var map=L.map('map',{zoomControl:false}).setView([dLat,dLng],dZoom);
+var map=L.map('map',{zoomControl:false,fadeAnimation:!MOBILE_MAP.matches}).setView([dLat,dLng],dZoom);
 L.control.zoom({position:'bottomleft'}).addTo(map);
 
 // Pokud byly v URL předány souřadnice ukončení trasy, vykreslit výrazný koncový pin s popupem
@@ -3314,10 +3347,21 @@ if (setupWizardDone !== 'true') {
 setGraphicsLevel(savedGfx, true);
 map.on('moveend', placeAllMarkers);
 
-// Během tažení prstem se značky nepřepočítávají, jinak se posun zasekne
-let _dragSince = 0;
-map.on('dragstart', () => { _dragSince = Date.now(); });
-map.on('dragend', () => { _dragSince = 0; });
+// Mobil: okno vozu se přesune z mapy do listu u spodního okraje a vůz se posune nad něj
+map.on('popupopen', e => {
+  if (!MOBILE_MAP.matches || !/dark-popup/.test(e.popup.options.className)) return;
+  let el = e.popup.getElement();
+  el.classList.add('sheet');
+  document.body.appendChild(el);
+  let p = map.latLngToContainerPoint(e.popup.getLatLng()), s = map.getSize();
+  if (p.y < 80 || p.y > s.y * 0.38 || p.x < 30 || p.x > s.x - 30) map.panBy([p.x - s.x / 2, p.y - s.y * 0.24]);
+});
+
+// Dokud se mapa hýbe (tažení, dojezd, přibližování), značky se nepřepočítávají, jinak se pohyb zasekne
+let _moveSince = 0;
+map.on('movestart', () => { _moveSince = Date.now(); });
+map.on('moveend', () => { _moveSince = 0; });
+const mapMoving = () => _moveSince && Date.now() - _moveSince < 6000;
 
 // Smart pan during tracking: allow user to pan, return to bus 1.5s after release
 let _panReturnTimer=null;
@@ -5668,7 +5712,7 @@ function mapSearchKey(e){
 function _closeSearch(){let i=document.getElementById('spz-search-inp');i.value='';i.blur();document.getElementById('spz-results').innerHTML='';}
 function zoomToSpz(lat,lng,busId){
   _closeSearch();
-  map.setView([lat,lng],16);setTimeout(()=>{let m=window.busMarkersMap.get(busId);if(m)openBusPopup(m);},200);
+  map.setView([lat,lng],16,{animate:!MOBILE_MAP.matches});setTimeout(()=>{let m=window.busMarkersMap.get(busId);if(m)openBusPopup(m);},200);
 }
 function openStop(s){
   _closeSearch();
@@ -5681,10 +5725,11 @@ function openStop(s){
 async function fetchBuses(){
   if (fetchBuses._inflight) return;
   if (window.adminFreezeMode) return;
-  if (_dragSince && Date.now() - _dragSince < 6000) return;
+  if (mapMoving()) return;
   fetchBuses._inflight = true;
   try{
     let r=await fetch('/api/live_buses?t=' + Date.now(), { cache: 'no-store' }),data=await r.json();
+    while (mapMoving()) await new Promise(ok => setTimeout(ok, 100));
     if(data.server_time)document.getElementById('systemTimeClock').innerText=data.server_time;
     if(typeof data.worker_uptime_seconds==='number')checkSW(data.worker_uptime_seconds);
     if(data.status!=='success')return;
@@ -6465,7 +6510,7 @@ async function fetchBuses(){
           m._coreKey = coreKey;
           m._lastIconHtml = icon.options.html;
           m._buildPopup = buildPopup;
-          m.bindPopup(() => m._buildPopup(), {className:'dark-popup', maxWidth:300, autoPanPaddingTopLeft: MOBILE_MAP.matches ? [5, 118] : [5, 5]});
+          m.bindPopup(() => m._buildPopup(), {className:'dark-popup', maxWidth:300, autoPan: !MOBILE_MAP.matches});
           m._busId = bus.id;
           m.on('popupopen', ()=>{
               openPopupBusId=bus.id;
@@ -14369,7 +14414,7 @@ def is_admin_bypass_active():
 
 
 _AD_BTN_NORMAL = '<a href="/mapa_admin" class="n-btn" title="Přejít na admin mapu"><i class="fas fa-user-shield"></i> <span>Admin</span></a>'
-_AD_BTN_ADMIN  = '<a href="/mapa" class="n-btn" title="Zpět na veřejnou mapu"><i class="fas fa-arrow-left"></i> <span>Veřejná mapa</span></a>'
+_AD_BTN_ADMIN  = '<a href="/mapa" class="n-btn" title="Zpět na veřejnou mapu"><i class="fas fa-arrow-left"></i> <span>Veřejná<em> mapa</em></span></a>'
 
 
 def _get_avatar_html(req):
