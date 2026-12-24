@@ -45,7 +45,7 @@ import logging
 import io
 from werkzeug.exceptions import HTTPException
 
-from interaktivnimapa import mapa_bp, start_map_background_task, DEPOT_DISCORD_QUEUE, DEPOT_ZONES
+from interaktivnimapa import mapa_bp, start_map_background_task, reload_gtfs, DEPOT_DISCORD_QUEUE, DEPOT_ZONES
 
 try:
     from html_templates import *
@@ -16163,41 +16163,37 @@ def mobilni_sdileni_page():
     return render_template_string(html)
 
 def check_and_download_latest_gtfs():
-
+    """Stáhne nejnovější vydání jízdních řádů z GitHubu. (Záznam verzí v Supabase se přestal obnovovat a server zůstal na starých datech.)"""
     try:
-        import requests, os
-        supabase_url = os.environ.get("SUPABASE_URL")
-        supabase_key = os.environ.get("SUPABASE_SERVICE_KEY")
-        if not supabase_url or not supabase_key: return
+        import requests
+        repo_url = f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', 'marek-1cz/DataCoreBot')}/releases"
+        # /latest jen přesměruje na nejnovější vydání, číslo verze je na konci adresy
+        tag = requests.get(f"{repo_url}/latest", allow_redirects=False, timeout=10).headers.get("Location", "").rsplit("/", 1)[-1]
+        if not tag.startswith("gtfs-"):
+            print(f"GTFS: nejnovější vydání se nepodařilo zjistit ({tag!r}).")
+            return
+        _base_dir = os.path.dirname(os.path.abspath(__file__))
+        _db_path = os.path.join(_base_dir, "gtfs_stops_idpk.db")
+        _ver_path = os.path.join(_base_dir, ".current_gtfs_version")
+        if os.path.exists(_ver_path):
+            with open(_ver_path, "r") as f:
+                if f.read().strip() == tag:
+                    return
 
-        headers = {"apikey": supabase_key, "Authorization": f"Bearer {supabase_key}"}
-        r = requests.get(f"{supabase_url}/rest/v1/gtfs_feed_versions?select=version_tag,release_url&order=id.desc&limit=1", headers=headers, timeout=10)
-        if r.status_code == 200:
-            data = r.json()
-            if data:
-                tag = data[0].get("version_tag")
-                _base_dir = os.path.dirname(os.path.abspath(__file__))
-                _db_path = os.path.join(_base_dir, "gtfs_stops_idpk.db")
-                _ver_path = os.path.join(_base_dir, ".current_gtfs_version")
-                if os.path.exists(_ver_path):
-                    with open(_ver_path, "r") as f:
-                        if f.read().strip() == tag:
-                            return
-
-                download_url = f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', 'marek-1cz/DataCoreBot')}/releases/download/{tag}/gtfs_stops_idpk.db"
-                print(f"Stahuji novou GTFS databázi ({tag})...")
-                dl_r = requests.get(download_url, stream=True, timeout=120)
-                if dl_r.status_code == 200:
-                    _tmp_path = _db_path + ".tmp"
-                    with open(_tmp_path, "wb") as f:
-                        for chunk in dl_r.iter_content(chunk_size=8192):
-                            f.write(chunk)
-                    os.replace(_tmp_path, _db_path)
-                    with open(_ver_path, "w") as f:
-                        f.write(tag)
-                    print(f"GTFS databáze aktualizována na {tag}.")
-                else:
-                    print(f"Nelze stáhnout GTFS {tag}: HTTP {dl_r.status_code}")
+        print(f"Stahuji novou GTFS databázi ({tag})...")
+        dl_r = requests.get(f"{repo_url}/download/{tag}/gtfs_stops_idpk.db", stream=True, timeout=120)
+        if dl_r.status_code == 200:
+            _tmp_path = _db_path + ".tmp"
+            with open(_tmp_path, "wb") as f:
+                for chunk in dl_r.iter_content(chunk_size=8192):
+                    f.write(chunk)
+            os.replace(_tmp_path, _db_path)
+            with open(_ver_path, "w") as f:
+                f.write(tag)
+            reload_gtfs()
+            print(f"GTFS databáze aktualizována na {tag}.")
+        else:
+            print(f"Nelze stáhnout GTFS {tag}: HTTP {dl_r.status_code}")
     except Exception as e:
         print(f"Chyba při aktualizaci GTFS: {e}")
 

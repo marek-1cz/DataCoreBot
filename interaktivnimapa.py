@@ -9191,6 +9191,12 @@ def _load_gtfs():
         return False
 
 
+def reload_gtfs():
+    """Po stažení nové databáze: zastávky v paměti a zapamatované spoje jsou ze staré."""
+    _load_gtfs()
+    _gtfs_trip_ends.cache_clear()
+
+
 TRAIN_STATIONS = {}           # normalizovaný název -> [(název, lat, lng)]; zdroj nadrazi.json (OpenStreetMap)
 _STATION_ABBREV = [(re.compile(p), r) for p, r in (
     (r'\bhl\.?\s*n(adr)?\b\.?', 'hlavni nadrazi'), (r'\bz\.\s*ruda\b', 'zelezna ruda'),
