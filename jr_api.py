@@ -840,11 +840,12 @@ def get_trips(line_id, dir_idx=0, day="weekday", variant_id=None):
             waiting_map = defaultdict(lambda: defaultdict(list))
             transfer_map = defaultdict(lambda: defaultdict(list))
             try:
-                # 1. to_trip_id je náš spoj -> NÁŠ SPOJ ČEKÁ na spoj from_line / from_spoj (trojúhelník)
+                # 1. to_trip_id je náš spoj -> NÁŠ SPOJ ČEKÁ na spoj from_line / from_spoj (trojúhelník); jen kde je čekání garantované
                 cur.execute(f"""
                     SELECT to_trip_id, from_line, from_spoj, stop_name, max_waiting_time, transfer_type
                     FROM transfers
                     WHERE to_trip_id IN ({q_marks_trips})
+                      AND (transfer_type = '1' OR max_waiting_time > 0)
                 """, tids)
                 for r in cur.fetchall():
                     t_id = str(r[0])

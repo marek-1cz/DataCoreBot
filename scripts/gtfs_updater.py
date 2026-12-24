@@ -229,6 +229,10 @@ def main():
         conn.execute("CREATE INDEX idx_stop_times_stop_id ON stop_times(stop_id)")
         conn.execute("CREATE INDEX idx_calendar_service_id ON calendar(service_id)")
         conn.execute("CREATE INDEX idx_calendar_dates_service_id ON calendar_dates(service_id)")
+    # Návaznosti čte jen stránka jízdních řádů (jr_api.py) a ta používá jen IDPK databázi
+    conn_idpk.execute("CREATE TABLE transfers (from_trip_id TEXT, to_trip_id TEXT, stop_name TEXT, transfer_type TEXT, max_waiting_time INTEGER, from_line TEXT, from_spoj TEXT, from_headsign TEXT, to_line TEXT, to_spoj TEXT, to_headsign TEXT)")
+    conn_idpk.execute("CREATE INDEX idx_transfers_from_trip ON transfers(from_trip_id)")
+    conn_idpk.execute("CREATE INDEX idx_transfers_to_trip ON transfers(to_trip_id)")
     
     total_stops_inserted = 0
     with zf.open("stops.txt") as f:
@@ -327,6 +331,7 @@ def main():
     with zf.open("trips.txt") as f:
         reader = csv.DictReader(io.TextIOWrapper(f, encoding='utf-8-sig'))
         trips_db_idpk = []
+        trip_info = {}  # trip_id -> (linka, spoj, směr), pro návaznosti
         trips_db_fall = []
         for row in reader:
             trip_short = row.get('trip_short_name', '')
@@ -364,6 +369,7 @@ def main():
             t_head = t_head.replace('Závod', 'záv.')
             
             val = (row['trip_id'], row['route_id'], row.get('service_id', ''), t_head, spoj)
+            trip_info[row['trip_id']] = (route_id_to_short.get(row['route_id'], ''), str(spoj or ''), t_head)
             if row['trip_id'] in trips_idpk:
                 trips_db_idpk.append(val)
             elif row['trip_id'] in trips_fallback:
@@ -442,6 +448,22 @@ def main():
         if batch_fall:
             conn_fall.executemany("INSERT INTO stop_times VALUES (?,?,?,?,?,?)", batch_fall)
         
+    if "transfers.txt" in zf.namelist():
+        print("Vkládám návaznosti z transfers.txt...")
+        idpk_stop_names = dict(conn_idpk.execute("SELECT stop_id, name FROM stops"))
+        with zf.open("transfers.txt") as f:
+            rows_tr = []
+            for row in csv.DictReader(io.TextIOWrapper(f, encoding='utf-8-sig')):
+                t_from, t_to = row.get('from_trip_id', ''), row.get('to_trip_id', '')
+                if t_from not in trips_idpk and t_to not in trips_idpk:
+                    continue
+                # Web páruje podle názvu zastávky; když se u navazujícího spoje jmenuje jinak, jsou potřeba oba
+                s_names = {idpk_stop_names.get(s_id) for t_id, s_id in ((t_from, row['from_stop_id']), (t_to, row['to_stop_id'])) if t_id in trips_idpk} - {None}
+                wait = row.get('max_waiting_time', '')
+                for s_name in sorted(s_names):
+                    rows_tr.append((t_from, t_to, s_name, row.get('transfer_type', ''), int(wait) if wait else None, *trip_info.get(t_from, ('', '', '')), *trip_info.get(t_to, ('', '', ''))))
+        conn_idpk.executemany("INSERT INTO transfers VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows_tr)
+
     conn_idpk.commit()
     conn_fall.commit()
     conn_idpk.close()
