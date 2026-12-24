@@ -5340,7 +5340,7 @@ async function loadNTStops(){
       m.on('click',()=>openNtEdit(s,m));
       m.on('dragend',async()=>{
         let pos=m.getLatLng();m.setIcon(ntDotIcon('nt-dot-saving'));
-        let res=await fetch('/api/admin/save_stop_override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:s.name,lat:pos.lat,lng:pos.lng})});
+        let res=await fetch('/api/admin/save_stop_override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:s.name,lat:pos.lat,lng:pos.lng,mode:s.mode||'bus'})});
         let rd=await res.json();
         if(rd.status==='success'){s.manual=true;m.setIcon(ntDotIcon(ntDotClass(s)));m.setTooltipContent(`<b>${s.mode==='train'?'🚂':'🚏'} ${s.name}</b>${ntLabel(s)}`);showAdminToast(`💾 ${s.name}`,true);}
         else{showAdminToast('Chyba: '+(rd.message||'?'),false);}
@@ -5420,9 +5420,10 @@ async function saveNtFlags(){
   // saveNtFlags uloží jen zbývající metadata (approx/substitute/display_name)
   try{
     let res=await fetch('/api/admin/save_stop_override',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:s.name,lat:pos.lat,lng:pos.lng,approx,substitute,notfound,display_name,mode,custom_lines:s.lines||null})});
+      body:JSON.stringify({name:s.name,lat:pos.lat,lng:pos.lng,approx,substitute,notfound,display_name,mode,old_mode:s.mode||'bus',custom_lines:(s.lines||[]).length?s.lines:null})});
     let rd=await res.json();
     if(rd.status==='success'){
+      if(mode!==(s.mode||'bus'))loadNTStops();  // starý záznam jiného typu zmizel, linky se mohly změnit
       Object.assign(s,{approx,substitute,display_name,mode,manual:true});
       m.setIcon(ntDotIcon(ntDotClass(s)));
       let icon=s.mode==='train'?'🚂':'🚏';
@@ -16962,6 +16963,11 @@ def api_admin_save_stop_override():
     }
     base_key = _norm_txt(name)
     CONFIDENCE_LOG.pop(base_key, None)
+
+    # Přepnutí typu (vlak -> autobus): starý záznam by jinak zůstal na mapě vedle nového
+    old_key = f"{base_key}|{data.get('old_mode') or mode}"
+    if old_key != key and STOP_OVERRIDES.pop(old_key, None):
+        _mapa_data_save("stop", old_key, None)
 
     return _nt_save_response("stop", key, STOP_OVERRIDES[key])
 
