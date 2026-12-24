@@ -5515,7 +5515,7 @@ async function loadDepartures(s){
   if(s.mode==='train'||!(data.departures||[]).length){
     try{
       let live=data.departures||[],plan=await spojenkaDepartures(s);
-      plan.forEach(d=>{let l=live.find(x=>d.train&&String(x.line)===d.train);if(l){d.delay=l.delay;d.bus_id=l.bus_id;d.in_min=l.in_min;}});
+      plan.forEach(d=>{let l=live.find(x=>d.train&&String(x.line)===d.train);if(l){d.delay=l.delay;d.bus_id=l.bus_id;d.in_min=l.in_min;d.time=l.time;}});
       if(plan.length){
         data={status:'success',departures:live.filter(l=>!plan.some(d=>d.bus_id===l.bus_id)).concat(plan).sort((a,b)=>a.in_min-b.in_min)};
         spojenka=true;
