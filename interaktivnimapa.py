@@ -11985,7 +11985,8 @@ def background_map_worker():
             merged_ids = {str(v.get("pvvd_id")) for v in merged_vehicles}
             merged_spz = {normalize_spz_key(v.get("spz")) for v in merged_vehicles}
             prev_live = {b["id"]: b for b in LIVE_BUSES_DATA if str(b["id"]).startswith("-")}
-            for bid_cached, c_cached in list(GLOBAL_BUS_CACHE.items()):
+            # Od naposledy viděných: při stejné SPZ zůstane na mapě jen nejnovější záznam
+            for bid_cached, c_cached in sorted(GLOBAL_BUS_CACHE.items(), key=lambda kv: kv[1].get("parked_since") or 0, reverse=True):
                 if bid_cached in merged_ids:
                     continue
                 if str(bid_cached).startswith("-"):
@@ -12002,6 +12003,7 @@ def background_map_worker():
                     # Stejná SPZ už je na mapě pod jiným ID, nebo vůz >24 h nikdo neviděl mimo vozovnu
                     GLOBAL_BUS_CACHE.pop(bid_cached, None)
                     continue
+                merged_spz.add(normalize_spz_key(c_cached.get("spz")))
                 if is_train_vehicle(bid_cached, c_cached.get("line")) or c_cached.get("is_train"):
                     continue
                 if bid_cached in ADMIN_DELETED_BUSES:
