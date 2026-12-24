@@ -813,14 +813,80 @@ def validate_nickname(nick: str, db=None) -> tuple[bool, str]:
     return True, ""
 
 
+# Časté překlepy v doméně -> co tím uživatel nejspíš myslel
+_EMAIL_DOMAIN_TYPOS = {
+    "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gmal.com": "gmail.com", "gamil.com": "gmail.com", "gnail.com": "gmail.com",
+    "gmail.cz": "gmail.com", "gmail.co": "gmail.com", "gmail.con": "gmail.com", "gmail.cm": "gmail.com", "gmaill.com": "gmail.com",
+    "seznma.cz": "seznam.cz", "sezna.cz": "seznam.cz", "seznm.cz": "seznam.cz", "seznam.com": "seznam.cz", "senzam.cz": "seznam.cz",
+    "seznam.c": "seznam.cz", "emial.cz": "email.cz", "emai.cz": "email.cz", "email.c": "email.cz", "centrun.cz": "centrum.cz",
+    "centrum.c": "centrum.cz", "hotmial.com": "hotmail.com", "hotmai.com": "hotmail.com", "outlok.com": "outlook.com",
+    "outloo.com": "outlook.com", "iclod.com": "icloud.com", "icloud.con": "icloud.com",
+}
+_EMAIL_DOMAIN_OK = {}      # doména -> (přijímá poštu, čas ověření)
+_EMAIL_REFUSED = set()     # adresy, které poštovní server při odeslání odmítl
+
+
+def _email_domain_accepts_mail(domain: str) -> bool:
+    """Má doména poštovní server (MX), nebo aspoň adresu? Když se DNS nedá zeptat, adresu pustíme dál."""
+    hit = _EMAIL_DOMAIN_OK.get(domain)
+    if hit and time.time() - hit[1] < 86400:
+        return hit[0]
+    import urllib.request
+    ok = False
+    try:
+        for rtype in ("MX", "A", "AAAA"):
+            req = urllib.request.Request(f"https://cloudflare-dns.com/dns-query?name={domain}&type={rtype}", headers={"Accept": "application/dns-json"})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                res = json.loads(resp.read())
+            if res.get("Status") == 3:  # doména neexistuje
+                break
+            if res.get("Status") != 0:
+                return True
+            code = {"MX": 15, "A": 1, "AAAA": 28}[rtype]
+            found = [a["data"] for a in res.get("Answer", []) if a.get("type") == code]
+            if found:
+                ok = found != ["0 ."]  # "0 ." = doména výslovně žádnou poštu nepřijímá
+                break
+    except Exception as e:
+        print(f"[EMAIL] Doménu {domain} se nepodařilo ověřit: {e}", flush=True)
+        return True
+    if len(_EMAIL_DOMAIN_OK) > 500:
+        _EMAIL_DOMAIN_OK.clear()
+    _EMAIL_DOMAIN_OK[domain] = (ok, time.time())
+    return ok
+
+
 def validate_email_address(email: str) -> tuple[bool, str]:
     if not email or not isinstance(email, str):
         return False, "E-mailová adresa je povinná."
     e = email.strip().lower()
     import re
-    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", e) or len(e) < 6 or len(e) > 120:
-        return False, "Zadejte platnou e-mailovou adresu."
+    m = re.fullmatch(r"[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{1,24})", e)
+    if not m or len(e) > 120:
+        return False, "Zadejte platnou e-mailovou adresu (bez mezer a diakritiky)."
+    domain = m.group(1)
+    if domain in _EMAIL_DOMAIN_TYPOS:
+        return False, f"Nemá tam být {e.split('@')[0]}@{_EMAIL_DOMAIN_TYPOS[domain]}? Doména {domain} vypadá jako překlep."
+    if e in _EMAIL_REFUSED:
+        return False, "Na tuto adresu se e-mail nedal doručit, schránka neexistuje. Zkontrolujte prosím překlepy."
+    if not _email_domain_accepts_mail(domain):
+        return False, f"Doména {domain} neexistuje nebo nepřijímá e-maily. Zkontrolujte prosím překlepy."
     return True, ""
+
+
+def _report_email(kind: str, to_email: str, err=None):
+    """Zapíše výsledek odeslání e-mailu do systémového logu; neúspěch navíc pošle do logu na Discordu."""
+    import smtplib
+    if isinstance(err, smtplib.SMTPRecipientsRefused) and all(500 <= c[0] < 600 for c in err.recipients.values()):
+        _EMAIL_REFUSED.add(str(to_email).strip().lower())
+    name, _, domain = str(to_email).partition("@")
+    try:
+        from interaktivnimapa import sys_log
+        sys_log(f"[E-MAIL] {kind} na {name[:2]}***@{domain}: " + (f"NEODESLÁNO – {err}".replace(str(to_email), "adresa") if err else "odesláno"))
+    except Exception as e:
+        print(f"[EMAIL] Nelze zapsat do logu: {e}", flush=True)
+    if err:
+        send_log("⚠️ E-mail se nepodařilo odeslat", f"**Druh:** {kind}\n**Příjemce:** `{to_email}`\n**Chyba:** `{err}`", 0xef4444)
 
 
 _SUPPORTERS_BACKUP_FILE = os.path.join(os.path.dirname(__file__), "supporters_backup.json")
@@ -2080,16 +2146,15 @@ def send_magic_link_email(to_email, token, intent='login', source='web'):
                 server.login(SMTP_EMAIL, SMTP_PASSWORD)
                 server.sendmail(SMTP_EMAIL, to_email, raw_msg)
                 server.quit()
-                print(f"[AUTH] Ověřovací e-mail odeslán ({mode}) na {to_email}", flush=True)
+                _report_email("Ověřovací e-mail", to_email)
                 return True
             except Exception as smtp_err:
                 last_err = smtp_err
                 print(f"[AUTH SMTP {mode} ERR] {to_email}: {smtp_err}", flush=True)
+                if isinstance(smtp_err, smtplib.SMTPRecipientsRefused):
+                    break  # adresu server odmítl, druhý způsob připojení nepomůže
 
-        try:
-            send_log("⚠️ Selhání odeslání ověřovacího e-mailu", f"**Příjemce:** `{to_email}`\n**Chyba:** `{last_err}`", 0xef4444)
-        except Exception:
-            pass
+        _report_email("Ověřovací e-mail", to_email, last_err)
         return False
     except Exception as e:
         print(f"[AUTH] Chyba odesílání e-mailu: {e}", flush=True)
@@ -2774,11 +2839,11 @@ def _send_admin_quota_email(subject: str, body_text: str):
                 server.login(SMTP_EMAIL, SMTP_PASSWORD)
                 server.sendmail(SMTP_EMAIL, to_email, raw_msg)
                 server.quit()
-                print(f"[D1 ALERT EMAIL] Odeslán nouzový e-mail ({mode}) na {to_email}", flush=True)
+                _report_email("Upozornění na limit databáze", to_email)
                 return True
             except Exception as e_smtp:
                 last_err = e_smtp
-        print(f"[D1 ALERT EMAIL ERR] {last_err}", flush=True)
+        _report_email("Upozornění na limit databáze", to_email, last_err)
         return False
     except Exception as e_mail:
         print(f"[D1 ALERT EMAIL ERR] {e_mail}", flush=True)
@@ -6032,6 +6097,12 @@ def api_submit_feedback():
             contact_email = ""
             reply_pref = "discord"
 
+        # Na překlep v adrese by odpověď nikdy nedošla
+        if contact_email:
+            ok_email, err_email = validate_email_address(contact_email)
+            if not ok_email:
+                return _cors_jsonify({"status": "error", "message": err_email}), 400
+
         # Zkusit dohledat a propojit existujícího uživatele z tabulky users
         resolved_discord_id = ""
         resolved_email = contact_email
@@ -6679,6 +6750,8 @@ def process_web_auth_email(email, intent, client_ip, nick=None, source='web'):
         
         if send_magic_link_email(email_str, token, intent=intent, source=source):
             return {"status": "success"}, 200
+        elif email_str in _EMAIL_REFUSED:
+            return {"status": "error", "message": validate_email_address(email_str)[1]}, 400
         else:
             return {"status": "error", "message": "E-mail se nepodařilo odeslat. Zkontrolujte prosím nastavení SMTP nebo použijte přihlášení přes Discord."}, 500
     except Exception as e:
@@ -13082,8 +13155,10 @@ def send_notification_email_sync(to_email, embed_data, dm_text, rule_id=None, is
     if not SMTP_EMAIL or not SMTP_PASSWORD:
         raise RuntimeError("SMTP přihlašovací údaje (SMTP_EMAIL / SMTP_PASSWORD) nejsou nastaveny")
     to_email = str(to_email or "").strip()
-    if not to_email or "@" not in to_email:
-        raise ValueError(f"Neplatná e-mailová adresa příjemce: '{to_email}'")
+    ok_email, err_email = validate_email_address(to_email)
+    if not ok_email:
+        _report_email("Notifikace", to_email, err_email)
+        raise ValueError(err_email)
     try:
         from email.mime.multipart import MIMEMultipart
         from email.mime.text import MIMEText
@@ -13163,9 +13238,10 @@ def send_notification_email_sync(to_email, embed_data, dm_text, rule_id=None, is
         server.login(SMTP_EMAIL, SMTP_PASSWORD)
         server.sendmail(SMTP_EMAIL, to_email, msg.as_string())
         server.quit()
+        _report_email("Notifikace", to_email)
         return True
     except Exception as e:
-        print(f"[NOTIF EMAIL] Chyba odesílání e-mailu sync: {e}")
+        _report_email("Notifikace", to_email, e)
         raise e
 
 @app.route('/proc-notifikace')

@@ -23,6 +23,8 @@ import http.cookiejar
 import sqlite3
 import unicodedata
 import concurrent.futures
+import functools
+import itertools
 
 def get_prague_time():
     try:
@@ -150,7 +152,7 @@ except Exception:
     SCRIPT_START_TIME = datetime.now()
 
 # Cesta k GTFS db relativne k tomuto souboru (spolehlivejsi nez working dir)
-GTFS_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gtfs_stops.db")
+GTFS_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gtfs_stops_idpk.db")
 
 # Tolerance pro parovani SPZ v metrech (presnejsi nez stupne)
 ARRIVA_MATCH_DIST_M = 750   # max vzdalenost PVVD pozice od Arriva pozice same SPZ
@@ -1413,123 +1415,54 @@ body.nav-static #nav-handle, body.nav-glass:not(.nav-glass-hide) #nav-handle { d
 .n-logo:hover img{transform:translate(-50%,-50%) scale(1.05);}
 .n-title{flex-shrink:0;line-height:1.2;}.n-title .a{color:#38bdf8;font-size:14px;font-weight:800;}.n-title .b{color:#64748b;font-size:10px;}
 .n-warn{background:#f59e0b;color:#0f172a;padding:3px 8px;border-radius:5px;font-size:10px;font-weight:bold;white-space:nowrap;flex-shrink:0;}
-.n-sp{width:80px;flex:0 0 auto;}
-.n-clock, #admin-mode-badge, #spz-search-inp {
-  background: #020617 !important;
-  border: 1px solid #1e293b !important;
-  color: #94a3b8 !important;
-  font-weight: 700 !important;
-  border-radius: 10px !important;
-  box-shadow: inset 0 2px 8px rgba(0,0,0,0.8) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+#spz-search-inp {
+  box-sizing: border-box; height: 36px; width: 230px; padding: 0 12px 0 34px; border-radius: 10px;
+  background: #020617; border: 1px solid #1e293b; color: #fff; font: 600 13px 'Segoe UI',system-ui,sans-serif; outline: none;
 }
-.n-clock{padding:4px 10px;white-space:nowrap;flex-shrink:0;color:#ffffff !important;}
-#spz-search-inp::placeholder { color: #475569 !important; }
-#spz-results:empty { display: none !important; }
+#spz-search-inp:focus { border-color: #38bdf8; }
+#spz-search-inp::placeholder { color: #64748b; }
+#spz-search-wrap { position: relative; flex-shrink: 0; }
+#spz-search-wrap > i { position: absolute; left: 12px; top: 11px; font-size: 14px; color: #64748b; pointer-events: none; }
+.n-clock { flex-shrink: 0; padding: 0 4px; color: #94a3b8; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+#spz-results { color-scheme: dark; font-family: 'Segoe UI',system-ui,sans-serif; position: absolute; top: 42px; right: 0; width: 330px; max-width: 94vw; box-sizing: border-box; max-height: min(420px,60vh); overflow-y: auto; background: #0b1526; border: 1px solid rgba(56,189,248,.35); border-radius: 12px; z-index: 4100; box-shadow: 0 12px 30px rgba(0,0,0,.7); }
+#spz-results:empty { display: none; }
 
-/* The Gradient Border Buttons */
-.n-btn, #nav-pin-btn, #nt-toggle-btn, #nt-add-btn, #le-toggle-btn, #log-toggle-btn, #depot-toggle-btn {
-  background: linear-gradient(#08101e, #08101e) padding-box,
-              linear-gradient(135deg, rgba(56,189,248,0.6), rgba(2,132,199,0.8)) border-box !important;
-  color: #e2e8f0 !important;
-  border: 1px solid transparent !important;
-  border-radius: 10px !important;
-  font-weight: 700 !important;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
-  padding: 6px 14px !important;
-  font-size: 12px !important;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+/* Tlačítka horní lišty – jeden vzhled a velikost pro veřejnou i admin mapu */
+.n-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex-shrink: 0; box-sizing: border-box;
+  height: 36px; min-width: 36px; padding: 0 12px; border-radius: 10px;
+  background: #0b1526; border: 1px solid rgba(56,189,248,.35); color: #e2e8f0;
+  font: 700 12.5px/1 'Segoe UI',system-ui,sans-serif; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background .2s, border-color .2s, color .2s;
 }
-
-.n-btn:hover, #nav-pin-btn:hover, #nt-toggle-btn:hover, #nt-add-btn:hover, #le-toggle-btn:hover, #log-toggle-btn:hover, #depot-toggle-btn:hover {
-  background: linear-gradient(rgba(56,189,248,0.1), rgba(2,132,199,0.15)) padding-box,
-              linear-gradient(135deg, #38bdf8, #0284c7) border-box !important;
-  color: #ffffff !important;
-  box-shadow: 0 0 16px rgba(2,132,199,0.4), 0 4px 12px rgba(0,0,0,0.6) !important;
-  transform: translateY(-2px);
-}
-
-/* Pinned state */
-#nav-pin-btn.pinned {
-  background: linear-gradient(#08101e, #08101e) padding-box,
-              linear-gradient(135deg, #f59e0b, #ef4444) border-box !important;
-  color: #f59e0b !important;
-  box-shadow: 0 0 12px rgba(245,158,11,0.2) !important;
-}
-
-/* Notifikace Admin Button - Solid Purple Theme with high visibility in Glass & Dark modes */
-#notif-admin-btn {
-  background: linear-gradient(#0e0a1f, #0e0a1f) padding-box,
-              linear-gradient(135deg, rgba(168,85,247,0.85), rgba(124,58,237,0.95)) border-box !important;
-  color: #f3e8ff !important;
-  border: 1px solid transparent !important;
-  border-radius: 10px !important;
-  font-weight: 700 !important;
-  box-shadow: 0 4px 14px rgba(124,58,237,0.35) !important;
-  padding: 6px 14px !important;
-  font-size: 12px !important;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-#notif-admin-btn:hover {
-  background: linear-gradient(rgba(124,58,237,0.3), rgba(168,85,247,0.3)) padding-box,
-              linear-gradient(135deg, #c084fc, #9333ea) border-box !important;
-  color: #ffffff !important;
-  box-shadow: 0 0 20px rgba(168,85,247,0.6), 0 4px 14px rgba(0,0,0,0.6) !important;
-  transform: translateY(-2px);
-}
+.n-btn i { font-size: 14px; color: #38bdf8; }
+.n-btn:hover { background: #12233f; border-color: #38bdf8; color: #fff; }
+.n-btn.on { background: #38bdf8; border-color: #38bdf8; color: #04121f; }
+.n-btn.on i { color: #04121f; }
+#nav-pin-btn.pinned { background: #f59e0b; border-color: #f59e0b; }
+#nav-pin-btn.pinned i { color: #0f172a; }
+/* Přepínač ikon autobusů */
+#icons-btn { padding: 0 12px 0 6px; }
+#icons-btn img { width: 40px; display: block; }
+#icons-btn .sw { width: 30px; height: 16px; border-radius: 9px; background: #334155; position: relative; transition: background .2s; }
+#icons-btn .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .2s; }
+#icons-btn.on .sw { background: #0c4a6e; }
+#icons-btn.on .sw::after { left: 16px; }
+/* Admin nástroje schované pod jedním tlačítkem */
+#tools-wrap { position: relative; flex-shrink: 0; display: none; }
+#tools-menu { display: none; position: absolute; top: 42px; right: 0; width: 220px; padding: 6px; background: #0b1526; border: 1px solid rgba(56,189,248,.35); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.7); z-index: 4100; }
+#tools-wrap.open #tools-menu { display: grid; gap: 4px; }
+#tools-menu .n-btn { justify-content: flex-start; border-color: transparent; background: transparent; }
+#tools-menu .n-btn i { width: 18px; text-align: center; }
+#tools-menu .n-btn:hover { background: #12233f; }
+#tools-menu .n-btn.on { background: #38bdf8; }
 
 /* Lines overlay buttons in legend */
 #lines-legend>div:hover{background:rgba(56,189,248,.08);}
 
-@keyframes pulseAttention {
-  0%, 100% { box-shadow: 0 4px 15px rgba(2, 132, 199, 0.4) !important; }
-  50% { box-shadow: 0 0 25px 10px rgba(56, 189, 248, 0.9) !important; }
-}
-
-/* Výrazné tlačítko "Zobrazit zastávky" - prominentní pro veřejnost */
-#pub-stops-btn {
-  background: linear-gradient(135deg, #38bdf8, #0369a1) !important;
-  color: #ffffff !important;
-  border: none !important;
-  border-radius: 10px !important;
-  font-weight: 800 !important;
-  font-size: 13px !important;
-  cursor: pointer;
-  flex-shrink: 0;
-  white-space: nowrap;
-  box-shadow: 0 4px 15px rgba(2,132,199,0.3) !important;
-  transition: all 0.3s ease;
-  padding: 7px 15px !important;
-  text-decoration: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  animation: pulseAttention 1s ease-in-out 5s 5;
-}
-
-#pub-stops-btn:hover {
-  background: linear-gradient(135deg, #0ea5e9, #075985) !important;
-  box-shadow: 0 6px 20px rgba(2,132,199,0.5) !important;
-  transform: translateY(-2px);
-}
-#pub-stops-btn.active{background:linear-gradient(135deg, #f59e0b, #ef4444) !important;}
+.sw-ic{background:#0f172a;border:2px solid #334155;color:#e2e8f0;padding:12px 8px;border-radius:12px;cursor:pointer;font-weight:bold;font-size:14px;}
+.sw-ic small{display:block;font-weight:500;font-size:11px;color:#94a3b8;margin-top:3px;}
+.sw-ic.on{border-color:#38bdf8;background:#0c2a44;}
 /* Kurzor kříže v NT add mode */
 body.nt-add-active{cursor:crosshair !important;}
 body.nt-add-active #map{cursor:crosshair !important;}
@@ -1577,8 +1510,12 @@ body.nt-add-active #map{cursor:crosshair !important;}
 #ttm.open{display:flex;}
 #ttb{background:#0f172a;border-radius:10px;padding:20px;max-width:700px;width:95%;border:1px solid #38bdf8;max-height:86vh;overflow-y:auto;position:relative;}
 #ttc-btn{position:absolute;top:10px;right:10px;background:#ef4444;color:#fff;border:none;border-radius:50%;width:26px;height:26px;cursor:pointer;font-size:13px;font-weight:bold;}
-#spz-results .sr-item{padding:8px 12px;cursor:pointer;font-size:12px;border-bottom:1px solid #334155;display:flex;align-items:center;gap:8px;}
-#spz-results .sr-item:hover{background:#334155;}
+#spz-results .sr-item{padding:9px 12px;cursor:pointer;font-size:12.5px;border-bottom:1px solid #1e293b;display:flex;align-items:center;gap:10px;color:#e2e8f0;}
+#spz-results .sr-item>div:last-child{min-width:0;}
+#spz-results .sr-item small{display:block;color:#94a3b8;font-size:11px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#spz-results .sr-h{padding:7px 12px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#64748b;background:#081020;}
+#spz-results .sr-dot{width:12px;height:12px;border-radius:50%;flex:none;}
+#spz-results .sr-item:hover,#spz-results .sr-item.sel{background:#12233f;}
 .route-line-future{stroke-dasharray:14 10;animation:routeFlow 0.96s linear infinite;stroke-linecap:round;filter:drop-shadow(0 0 4px currentColor);}
 .route-line-past{stroke-linecap:round;filter:drop-shadow(0 0 1px rgba(0,0,0,.5));}
 .route-line-draw{animation:routeDraw 1.44s ease-out forwards;}
@@ -1613,10 +1550,30 @@ body.nt-add-active #map{cursor:crosshair !important;}
 .pub-dot-approx{background:#f59e0b;border:2px dashed white;}
 .pub-dot-substitute{background:#a855f7;border:2px dashed white;}
 .nt-dot-train{border-radius:0 !important;}
-#stop-info-pop{position:fixed;bottom:18px;left:18px;z-index:4400;background:#1e293b;border:2px solid #38bdf8;border-radius:10px;padding:12px 14px;width:220px;box-shadow:0 8px 24px rgba(0,0,0,.7);display:none;}
-#stop-info-pop .sip-name{color:#38bdf8;font-weight:bold;font-size:13px;margin-bottom:8px;}
-#stop-info-pop .sip-lines{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;}
-#stop-info-pop .sip-line{background:#334155;color:#cbd5e1;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:bold;}
+#stop-info-pop{--sc:#38bdf8;color-scheme:dark;font-family:'Segoe UI',system-ui,sans-serif;position:fixed;bottom:76px;left:18px;z-index:4400;background:#0b1526;border:1px solid var(--sc);border-radius:16px;width:350px;max-width:calc(100vw - 36px);max-height:min(540px,calc(100vh - 170px));box-shadow:0 14px 40px rgba(0,0,0,.75);display:none;flex-direction:column;overflow:hidden;color:#e2e8f0;}
+#stop-info-pop.train{--sc:#f59e0b;}
+.sip-head{display:flex;align-items:center;gap:12px;padding:14px 14px 12px;background:linear-gradient(135deg,color-mix(in srgb,var(--sc) 28%,#0b1526),#0b1526 75%);}
+.sip-ic{flex:none;width:40px;height:40px;border-radius:50%;background:var(--sc);color:#04121f;display:flex;align-items:center;justify-content:center;font-size:19px;}
+#stop-info-pop.train .sip-ic{border-radius:9px;}
+.sip-tt{flex:1;min-width:0;}.sip-tt b{display:block;font-size:16px;line-height:1.2;color:#fff;}.sip-tt small{color:#94a3b8;font-size:11.5px;}
+.sip-x{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#e2e8f0;font-size:15px;cursor:pointer;}
+.sip-lines{display:flex;flex-wrap:wrap;gap:5px;padding:0 14px 10px;max-height:58px;overflow-y:auto;flex:none;}
+.sip-lines:empty{display:none;}
+#sip-note{padding:0 14px 8px;font-size:11.5px;color:#f59e0b;}#sip-note:empty{display:none;}
+#sip-board{overflow-y:auto;border-top:1px solid #1e293b;min-height:60px;}
+.dep{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;padding:9px 14px;border-bottom:1px solid #16233a;}
+.dep.live{cursor:pointer;}.dep.live:hover{background:#12233f;}
+.dep-l{background:var(--sc);color:#04121f;border-radius:7px;font-weight:800;font-size:13px;text-align:center;padding:5px 2px;overflow:hidden;}
+.dep-d{min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dep-d small{display:block;font-weight:500;font-size:11px;color:#94a3b8;margin-top:1px;}
+.dep-t{text-align:right;font-weight:800;font-size:15px;color:#fff;font-variant-numeric:tabular-nums;}
+.dep-t small{display:block;font-weight:600;font-size:11px;color:#94a3b8;}
+.sip-msg{padding:16px 14px;font-size:12.5px;color:#94a3b8;text-align:center;line-height:1.5;}
+.sip-foot{padding:9px 14px;font-size:11.5px;color:#64748b;border-top:1px solid #1e293b;flex:none;}.sip-foot a{color:#38bdf8;}
+.pub-dot.big{width:22px !important;height:22px !important;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;box-sizing:border-box;}
+.stop-name-tip{background:rgba(8,16,30,.88);border:0;color:#fff;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;box-shadow:none;}.stop-name-tip::before{display:none;}
+#stop-info-pop .sip-line{background:#1e293b;color:#e2e8f0;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;}
+#stop-info-pop .sip-line:hover{background:var(--sc);color:#04121f;}
 #log-errors-body{max-height:160px;overflow-y:auto;padding:6px 12px;font-family:monospace;font-size:10px;color:#f87171;}
 #nt-edit-pop{position:fixed;bottom:18px;left:18px;z-index:4500;background:#1e293b;border:2px solid #f59e0b;border-radius:10px;padding:12px 14px;width:240px;box-shadow:0 8px 24px rgba(0,0,0,.7);display:none;}
 #nt-edit-pop .ntp-t{color:#f59e0b;font-weight:bold;font-size:13px;margin-bottom:8px;}
@@ -1633,11 +1590,20 @@ body.nt-add-active #map{cursor:crosshair !important;}
 #log-body .lg-ok{color:#34d399;}
 @media(max-width:768px){
   #top-nav{gap:4px;padding:6px 4px;height:auto;min-height:50px;flex-wrap:wrap;justify-content:center;align-items:center;z-index:4800 !important;width: 100% !important; border-radius: 0;}
-  .n-title,.n-warn,.n-clock,.n-sp{display:none !important;}
-  .n-btn, #pub-stops-btn, #nt-toggle-btn, #nt-add-btn, #le-toggle-btn, #depot-toggle-btn, #log-toggle-btn, #nav-pin-btn, #notif-admin-btn { font-size: clamp(8px, 2.8vw, 11px) !important; padding: 4px clamp(4px, 1.5vw, 8px) !important; flex: 1 1 auto; text-align: center; white-space: nowrap; }
-  #spz-search-inp{width:clamp(65px, 20vw, 90px) !important;font-size:10px !important;padding:4px 6px !important; flex: 1 1 auto;}
-  #spz-search-wrap{flex: 1 1 auto; display: flex; justify-content: center;}
-  #admin-mode-badge{font-size: 9px !important; padding: 2px 4px !important;}
+  .n-title,.n-warn,.n-clock{display:none !important;}
+  #top-nav .n-logo{display:none;}
+  #top-nav > .n-btn, #tools-wrap > .n-btn { padding: 0 11px; }
+  #top-nav > .n-btn span, #tools-wrap > .n-btn span { display: none; }
+  #icons-btn { padding: 0 8px !important; }
+  #icons-btn img { width: 30px; }
+  body.nav-glass #top-nav { gap: 4px !important; padding: 6px 8px !important; }
+  #icons-btn .sw { display: inline-block !important; }
+  #top-nav > .n-btn[aria-label="Discord"], #top-nav .user-avatar-wrap > span { display: none; }
+  #top-nav .user-avatar-wrap { padding: 2px !important; margin-left: 0 !important; }
+  #spz-search-wrap { order: 9; flex: 1 1 100%; }
+  #spz-search-inp { width: 100%; font-size: 16px; }
+  #spz-results { left: 0; right: 0; width: auto; max-width: none; }
+  #tools-menu { position: fixed; top: 60px; left: 50%; right: auto; transform: translateX(-50%); }
   .user-avatar-wrap { padding: 4px 10px 4px 4px !important; margin-left: 5px !important; }
   .user-avatar-wrap span { font-size: 11px !important; max-width: 70px !important; }
   .user-avatar-wrap .fa-user-circle { font-size: 30px !important; }
@@ -1662,6 +1628,13 @@ body.nt-add-active #map{cursor:crosshair !important;}
   body.nav-glass-hide #top-nav.vis { top: 10px !important; }
 
   .leaflet-top.leaflet-left { top: 85px !important; }
+  #sw { top: 116px; width: auto; left: 12px; right: 68px; transform: none; animation: none; font-size: 12px; }
+
+  /* Průhledné sklo a stíny telefon počítá při každém posunu znovu, proto jsou na mobilu vypnuté */
+  #top-nav, #settings-panel, #close-route-btn, #edit-route-btn, #save-route-btn { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .leaflet-marker-icon *, .leaflet-marker-pane, .leaflet-overlay-pane, .route-line-future, .route-line-past { filter: none !important; }
+  .leaflet-marker-icon div { box-shadow: none !important; }
+  .bus-off { opacity: .5 !important; }
 
   #hf{width:220px; padding: 10px;}
   .dark-popup .leaflet-popup-content-wrapper{overflow:hidden !important;}
@@ -1694,12 +1667,10 @@ body.nt-add-active #map{cursor:crosshair !important;}
     z-index: 4600 !important;
   }
 
-  .sip-lines{flex-wrap:wrap;gap:3px;}
   .lp-h div{gap:2px;flex-wrap:wrap;}
   .lp-h div button{font-size:10px;padding:2px 5px;}
   
   #nt-add-bar{left:10px;right:10px;transform:none;flex-wrap:wrap;gap:5px;top:90px;}
-  #idos-modal-box{width:100% !important;height:100% !important;max-width:none !important;border:none !important;border-radius:0 !important;}
   
   /* HUD floating higher up to not collide with bottom popups */
   #hud { top: auto !important; bottom: 80px !important; left: 10px !important; right: auto !important; z-index: 4500 !important; }
@@ -1708,7 +1679,7 @@ body.nt-add-active #map{cursor:crosshair !important;}
   #edit-route-btn, #save-route-btn { top: auto !important; bottom: 110px !important; left: 50% !important; transform: translateX(-50%) !important; z-index: 5000 !important; }
 
   /* Settings button in right corner */
-  #settings-btn-wrap { top: 66px !important; bottom: auto !important; right: 12px !important; left: auto !important; transform: none !important; z-index: 5000 !important; align-items: flex-end !important; }
+  #settings-btn-wrap { top: 116px !important; bottom: auto !important; right: 12px !important; left: auto !important; transform: none !important; z-index: 5000 !important; align-items: flex-end !important; }
   
   /* Center all tutorial boxes on mobile and hide arrows */
   .tut-box {
@@ -1727,9 +1698,6 @@ body.nt-add-active #map{cursor:crosshair !important;}
 }
 @media(max-width:420px){
   .n-provoz{display:none;}
-  #spz-search-inp{width:65px;font-size:10px;}
-  #nt-toggle-btn,#nt-add-btn,#log-toggle-btn,#depot-toggle-btn{font-size:11px;padding:4px 6px;}
-  #pub-stops-btn{font-size:10px;padding:4px 9px;}
 }
 
 @keyframes routeDrawLoop {
@@ -1826,7 +1794,7 @@ body.dark-map #settings-toggle-btn.is-open, body.bw-dark-map #settings-toggle-bt
 }
 @media (max-width: 768px) {
   #settings-btn-wrap {
-    top: 66px !important;
+    top: 116px !important;
     right: 12px !important;
     left: auto !important;
     transform: none !important;
@@ -1835,13 +1803,13 @@ body.dark-map #settings-toggle-btn.is-open, body.bw-dark-map #settings-toggle-bt
 }
 
 body.nav-static #top-nav { top: 0 !important; }
-body.nav-glass #top-nav { top: 15px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important; width: max-content !important; max-width: 98vw !important; border-radius: 16px !important; padding: 6px 12px !important; gap: 6px !important; flex-wrap: nowrap !important; background: rgba(15, 23, 42, 0.25) !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; backdrop-filter: blur(16px) saturate(180%) !important; -webkit-backdrop-filter: blur(16px) saturate(180%) !important; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35) !important; }
+body.nav-glass #top-nav { top: 15px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important; width: max-content !important; max-width: 98vw !important; border-radius: 16px !important; padding: 6px 12px !important; gap: 6px !important; flex-wrap: nowrap !important; background: rgba(8, 16, 30, 0.82) !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; backdrop-filter: blur(16px) saturate(180%) !important; -webkit-backdrop-filter: blur(16px) saturate(180%) !important; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35) !important; }
 body.nav-glass-hide #top-nav { top: -150px !important; }
 body.nav-glass-hide #top-nav.vis { top: 15px !important; }
 body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn { display: none !important; }
 
 @media(max-width:768px){
-  body.nav-glass #top-nav { flex-wrap: wrap !important; }
+  body.nav-glass #top-nav { flex-wrap: wrap !important; background: rgba(8,16,30,.96) !important; }
 }
 .map-bw-filter { filter: grayscale(100%) contrast(1.1) opacity(0.9); }
 </style>
@@ -1854,30 +1822,33 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
       <img src="/static/img/datacorebot_n.png" alt="OIS IDPK">
     </a>
     __AD_BTN__
-    <button id="pub-stops-btn" onclick="togglePubStops()"><i class="fas fa-bus"></i> Zastávky</button>
-    <button id="lines-overlay-btn-pub" onclick="toggleLinesPanel()" class="n-btn"><i class="fas fa-route"></i> Linky</button>
-    <button id="moving-only-btn" onclick="toggleOnlyMovingBuses()" class="n-btn" title="Zobrazit pouze vozy v jízdě (skrýt odstavené, vozovny a neaktivní)"><i class="fas fa-play"></i> Pouze v jízdě</button>
-    <a href="https://discord.gg/vmTagbC9mF" target="_blank" rel="noopener" class="n-btn" title="Připojit se na náš Discord server" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;background:rgba(88,101,242,0.18);border:1px solid rgba(88,101,242,0.4);color:#818cf8;"><i class="fab fa-discord" style="color:#5865F2;"></i> Discord</a>
-    <div class="n-sp"></div>
-    <div class="n-clock"><span id="systemTimeClock">--:--:--</span></div>
-    <div style="position:relative;flex-shrink:0;" id="spz-search-wrap">
-      <input id="spz-search-inp" type="text" placeholder="🔍 SPZ..."
-        style="background:#0f172a;color:white;border:1px solid #334155;border-radius:6px;padding:5px 9px;font-size:12px;width:110px;outline:none;"
-        oninput="spzSearch(this.value)" onblur="setTimeout(()=>document.getElementById('spz-results').innerHTML='',200)">
-      <div id="spz-results" style="position:absolute;top:34px;right:0;background:#1e293b;border:1px solid #334155;border-radius:8px;min-width:220px;z-index:4000;box-shadow:0 8px 20px rgba(0,0,0,.7);max-height:220px;overflow-y:auto;"></div>
+    <button id="pub-stops-btn" onclick="togglePubStops()" class="n-btn" title="Zastávky a odjezdy z nich"><i class="fas fa-map-marker-alt"></i> <span>Zastávky a odjezdy</span></button>
+    <button id="lines-overlay-btn-pub" onclick="toggleLinesPanel()" class="n-btn" title="Zobrazit trasy linek"><i class="fas fa-route"></i> <span>Linky</span></button>
+    <button id="moving-only-btn" onclick="toggleOnlyMovingBuses()" class="n-btn" title="Zobrazit pouze vozy v jízdě (skrýt odstavené, vozovny a neaktivní)"><i class="fas fa-play"></i> <span>Jen v jízdě</span></button>
+    <button id="icons-btn" onclick="toggleVehicleIcons(!window.vehicleIconsOn)" class="n-btn" title="Zobrazit vozy jako obrázky autobusů, nebo jako barevná kolečka"><img src="/static/img/mapa/iveco13.webp" alt=""> <span>Ikony vozů</span> <b class="sw"></b></button>
+    <div id="spz-search-wrap">
+      <i class="fas fa-search"></i>
+      <input id="spz-search-inp" type="search" autocomplete="off" placeholder="SPZ, linka, zastávka…" aria-label="Hledat na mapě"
+        oninput="mapSearch(this.value)" onfocus="mapSearch(this.value)" onkeydown="mapSearchKey(event)" onblur="setTimeout(()=>document.getElementById('spz-results').innerHTML='',200)">
+      <div id="spz-results"></div>
     </div>
-    <div id="admin-mode-badge" style="display:none;background:rgba(56,189,248,0.15);color:#38bdf8;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:bold;border:1px solid rgba(56,189,248,0.3);flex-shrink:0;">Admin</div>
-    <button id="nav-pin-btn" onclick="toggleNavPin()" title="Uzamknout lištu"><i class="fas fa-thumbtack"></i></button>
+    <div class="n-clock"><span id="systemTimeClock">--:--:--</span></div>
 
     <!-- Admin nástroje – skryté pro veřejnost -->
-    <a id="dash-spz-btn" href="/dashboard/interaktivni-mapa" target="_blank" style="display:none;padding:5px 10px;border-radius:6px;font-weight:bold;font-size:11px;flex-shrink:0;border:1px solid #0284c7;background:rgba(56,189,248,0.15);color:#38bdf8;text-decoration:none;cursor:pointer;align-items:center;gap:5px;" title="Správa mapy & Přehled chyb SPZ v Dashboardu"><i class="fas fa-sliders-h"></i> Dashboard správa</a>
-    <button id="nt-toggle-btn" onclick="toggleNT()" style="display:none;padding:5px 9px;border-radius:6px;font-weight:bold;font-size:11px;flex-shrink:0;border:1px solid #f59e0b;background:transparent;color:#f59e0b;cursor:pointer;">🛠️ NT</button>
-    <button id="nt-add-btn" onclick="startNtAdd()" style="display:none;padding:5px 9px;border-radius:6px;font-weight:bold;font-size:14px;flex-shrink:0;border:1px solid #10b981;background:transparent;color:#10b981;cursor:pointer;" title="Přidat zastávku">＋</button>
-    <button id="le-toggle-btn" onclick="toggleLineEditor()" style="display:none;padding:5px 9px;border-radius:6px;font-weight:bold;font-size:11px;flex-shrink:0;border:1px solid #a855f7;background:transparent;color:#a855f7;cursor:pointer;" title="Editor linek"><i class="fas fa-edit"></i> Edit</button>
-    <button id="depot-toggle-btn" onclick="document.getElementById('depot-admin-panel').style.display=document.getElementById('depot-admin-panel').style.display==='none'?'block':'none'" style="display:none;padding:5px 9px;border-radius:6px;font-weight:bold;font-size:11px;flex-shrink:0;border:1px solid #b45309;background:transparent;color:#fcd34d;cursor:pointer;" title="Správa vozoven">🅿️ Vozovny</button>
-    <a id="notif-admin-btn" href="/sprava-notifikaci" target="_blank" class="n-btn" style="display:none;" title="Admin správa notifikací">🔔 Notifikace</a>
-    <!-- lines-overlay-btn-pub is already in nav for everyone -->
-    <button id="log-toggle-btn" onclick="toggleLogPanel()" style="display:none;padding:5px 9px;border-radius:6px;font-weight:bold;font-size:11px;flex-shrink:0;border:1px solid #475569;background:transparent;color:#94a3b8;cursor:pointer;">📋</button>
+    <div id="tools-wrap">
+      <button class="n-btn" onclick="this.parentNode.classList.toggle('open')" title="Nástroje pro adminy"><i class="fas fa-tools"></i> <span>Nástroje</span></button>
+      <div id="tools-menu">
+        <button id="nt-toggle-btn" class="n-btn" onclick="toggleNT()"><i class="fas fa-map-pin"></i> Úprava zastávek (NT)</button>
+        <button id="nt-add-btn" class="n-btn" onclick="startNtAdd()"><i class="fas fa-plus"></i> Přidat zastávku</button>
+        <button id="le-toggle-btn" class="n-btn" onclick="toggleLineEditor()"><i class="fas fa-edit"></i> Editor linek</button>
+        <button id="depot-toggle-btn" class="n-btn" onclick="document.getElementById('depot-admin-panel').style.display=document.getElementById('depot-admin-panel').style.display==='none'?'block':'none'"><i class="fas fa-parking"></i> Vozovny</button>
+        <button id="log-toggle-btn" class="n-btn" onclick="toggleLogPanel()"><i class="fas fa-clipboard-list"></i> Log</button>
+        <a id="notif-admin-btn" class="n-btn" href="/sprava-notifikaci" target="_blank"><i class="fas fa-bell"></i> Notifikace</a>
+        <a id="dash-spz-btn" class="n-btn" href="/dashboard/interaktivni-mapa" target="_blank"><i class="fas fa-sliders-h"></i> Dashboard</a>
+      </div>
+    </div>
+    <a href="https://discord.gg/vmTagbC9mF" target="_blank" rel="noopener" class="n-btn" title="Náš Discord server" aria-label="Discord"><i class="fab fa-discord" style="color:#818cf8;"></i></a>
+    <button id="nav-pin-btn" onclick="toggleNavPin()" class="n-btn" title="Uzamknout lištu" aria-label="Uzamknout lištu"><i class="fas fa-thumbtack"></i></button>
     __AVATAR__
   </nav>
   __ADMIN_BANNER__
@@ -2169,22 +2140,15 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
     <button onclick="document.getElementById('nt-edit-pop').style.display='none'" style="width:100%;background:transparent;border:1px solid #334155;color:#64748b;border-radius:5px;padding:4px;font-size:11px;cursor:pointer;">Zavřít</button>
   </div>
   <div id="stop-info-pop">
-    <div class="sip-name"><span id="sip-mode-icon">🚏</span> <span id="sip-name-txt">-</span></div>
-    <div id="sip-dispname" style="font-size:11px;color:#64748b;margin-bottom:4px;"></div>
-    <div id="sip-mode" style="font-size:10px;color:#64748b;margin-bottom:6px;"></div>
-    <div class="sip-lines" id="sip-lines-wrap"></div>
-    <div id="sip-note" style="font-size:10px;color:#f59e0b;margin-top:4px;"></div>
-    <button id="sip-idos-btn" style="display:block;background:#38bdf8;color:#0f172a;text-align:center;border:none;border-radius:5px;font-size:12px;font-weight:bold;padding:6px;margin-top:10px;width:100%;box-sizing:border-box;transition:0.2s;cursor:pointer;" onmouseover="this.style.background='#7dd3fc'" onmouseout="this.style.background='#38bdf8'">📅 Odjezdy ze zastávky</button>
-    <button onclick="document.getElementById('stop-info-pop').style.display='none'" style="background:transparent;border:1px solid #334155;color:#64748b;border-radius:5px;font-size:11px;padding:3px 8px;cursor:pointer;margin-top:6px;width:100%;">Zavřít</button>
-  </div>
-  <div id="idos-modal" onclick="if(event.target===this){this.style.display='none';document.getElementById('idos-iframe').src='';}" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:9000;align-items:center;justify-content:center;">
-    <div id="idos-modal-box" style="background:#1e293b;width:95vw;max-width:1400px;height:95vh;border-radius:12px;border:2px solid #38bdf8;box-shadow:0 10px 40px rgba(0,0,0,0.8);display:flex;flex-direction:column;overflow:hidden;">
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#0f172a;border-bottom:1px solid #334155;">
-        <span style="color:#38bdf8;font-weight:bold;font-size:15px;">📅 Odjezdy ze zastávky</span>
-        <button onclick="document.getElementById('idos-modal').style.display='none';document.getElementById('idos-iframe').src='';" style="background:none;border:none;color:#ef4444;font-size:20px;cursor:pointer;">✕</button>
-      </div>
-      <iframe id="idos-iframe" src="" style="width:100%;height:100%;border:none;background:white;"></iframe>
+    <div class="sip-head">
+      <div class="sip-ic"><i id="sip-icon" class="fas fa-bus"></i></div>
+      <div class="sip-tt"><b id="sip-name-txt"></b><small id="sip-mode"></small></div>
+      <button class="sip-x" onclick="closeStopInfo()" aria-label="Zavřít">✕</button>
     </div>
+    <div class="sip-lines" id="sip-lines-wrap"></div>
+    <div id="sip-note"></div>
+    <div id="sip-board"></div>
+    <div class="sip-foot"><span id="sip-foot-txt"></span> <span id="sip-spojenka" style="display:none">Odjezdy poskytuje <a href="https://www.spojenka.cz/" target="_blank" rel="noopener">Spojenka</a>. </span><a id="sip-idos" target="_blank" rel="noopener">Otevřít v IDOS ↗</a></div>
   </div>
   <div id="lines-overlay-panel" style="display:none;position:fixed;top:64px;right:10px;z-index:4600;background:#0f172a;border:2px solid #38bdf8;border-radius:10px;width:290px;max-width:95vw;box-shadow:0 8px 28px rgba(0,0,0,.8);">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #1e293b;">
@@ -2427,7 +2391,19 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
     </div>
     
     <div id="sw-step-3" class="sw-step" style="display:none;">
-      <h3 style="color:white;margin-bottom:10px;">Krok 3: Tutoriál a tipy</h3>
+      <h3 style="color:white;margin-bottom:10px;">Krok 3: Jak chcete vidět vozy?</h3>
+      <p style="color:#94a3b8;font-size:13px;margin-bottom:15px;">Ťukněte na variantu, ukázka se hned přepne. Číslo je linka, barva zpoždění.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <button id="sw-ic-off" class="sw-ic" onclick="swIcons(false)">Barevná kolečka<small>Přehlednější při oddálení</small></button>
+        <button id="sw-ic-on" class="sw-ic" onclick="swIcons(true)">Obrázky autobusů<small>Poznáte typ vozu</small></button>
+      </div>
+      <div id="sw-icons-preview" style="width:100%;height:170px;border-radius:12px;margin-bottom:12px;border:2px solid #334155;overflow:hidden;position:relative;z-index:1;"></div>
+      <div style="font-size:11px;color:#64748b;margin-bottom:15px;">ℹ️ Kdykoliv změníte tlačítkem „Ikony vozů“ v horní liště.</div>
+      <button onclick="swNext(4)" style="background:#38bdf8;color:#0f172a;border:none;padding:12px 20px;border-radius:8px;font-weight:bold;cursor:pointer;width:100%;font-size:15px;">Další krok ➔</button>
+    </div>
+
+    <div id="sw-step-4" class="sw-step" style="display:none;">
+      <h3 style="color:white;margin-bottom:10px;">Krok 4: Tutoriál a tipy</h3>
       <div style="color:#94a3b8;font-size:13px;margin-bottom:20px;text-align:left;background:#0f172a;padding:15px;border-radius:8px;border:1px solid #334155;line-height:1.6;">
         Tento nástroj poskytuje reálný přehled autobusů. Abyste mapu využili na maximum, připravili jsme krátký interaktivní tutoriál.
       </div>
@@ -2543,6 +2519,21 @@ function gfxSliderChange(el) {
   animateSliderTo(el, rVal, descId);
 }
 
+// Na mobilu jsou v mapě jen vozy ve výřezu. Každá značka je totiž samostatná vrstva, kterou telefon při posunu překresluje i mimo obrazovku.
+const MOBILE_MAP = window.matchMedia('(max-width:768px)');
+function placeMarker(m, area) {
+  let show = !MOBILE_MAP.matches || !!ml.refreshClusters || m.isPopupOpen() || area.contains(m.getLatLng());
+  if (show !== ml.hasLayer(m)) show ? ml.addLayer(m) : ml.removeLayer(m);
+}
+function placeAllMarkers() {
+  let area = map.getBounds().pad(0.3);
+  for (const m of window.busMarkersMap.values()) placeMarker(m, area);
+}
+function openBusPopup(m) {
+  if (!ml.hasLayer(m)) ml.addLayer(m);
+  m.openPopup();
+}
+
 function setGraphicsLevel(level, isInit=false) {
   level = parseInt(level);
   localStorage.setItem('graphics_level', level);
@@ -2577,9 +2568,7 @@ function setGraphicsLevel(level, isInit=false) {
       }
       window.ml.addTo(map);
       
-      for (const marker of window.busMarkersMap.values()) {
-        window.ml.addLayer(marker);
-      }
+      placeAllMarkers();
       
       if(!isInit && typeof fetchBuses === 'function') fetchBuses();
     }
@@ -2617,6 +2606,9 @@ window.vehicleIconsOn = (localStorage.getItem('vehicle_type_icons') === 'true');
 window.toggleVehicleIcons = function(enabled) {
   window.vehicleIconsOn = enabled;
   localStorage.setItem('vehicle_type_icons', enabled ? 'true' : 'false');
+  document.getElementById('icons-btn').classList.toggle('on', enabled);
+  let cb = document.getElementById('settings-vehicle-icons');
+  if (cb) cb.checked = enabled;
   if (typeof fetchBuses === 'function') fetchBuses();
 };
 
@@ -2651,19 +2643,7 @@ window.toggleOnlyMovingBuses = function(forceVal) {
   let cb = document.getElementById('settings-only-moving');
   if (cb) cb.checked = window.onlyMovingBuses;
   let btn = document.getElementById('moving-only-btn');
-  if (btn) {
-    if (window.onlyMovingBuses) {
-      btn.style.background = 'rgba(16, 185, 129, 0.25)';
-      btn.style.borderColor = '#10b981';
-      btn.style.color = '#34d399';
-      btn.innerHTML = '<i class="fas fa-play"></i> Pouze v jízdě (AKTIVNÍ)';
-    } else {
-      btn.style.background = '';
-      btn.style.borderColor = '';
-      btn.style.color = '';
-      btn.innerHTML = '<i class="fas fa-play"></i> Pouze v jízdě';
-    }
-  }
+  if (btn) btn.classList.toggle('on', window.onlyMovingBuses);
   if (typeof fetchBuses === 'function') fetchBuses();
 };
 
@@ -2756,7 +2736,7 @@ window.focusDisappearedBusOnMap = function(lat, lng, busId) {
     setTimeout(() => {
       if (window.busMarkersMap && window.busMarkersMap.has(busId)) {
         let m = window.busMarkersMap.get(busId);
-        if (m && typeof m.openPopup === 'function') m.openPopup();
+        if (m) openBusPopup(m);
       }
     }, 1100);
   }
@@ -2912,7 +2892,34 @@ function swNext(step) {
       let current = window.currentBaseMap || 'osm';
       selectSwTheme(current);
     }, 150);
+  } else if(step === 3) swIcons(window.vehicleIconsOn);
+}
+
+// Ukázka v průvodci: pár vozů na malé mapě, autobus jede po silnici
+let _swIconMap=null,_swIconLayer=null,_swIconTimer=null;
+function swIcons(on) {
+  toggleVehicleIcons(on);
+  document.getElementById('sw-ic-on').classList.toggle('on', on);
+  document.getElementById('sw-ic-off').classList.toggle('on', !on);
+  if(!_swIconMap) {
+    _swIconMap = L.map('sw-icons-preview', {zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,keyboard:false,touchZoom:false,attributionControl:false}).setView([49.7445,13.3790], 15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(_swIconMap);
+    _swIconLayer = L.layerGroup().addTo(_swIconMap);
   }
+  _swIconMap.invalidateSize();
+  _swIconLayer.clearLayers();
+  clearInterval(_swIconTimer);
+  let show = [
+    ['bg-green', {id:'1',line:'361',vehicle_type:'MAN EL 293 Lion´s City LE Ü',bearing:90}, 49.7452, 13.3720],
+    ['bg-red', {id:'2',line:'253',vehicle_type:'Iveco Crossway LE LINE 10.8M',bearing:270}, 49.7462, 13.3835],
+    ['bg-blue', {id:'3',line:'731',vehicle_type:'Setra S 416 LE business',bearing:null}, 49.7430, 13.3790]
+  ].map(([cls,bus,lat,lng]) => L.marker([lat,lng], {icon:L.divIcon({className:'',iconSize:[36,36],iconAnchor:[18,18],html:buildMarkerHtml(cls,bus,false,false,'','')})}).addTo(_swIconLayer));
+  let t = 0;
+  _swIconTimer = setInterval(() => {
+    if(!document.getElementById('sw-icons-preview').offsetParent) return clearInterval(_swIconTimer);
+    t = (t + 1) % 200;
+    show[0].setLatLng([49.7452, 13.3720 + t * 0.00006]);
+  }, 60);
 }
 
 function swFinish() {
@@ -3035,7 +3042,7 @@ function initAdminFreezeControls() {
     btn.id = 'admin-screen-freeze-btn';
     btn.setAttribute('onclick', 'toggleAdminFreeze()');
     btn.title = '🧊 Zmrazit mapu a statusy pro úpravy (pouze Admin)';
-    btn.style.cssText = 'position:fixed;bottom:24px;left:16px;z-index:9999;width:44px;height:44px;border-radius:50%;background:#0f172a;border:2px solid #334155;color:#94a3b8;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,0.6);transition:all .25s;touch-action:manipulation;';
+    btn.style.cssText = 'position:fixed;bottom:24px;left:60px;z-index:9999;width:44px;height:44px;border-radius:50%;background:#0f172a;border:2px solid #334155;color:#94a3b8;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,0.6);transition:all .25s;touch-action:manipulation;';
     btn.innerHTML = '🧊';
     document.body.appendChild(btn);
   }
@@ -3097,7 +3104,7 @@ window.adminSetSPZ=(id)=>{
     window.adminClearSPZ(id);
   }
 };
-const KNOWN_VEHICLE_TYPES=['Bus Design Sprinter 316 CDI','Dekstra LE 37','Iveco Crossway LE LINE 10.8M','MAN EL 293 Lion´s City LE Ü','NÁHRADNÍ VOZIDLO Irisbus Crossway LE 12M','NÁHRADNÍ VOZIDLO SOR CN 10.5','NÁHRADNÍ VOZIDLO SOR CN 12','ROŠERO - P First FCLLI','Setra S 416 LE business','Setra S 418 LE business','Setra S 518 LE'];
+const KNOWN_VEHICLE_TYPES=['Bus Design Sprinter 316 CDI','Dekstra LE 37','Iveco Crossway LE LINE 10.8M','Iveco Crossway LE LINE 13M','MAN EL 293 Lion´s City LE Ü','NÁHRADNÍ VOZIDLO Irisbus Crossway LE 12M','NÁHRADNÍ VOZIDLO SOR CN 10.5','NÁHRADNÍ VOZIDLO SOR CN 12','ROŠERO - P First FCLLI','Setra S 416 LE business','Setra S 418 LE business','Setra S 518 LE'];
 function knownVehicleTypes(){
   let live=(lastArr||[]).map(b=>b.vehicle_type).filter(t=>t&&!t.endsWith(' *')&&!/["<>]/.test(t));
   return [...new Set([...KNOWN_VEHICLE_TYPES,...live])].sort();
@@ -3182,7 +3189,11 @@ nav.addEventListener('mouseleave',()=>{if(!navPinned)hideT=setTimeout(hideNav,60
 document.addEventListener('touchstart',e=>{if(e.touches[0].clientY<35){showNav(4500);}else if(!nav.contains(e.target)&&!navPinned){clearTimeout(hideT);hideT=setTimeout(hideNav,400);}},{passive:true});
 showNav(4000);
 // Smart pan handlers registered after map init below
-if(IS_ADMIN){let ab=document.getElementById('admin-mode-badge');if(ab)ab.style.display='block';let dsb=document.getElementById('dash-spz-btn');if(dsb)dsb.style.display='inline-flex';let ntb=document.getElementById('nt-toggle-btn');if(ntb)ntb.style.display='inline-block';let nab=document.getElementById('nt-add-btn');if(nab)nab.style.display='inline-block';let leb=document.getElementById('le-toggle-btn');if(leb)leb.style.display='inline-block';let dtb=document.getElementById('depot-toggle-btn');if(dtb)dtb.style.display='inline-block';let lgb=document.getElementById('log-toggle-btn');if(lgb)lgb.style.display='inline-block';let anob=document.getElementById('notif-admin-btn');if(anob)anob.style.display='inline-block';}
+if(IS_ADMIN){
+  document.getElementById('tools-wrap').style.display='block';
+  document.getElementById('spz-search-inp').placeholder='SPZ, řidič, linka, zastávka…';
+  document.addEventListener('click',e=>{let w=document.getElementById('tools-wrap');if(!w.contains(e.target)||e.target.closest('#tools-menu'))w.classList.remove('open');});
+}
 
 // === MAP ===
 var dLat=49.7384,dLng=13.3736,dZoom=12;
@@ -3301,6 +3312,12 @@ if (setupWizardDone !== 'true') {
 }
 
 setGraphicsLevel(savedGfx, true);
+map.on('moveend', placeAllMarkers);
+
+// Během tažení prstem se značky nepřepočítávají, jinak se posun zasekne
+let _dragSince = 0;
+map.on('dragstart', () => { _dragSince = Date.now(); });
+map.on('dragend', () => { _dragSince = 0; });
 
 // Smart pan during tracking: allow user to pan, return to bus 1.5s after release
 let _panReturnTimer=null;
@@ -3369,8 +3386,8 @@ function appLogSpz(busId,spz,status,detail){
   logSpzEntries.push(entry);if(logSpzEntries.length>200)logSpzEntries.shift();
   if(logCurrentTab==='spz')renderSpzLog();
 }
-function logMissingStop(name){
-  if(!logMissingStops[name])logMissingStops[name]={count:0,last:''};
+function logMissingStop(name,mode){
+  if(!logMissingStops[name])logMissingStops[name]={count:0,last:'',mode};
   logMissingStops[name].count++;
   logMissingStops[name].last=new Date().toLocaleTimeString('cs-CZ');
   let btn=document.getElementById('log-tab-missing');
@@ -3457,7 +3474,7 @@ async function _saveMissingFix(missingName, lat, lng, sourceName){
   try{
     let res=await fetch('/api/admin/save_stop_override',{method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:missingName, lat, lng, approx:false, mode:'mixed'})});
+      body:JSON.stringify({name:missingName, lat, lng, approx:false, mode:(logMissingStops[missingName]||logApproxStops[missingName]||{}).mode||'bus'})});
     let rd=await res.json();
     if(rd.status==='success'){
       showAdminToast(`✅ "${missingName}" -> "${sourceName||'nová poloha'}"`,true);
@@ -4348,7 +4365,7 @@ function buildMarkerHtml(mc,bus,isTrain,isWithdrawn,ageText,badgeCol){
       :`<img src="/static/img/mapa/${vehicleIconName(bus.vehicle_type)}.webp" alt="" draggable="false" style="display:block;width:48px;">`;
     let pill=(line||dir)?`<span style="margin-top:-3px;background:${bg};color:${fg};border:1px solid ${isWithdrawn?'#f472b6':'#fff'};border-radius:5px;padding:0 4px;font:700 9px/12px 'Segoe UI',system-ui,sans-serif;white-space:nowrap;">${line}${dir}</span>`:'';
     let age=ageText?`<span class="bus-age-text" style="color:${badgeCol};background:rgba(15,23,42,0.92);border-radius:4px;padding:0 3px;font:700 8px/11px 'Segoe UI',system-ui,sans-serif;white-space:nowrap;">${ageText}</span>`:'';
-    h=`<div style="position:absolute;left:18px;top:18px;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;${isWithdrawn?'filter:grayscale(1);opacity:.75;':''}">${pic}${pill}${age}</div>`;
+    h=`<div style="position:absolute;left:18px;top:18px;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;${isWithdrawn?'filter:grayscale(1);opacity:.75;':''}"${isWithdrawn?' class="bus-off"':''}>${pic}${pill}${age}</div>`;
   }else{
     h=buildMarkerSvg(mc,bus.bearing,bus.line,isTrain,bus.id,isWithdrawn,ageText,badgeCol);
   }
@@ -4510,22 +4527,20 @@ function startEditRouteRoads() {
   if(waypoints.length < 2) return;
   routeLayer.clearLayers();
   document.getElementById('edit-route-btn').style.display = 'none';
-  document.getElementById('save-route-btn').style.display = 'block';
   showAdminToast('Přesuňte zastávky pro úpravu jejich pozice na trase. Pro autobusy lze měnit i tvar čáry.', true);
   
   let bus = lastArr.find(b=>b.id===window.currentRouteBusId);
   let isTrain = Boolean(bus && isTrainVehicle(bus));
 
+  // U vlaku se ukládá jen poloha zastávek (hned po přetažení), tvar trasy ne
+  document.getElementById('save-route-btn').style.display = isTrain ? 'none' : 'block';
+
   if (isTrain) {
-    let routeCoords = waypoints.map(wp => [wp.lat, wp.lng]);
+    let routeCoords = waypoints.map(wp => wp.latLng);
     let shapePoly = L.polyline(routeCoords, {color: '#f59e0b', weight: 6, opacity: 0.8});
     routeLayer.addLayer(shapePoly);
   } else {
-    let osrmRouter = L.Routing.osrmv1({
-      serviceUrl: 'https://router.project-osrm.org/route/v1',
-      profile: 'driving',
-      useHints: false
-    });
+    let osrmRouter = _roadRouter();
 
     let routerObj = {
       route: function(wps, cb, context) {
@@ -4666,8 +4681,9 @@ function startEditRouteRoads() {
           showAdminToast(`Zastávka ${stop.name} upravena pro tento směr`, true);
           if (window.routeRoutingControl) {
             let wps = window.routeRoutingControl.getWaypoints();
-            if (wps[idx]) {
-              wps[idx].latLng = pos;
+            let wp = wps.filter(w => w.options && w.options.isStop)[idx];
+            if (wp) {
+              wp.latLng = pos;
               window.routeRoutingControl.setWaypoints(wps);
             }
           }
@@ -4903,11 +4919,7 @@ function _renderRoute(busId,data,btn){
       } else {
         let tempControl = L.Routing.control({
           waypoints: waypoints,
-          router: L.Routing.osrmv1({
-            serviceUrl: 'https://router.project-osrm.org/route/v1',
-            profile: 'driving',
-            useHints: false
-          }),
+          router: _roadRouter(),
           routeWhileDragging: false,
           addWaypoints: false,
           show: false,
@@ -4972,7 +4984,7 @@ function _renderRoute(busId,data,btn){
   let found=data.stops.filter(s=>s.lat).length;
   let uncertain=data.stops.filter(s=>s.lat&&(s.confidence==='fuzzy'||s.confidence==='geocoded')).length;
   let missing=data.stops.filter(s=>!s.lat);
-  missing.forEach(s=>{appLog('Zastávka nenalezena: "'+s.name+'" přidej v NT','warn');logMissingStop(s.name);fetch('/api/admin/report_missing_stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stop_name:s.name,bus_id:busId})}).catch(()=>{});});
+  missing.forEach(s=>{appLog('Zastávka nenalezena: "'+s.name+'" přidej v NT','warn');logMissingStop(s.name,s.mode);fetch('/api/admin/report_missing_stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stop_name:s.name,bus_id:busId})}).catch(()=>{});});
   if(IS_ADMIN){data.stops.filter(s=>s.lat&&(s.confidence==='fuzzy'||s.confidence==='geocoded')&&!s.substitute).forEach(s=>logApproxStop(s.name,s.lat,s.lng,s.confidence, s.mode || 'bus'));}
   appLog('Trasa '+busId+': '+found+'/'+data.stops.length+' (nejisté:'+uncertain+' chybí:'+missing.length+')','info');
   let label='🗺️ Zavřít trasu ('+found+'/'+data.stops.length+' zast.)'+(uncertain?' ⚠️'+uncertain:'')+(missing.length?' ❓'+missing.length:'');
@@ -4989,6 +5001,32 @@ function _renderRoute(busId,data,btn){
 
 
 
+
+// === TRASOVÁNÍ PO SILNICI ===
+// Zastávka u křižovatky se občas přichytí na vedlejší silnici a trasa by do ní zajela a hned se vrátila.
+// Takovou krátkou odbočku tam a zpět (do 100 m) kolem zastávky vystřihneme.
+function _cleanSpurs(route){
+  let c=[],back=[];
+  route.coordinates.forEach((p,i)=>{if(!c.length||c[c.length-1].distanceTo(p)>0.5)c.push(p);back[i]=c.length-1;});
+  let idx=(route.waypointIndices||[]).map(i=>back[i]);
+  for(let w=1;w<idx.length-1;w++){
+    let m=idx[w],k=0,len=0;
+    while(m-k-1>idx[w-1]&&m+k+1<idx[w+1]&&c[m-k-1].distanceTo(c[m+k+1])<=5){
+      len+=c[m-k].distanceTo(c[m-k-1]);
+      if(len>100)break;
+      k++;
+    }
+    if(!k)continue;
+    c.splice(m-k+1,2*k);
+    idx=idx.map((v,j)=>j<w?v:j===w?m-k:v-2*k);
+  }
+  route.coordinates=c;route.waypointIndices=idx;
+}
+function _roadRouter(){
+  // allowUTurns: na zastávce se smí otočit, jinak trasa kvůli špatně přichycenému bodu objíždí celý blok
+  let osrm=L.Routing.osrmv1({serviceUrl:'https://router.project-osrm.org/route/v1',profile:'driving',useHints:false,routingOptions:{allowUTurns:true}});
+  return {route:(wps,cb,ctx,opts)=>osrm.route(wps,(err,routes)=>{if(!err&&routes)routes.forEach(_cleanSpurs);cb.call(ctx,err,routes);},null,opts)};
+}
 
 // === LINKA EDITOR ===
 let leLayer=null,leStops=[],leLineName='',leAddActive=false;
@@ -5076,8 +5114,9 @@ function ntLabel(s){
 function toggleNT(){
   ntMode=!ntMode;
   let btn=document.getElementById('nt-toggle-btn');
-  if(ntMode){btn.style.background='#f59e0b';btn.style.color='#0f172a';showAdminToast('🛠️ NT zapnut – táhni body, klikni pro editaci',true);loadNTStops();}
-  else{btn.style.background='transparent';btn.style.color='#f59e0b';ntLayer.clearLayers();document.getElementById('nt-edit-pop').style.display='none';cancelNtAdd();}
+  btn.classList.toggle('on',ntMode);document.querySelector('#tools-wrap>.n-btn').classList.toggle('on',ntMode);
+  if(ntMode){showAdminToast('🛠️ NT zapnut – táhni body, klikni pro editaci',true);loadNTStops();}
+  else{ntLayer.clearLayers();document.getElementById('nt-edit-pop').style.display='none';cancelNtAdd();}
 }
 async function loadNTStops(){
   if(!ntMode)return;
@@ -5205,7 +5244,7 @@ function startNtAdd(prefillName){
   ntPendingPrefill=prefillName||'';
   document.body.classList.add('nt-add-active');
   let btn=document.getElementById('nt-add-btn');
-  if(btn){btn.style.background='#10b981';btn.style.color='#0f172a';}
+  if(btn)btn.classList.add('on');
   showAdminToast('🚏 Klikni na mapu kde zastávka leží',true);
 }
 function cancelNtAdd(){
@@ -5213,7 +5252,7 @@ function cancelNtAdd(){
   ntPendingPrefill='';
   document.body.classList.remove('nt-add-active');
   let btn=document.getElementById('nt-add-btn');
-  if(btn){btn.style.background='transparent';btn.style.color='#10b981';}
+  if(btn)btn.classList.remove('on');
 }
 async function _doAddStop(lat,lng,name){
   if(!name||!name.trim())return;
@@ -5416,81 +5455,95 @@ function loadLineStops(){loadLinesOverlay();}
 let pubStopsMode=false;
 let pubMoveTimer=null;
 
+let _openStop=null,_stopRing=null,_stopTimer=null;
+function closeStopInfo(){
+  document.getElementById('stop-info-pop').style.display='none';
+  clearInterval(_stopTimer);_openStop=null;
+  if(_stopRing){map.removeLayer(_stopRing);_stopRing=null;}
+}
 function showStopInfo(s){
-  let icon=s.mode==='train'?'🚂':'🚏';
-  document.getElementById('sip-mode-icon').textContent=icon;
+  closeStopInfo();
+  _openStop=s;
+  let train=s.mode==='train',pop=document.getElementById('stop-info-pop');
+  pop.classList.toggle('train',train);
+  document.getElementById('sip-icon').className=train?'fas fa-train':'fas fa-bus';
   document.getElementById('sip-name-txt').textContent=stopDisplayName(s);
-  let dn=document.getElementById('sip-dispname');
-  dn.textContent=(s.display_name&&s.display_name.trim())?`Systémový název: ${s.name}`:'';
-  let modeEl=document.getElementById('sip-mode');
-  modeEl.textContent=s.mode==='train'?'🚂 Vlaková zastávka':s.mode==='bus'?'🚌 Autobusová zastávka':s.mode==='mixed'?'🚌🚂 Bus + vlak':'';
+  document.getElementById('sip-mode').textContent=(train?'Nádraží':s.mode==='mixed'?'Autobusy a vlaky':'Autobusová zastávka')+(IS_ADMIN&&s.display_name&&s.display_name.trim()?' · systémově '+s.name:'');
   let linesEl=document.getElementById('sip-lines-wrap');
   linesEl.innerHTML='';
-  if(s.lines&&s.lines.length){
-    s.lines.forEach(l=>{
-      let sp=document.createElement('span');sp.className='sip-line';sp.textContent=l;linesEl.appendChild(sp);
-    });
-  }else{
-    linesEl.innerHTML='<span style="color:#64748b;font-size:11px;">Linky nejsou k dispozici</span>';
-  }
-  let noteEl=document.getElementById('sip-note');
-  noteEl.textContent=s.substitute?'🔀 Náhradní zastávka':s.approx?'⚠️ Přibližná poloha':'';
-  
-  let depsHtml = '';
-  if (window.lastArr && window.lastArr.length) {
-    let deps = window.lastArr.filter(b => b.next_stop && stopDisplayName({name: b.next_stop, display_name: ''}) === stopDisplayName({name: s.name, display_name: ''}));
-    deps = deps.slice(0, 5);
-    if (deps.length > 0) {
-      depsHtml = '<div style="margin:10px 0;"><div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Spoje na cestě sem (odhad dle polohy):</div>';
-      deps.forEach(b => {
-        let dv = parseInt(b.delay) || 0;
-        let dTxt = dv >= 5 ? `<span style="color:#ef4444;">+${dv} min</span>` : (dv > 0 ? `<span style="color:#10b981;">+${dv} min</span>` : (dv < 0 ? `<span style="color:#60a5fa;">${Math.abs(dv)} min napřed</span>` : `<span style="color:#10b981;">Včas</span>`));
-        let prev = b.last_stop ? `z ${b.last_stop}` : '';
-        depsHtml += `<div style="display:flex;justify-content:space-between;background:rgba(15,23,42,0.5);padding:4px 8px;border-radius:4px;margin-bottom:2px;font-size:12px;">
-           <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;"><b>L${b.line||'?'}</b> ${prev}</span>
-           <span>${dTxt}</span>
-        </div>`;
+  (s.lines||[]).forEach(l=>{
+    let a=document.createElement('a');a.className='sip-line';a.textContent=/^\\d{6}$/.test(l)?String(+l.slice(3)):l;a.href='/jizdni-rad#line='+encodeURIComponent(l);a.target='_blank';a.title='Jízdní řád linky '+l;linesEl.appendChild(a);
+  });
+  document.getElementById('sip-note').textContent=s.substitute?'🔀 Náhradní zastávka':s.approx?'⚠️ Přibližná poloha':'';
+  document.getElementById('sip-foot-txt').textContent='Podle jízdního řádu a živých poloh.';
+  document.getElementById('sip-idos').href=`https://idos.cz/${train?'vlaky':s.mode==='mixed'?'vlakyautobusymhdvse':'autobusy'}/odjezdy/vysledky/?f=${encodeURIComponent(s.name)}`;
+  document.getElementById('sip-board').innerHTML='<div class="sip-msg">Načítám odjezdy…</div>';
+  _stopRing=L.circleMarker([s.lat,s.lng],{radius:20,color:train?'#f59e0b':'#38bdf8',weight:4,fillOpacity:.15,interactive:false}).addTo(map);
+  pop.style.display='flex';
+  loadDepartures(s);
+  _stopTimer=setInterval(()=>loadDepartures(s),30000);
+}
+// Odjezdy ze Spojenky (spojenka.cz). Ptá se přímo prohlížeč, jak žádá její návod, a jen po rozkliknutí zastávky;
+// odpověď se 15 minut opakovaně používá, aby se server zbytečně nezatěžoval.
+const SPOJENKA='https://spojenka.d3s.mff.cuni.cz/api',_spojenkaCache=new Map();
+async function spojenkaDepartures(s){
+  let key=s.mode+'|'+s.name+'|'+s.lat,hit=_spojenkaCache.get(key);
+  if(!hit||Date.now()-hit.t>900000){
+    hit={t:Date.now(),p:(async()=>{
+      let h={'X-API-Level':'20','Content-Type':'application/json'};
+      let q=new URLSearchParams({name:s.name.replace(/,+/g,', '),type:s.mode==='train'?'TRAIN':'BUS',lat:s.lat,lon:s.lng,limit:1});
+      let st=(await(await fetch(SPOJENKA+'/stations/search/name?'+q,{headers:h})).json())[0];
+      if(!st||map.distance([s.lat,s.lng],[st.latitude,st.longitude])>2500)return [];
+      let r=await fetch(`${SPOJENKA}/stations/${st.persistentId}/departures?limit=20`,{method:'POST',headers:h,body:'{}'});
+      return (await r.json()).map(d=>{
+        let c=d.connection,no=(a,n)=>((a||[]).find(x=>x.registryName===n)||{}).number,ids=((c.line&&c.line.ids)||[]).find(x=>x.ids==='IDPK');
+        return {at:Date.parse(d.departureTime),time:d.departureTime.slice(11,16),dest:c.destination.stationRef.name,train:no(c.numbers,'KADR'),
+          line:(ids&&ids.localLineCode)||no(c.line&&c.line.numbers,'KADR_LA')||no(c.line&&c.line.numbers,'CISJR')||no(c.numbers,'KADR')||''};
       });
-      depsHtml += '</div>';
-    } else {
-      depsHtml = '<div style="color:#64748b;font-size:12px;margin:8px 0;text-align:center;">Žádné aktivní spoje na mapě na cestě sem</div>';
-    }
+    })()};
+    _spojenkaCache.set(key,hit);
+    hit.p.catch(()=>_spojenkaCache.delete(key));
   }
-  
-  let depsContainer = document.getElementById('sip-live-deps');
-  if(!depsContainer) {
-    depsContainer = document.createElement('div');
-    depsContainer.id = 'sip-live-deps';
-    noteEl.parentNode.insertBefore(depsContainer, noteEl.nextSibling);
+  let day=t=>new Date(t).toDateString(),now=Date.now();
+  return (await hit.p).filter(d=>d.at>now-60000).map(d=>({...d,in_min:Math.max(0,Math.round((d.at-now)/60000)),delay:null,
+    day:day(d.at)===day(now)?'':day(d.at)===day(now+864e5)?'zítra':new Date(d.at).toLocaleDateString('cs-CZ',{weekday:'short',day:'numeric',month:'numeric'})}));
+}
+async function loadDepartures(s){
+  let board=document.getElementById('sip-board'),data,spojenka=false;
+  try{data=await(await fetch(`/api/stop_departures?mode=${s.mode||'bus'}&lat=${s.lat}&lng=${s.lng}&name=${encodeURIComponent(s.name)}`)).json();}catch(e){data={message:'Spojení se serverem se nepovedlo, zkusím to za chvíli znovu.'};}
+  // Vlaky náš jízdní řád nemá a u autobusů pomůže tam, kde nic nenajdeme
+  if(s.mode==='train'||!(data.departures||[]).length){
+    try{
+      let live=data.departures||[],plan=await spojenkaDepartures(s);
+      plan.forEach(d=>{let l=live.find(x=>d.train&&String(x.line)===d.train);if(l){d.delay=l.delay;d.bus_id=l.bus_id;d.in_min=l.in_min;}});
+      if(plan.length){
+        data={status:'success',departures:live.filter(l=>!plan.some(d=>d.bus_id===l.bus_id)).concat(plan).sort((a,b)=>a.in_min-b.in_min)};
+        spojenka=true;
+      }
+    }catch(e){appLog('Spojenka neodpověděla: '+e,'warn');}
   }
-  depsContainer.innerHTML = depsHtml;
-
-  let idosBtn=document.getElementById('sip-idos-btn');
-  if(idosBtn){
-    // Rozlišení IDOS URL podle typu zastávky: bus, vlak, nebo smíšená
-    let btnIcon, btnText, idosSection;
-    if(s.mode === 'train') {
-      btnIcon = '🚂'; btnText = ' Odjezdy vlaků'; idosSection = 'vlaky';
-    } else if(s.mode === 'mixed') {
-      btnIcon = '🚌🚂'; btnText = ' Odjezdy (Bus + Vlak)'; idosSection = 'vlakyautobusymhdvse';
-    } else {
-      btnIcon = '🚌'; btnText = ' Odjezdy autobusů'; idosSection = 'autobusy';
-    }
-    idosBtn.textContent = btnIcon + btnText;
-    idosBtn.onclick = function() {
-      // Použít systémový název (s.name) pro správné vyhledávání v IDOS
-      // — display_name je jen pro zobrazení na mapě, v JŘ je evidován systémový
-      let searchName = s.name;
-      let url = `https://idos.idnes.cz/${idosSection}/odjezdy/vysledky/?f=${encodeURIComponent(searchName)}`;
-      document.getElementById('idos-iframe').src = url;
-      let modalHeader = document.querySelector('#idos-modal-box span');
-      if (modalHeader) modalHeader.textContent = btnIcon + btnText;
-      document.getElementById('idos-modal').style.display = 'flex';
-      document.getElementById('stop-info-pop').style.display = 'none';
-    };
+  if(_openStop!==s)return;
+  document.getElementById('sip-spojenka').style.display=spojenka?'':'none';
+  board.innerHTML='';
+  if(data.status!=='success'||!data.departures.length){
+    let m=document.createElement('div');m.className='sip-msg';
+    m.textContent=data.status!=='success'?data.message:s.mode==='train'?'Odjezdy vlaků se teď nepodařilo načíst.':'Dnes ani zítra odsud podle jízdního řádu nic nejede.';
+    board.appendChild(m);return;
   }
-  
-  document.getElementById('stop-info-pop').style.display='block';
+  data.departures.forEach(d=>{
+    let row=document.createElement('div');row.className='dep'+(d.bus_id?' live':'');
+    row.innerHTML='<div class="dep-l"></div><div class="dep-d"><span></span><small></small></div><div class="dep-t"><span></span><small></small></div>';
+    row.children[0].textContent=d.line;
+    if(String(d.line).length>5)row.children[0].style.fontSize='10px';
+    row.children[1].children[0].textContent=String(d.dest).replace(/,+/g,', ').replace(/\\s+/g,' ');
+    let sub=row.children[1].children[1];
+    if(d.delay===null)sub.textContent=(d.train?'vlak '+d.train+' · ':'')+(d.day||(d.tomorrow?'zítra':'podle jízdního řádu'));
+    else{sub.textContent=d.delay>0?`● na mapě, zpoždění ${d.delay} min`:'● na mapě, jede včas';sub.style.color=d.delay>=5?'#f87171':'#34d399';}
+    row.children[2].children[0].textContent=d.time;
+    row.children[2].children[1].textContent=d.in_min<1?'teď':d.in_min<60?`za ${d.in_min} min`:d.tomorrow||d.day?'':`za ${Math.floor(d.in_min/60)} h ${d.in_min%60} min`;
+    if(d.bus_id)row.onclick=()=>{let b=lastArr.find(x=>String(x.id)===String(d.bus_id));if(b)zoomToSpz(b.lat,b.lng,String(b.id));};
+    board.appendChild(row);
+  });
 }
 
 function pubStopIcon(s){
@@ -5499,6 +5552,7 @@ function pubStopIcon(s){
   let isMixed=s.mode==='mixed';
   let base=s.substitute?'pub-dot-substitute':s.approx?'pub-dot-approx':'';
   let trainCls=(isTrain||isMixed)?' pub-dot-train':'';
+  if(map.getZoom()>=14)return L.divIcon({className:'',html:`<div class="pub-dot big ${base}${trainCls}"><i class="fas fa-${isTrain?'train':'bus'}"></i></div>`,iconSize:[22,22],iconAnchor:[11,11]});
   let size=isTrain?12:10;
   // Přidej rozlišovací tooltip prefix
   return L.divIcon({className:'',html:`<div class="pub-dot ${base}${trainCls}" style="width:${size}px;height:${size}px;" title="${isTrain?'Vlak':isMixed?'Bus+Vlak':'Bus'}"></div>`,iconSize:[size,size],iconAnchor:[size>>1,size>>1]});
@@ -5516,7 +5570,7 @@ async function loadPubStops(){
     data.stops.forEach(s=>{
       let m=L.marker([s.lat,s.lng],{icon:pubStopIcon(s),zIndexOffset:-50});
       let note=s.substitute?'<br><span style="color:#a855f7;">🔀 náhradní</span>':s.approx?'<br><span style="color:#f59e0b;">⚠️ přibl.</span>':'';
-      m.bindTooltip(`<b>${s.mode==='train'?'🚂':'🚏'} ${stopDisplayName(s)}</b>${note}`,{direction:'top',className:'dark-popup'});
+      m.bindTooltip(`<b>${s.mode==='train'?'🚂':'🚏'} ${stopDisplayName(s)}</b>${note}`,map.getZoom()>=16?{permanent:true,direction:'bottom',offset:[0,10],className:'stop-name-tip'}:{direction:'top',className:'dark-popup'});
       m.on('click',()=>showStopInfo(s));
       pubStopsLayer.addLayer(m);
     });
@@ -5527,12 +5581,12 @@ function togglePubStops(){
   pubStopsMode=!pubStopsMode;
   let btn=document.getElementById('pub-stops-btn');
   if(pubStopsMode){
-    btn.classList.add('active');
+    btn.classList.add('on');
     loadPubStops();
   }else{
-    btn.classList.remove('active');
+    btn.classList.remove('on');
     pubStopsLayer.clearLayers();
-    document.getElementById('stop-info-pop').style.display='none';
+    closeStopInfo();
   }
 }
 map.on('moveend',()=>{
@@ -5541,24 +5595,93 @@ map.on('moveend',()=>{
   pubMoveTimer=setTimeout(loadPubStops,400);
 });
 
-// === SPZ SEARCH ===
-function spzSearch(val){
-  let box=document.getElementById('spz-results');val=val.trim().toUpperCase();
-  if(val.length<2){box.innerHTML='';return;}
-  let matches=lastArr.filter(b=>_isRealSpz(b.spz)&&b.spz.toUpperCase().includes(val));
-  if(matches.length===0){box.innerHTML='<div style="padding:10px;color:#64748b;font-size:12px;text-align:center;">Zadne vysledky</div>';return;}
-  const cM={'bg-green':'#10b981','bg-red':'#ef4444','bg-blue':'#3b82f6','bg-darkblue':'#1e3a8a','bg-gray':'#64748b','bg-purple':'#a855f7','bg-orange':'#f59e0b','bg-yellow':'#facc15','bg-bug':'#374151','bg-lastpos':'#f472b6'};
-  box.innerHTML=matches.slice(0,8).map(b=>`<div class="sr-item" onclick="zoomToSpz(${b.lat},${b.lng},'${b.id}')"><div style="width:10px;height:10px;border-radius:50%;background:${cM[b.color_class]||'#64748b'};flex-shrink:0;"></div><div><strong style="color:#f59e0b;">${b.spz}</strong><span style="color:#94a3b8;margin-left:5px;">L${b.line||'?'}</span><br><span style="color:#64748b;font-size:10px;">${b.status||''}</span></div></div>`).join('');
+// === HLEDÁNÍ NA MAPĚ ===
+function _sNorm(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+// Nejmenší počet překlepů (chybějící, přebytečný nebo jiný znak), se kterým se q najde kdekoliv v textu
+function _typos(q,text){
+  let row=new Array(text.length+1).fill(0);
+  for(let i=1;i<=q.length;i++){
+    let next=[i];
+    for(let j=1;j<=text.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(q[i-1]===text[j-1]?0:1));
+    row=next;
+  }
+  return Math.min(...row);
 }
+// Čím nižší číslo, tím lepší shoda; -1 = nenalezeno
+function _busScore(b,words,joined){
+  let spz=_isRealSpz(b.spz)?_sNorm(b.spz).replace(/[^a-z0-9]/g,''):'';
+  if(spz&&spz.startsWith(joined))return 0;
+  if(_sNorm(b.line)===joined)return 1;
+  if(joined.length>1&&spz.includes(joined))return 2;
+  let text=_sNorm([b.admin_driver,b.line,b.real_linka_spoj,b.destination,b.vehicle_type,b.admin_note].filter(Boolean).join(' '));
+  if(words.every(w=>text.includes(w)||spz.includes(w)))return b.admin_driver&&words.every(w=>_sNorm(b.admin_driver).includes(w))?3:4;
+  if(spz&&joined.length>=4&&/[0-9]/.test(joined)&&_typos(joined,spz)<=1)return 5;
+  if(joined.length>=5&&!/[0-9]/.test(joined)&&words.every(w=>_typos(w,text)<=(w.length>=5?1:0)))return 6;
+  return -1;
+}
+let _searchTimer=null,_searchSeq=0,_searchHits=[];
+function mapSearch(val){
+  clearTimeout(_searchTimer);
+  let words=_sNorm(val).split(/[^a-z0-9]+/).filter(Boolean),joined=words.join(''),seq=++_searchSeq;
+  if(joined.length<2){document.getElementById('spz-results').innerHTML='';_searchHits=[];return;}
+  let buses=lastArr.map(b=>[_busScore(b,words,joined),b]).filter(x=>x[0]>=0&&x[1].lat).sort((a,b)=>a[0]-b[0]||(a[1].is_offline?1:0)-(b[1].is_offline?1:0)).slice(0,8).map(x=>x[1]);
+  _renderSearch(buses,[],true);
+  _searchTimer=setTimeout(async()=>{
+    let stops=[];
+    try{stops=(await(await fetch('/api/stops_search?q='+encodeURIComponent(val))).json()).stops||[];}catch(e){}
+    if(seq===_searchSeq&&document.activeElement===document.getElementById('spz-search-inp'))_renderSearch(buses,stops.slice(0,6),false);
+  },250);
+}
+function _renderSearch(buses,stops,pending){
+  let box=document.getElementById('spz-results');box.innerHTML='';
+  _searchHits=[];
+  let head=t=>{let h=document.createElement('div');h.className='sr-h';h.textContent=t;box.appendChild(h);};
+  let item=(color,square,title,sub,go)=>{
+    let d=document.createElement('div');d.className='sr-item'+(_searchHits.length?'':' sel');
+    d.innerHTML='<div class="sr-dot"></div><div><b></b><small></small></div>';
+    d.firstChild.style.background=color;if(square)d.firstChild.style.borderRadius='3px';
+    d.querySelector('b').textContent=title;d.querySelector('small').textContent=sub;
+    d.onmousedown=e=>{e.preventDefault();go();};
+    _searchHits.push({el:d,go});box.appendChild(d);
+  };
+  const cM={'bg-green':'#10b981','bg-red':'#ef4444','bg-blue':'#3b82f6','bg-darkblue':'#1e3a8a','bg-gray':'#64748b','bg-purple':'#a855f7','bg-orange':'#f59e0b','bg-yellow':'#facc15','bg-bug':'#374151','bg-lastpos':'#f472b6'};
+  if(buses.length)head('Vozy');
+  buses.forEach(b=>item(cM[b.color_class]||'#64748b',isTrainVehicle(b),
+    [_isRealSpz(b.spz)?b.spz:'',b.line?(isTrainVehicle(b)?'':'linka ')+b.line:''].filter(Boolean).join(' · ')||'Vůz bez SPZ',
+    [b.admin_driver?'řidič '+b.admin_driver:'',b.destination&&!/^nezn/i.test(b.destination)?'→ '+String(b.destination).replace(/,+/g,', '):'',b.vehicle_type,b.status].filter(Boolean).join(' · '),
+    ()=>zoomToSpz(b.lat,b.lng,String(b.id))));
+  if(stops.length)head('Zastávky');
+  stops.forEach(s=>item(s.mode==='train'?'#f59e0b':'#38bdf8',s.mode==='train',s.name,s.mode==='train'?'Nádraží':'Autobusová zastávka',()=>openStop(s)));
+  if(!_searchHits.length&&!pending)head('Nic nenalezeno');
+}
+function mapSearchKey(e){
+  if(e.key==='Escape'){e.target.value='';e.target.blur();return;}
+  if(!_searchHits.length)return;
+  let i=Math.max(0,_searchHits.findIndex(h=>h.el.classList.contains('sel')));
+  if(e.key==='Enter'){e.preventDefault();_searchHits[i].go();}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();_searchHits[i].el.classList.remove('sel');
+    let n=_searchHits[(i+(e.key==='ArrowDown'?1:-1)+_searchHits.length)%_searchHits.length].el;
+    n.classList.add('sel');n.scrollIntoView({block:'nearest'});
+  }
+}
+function _closeSearch(){let i=document.getElementById('spz-search-inp');i.value='';i.blur();document.getElementById('spz-results').innerHTML='';}
 function zoomToSpz(lat,lng,busId){
-  document.getElementById('spz-results').innerHTML='';document.getElementById('spz-search-inp').value='';
-  map.setView([lat,lng],16);setTimeout(()=>{ml.eachLayer(l=>{if(l._busId===busId)l.openPopup();});},200);
+  _closeSearch();
+  map.setView([lat,lng],16);setTimeout(()=>{let m=window.busMarkersMap.get(busId);if(m)openBusPopup(m);},200);
+}
+function openStop(s){
+  _closeSearch();
+  map.setView([s.lat,s.lng],16);
+  if(!pubStopsMode)togglePubStops();
+  showStopInfo(s);
 }
 
 // === MAIN FETCH ===
 async function fetchBuses(){
   if (fetchBuses._inflight) return;
   if (window.adminFreezeMode) return;
+  if (_dragSince && Date.now() - _dragSince < 6000) return;
   fetchBuses._inflight = true;
   try{
     let r=await fetch('/api/live_buses?t=' + Date.now(), { cache: 'no-store' }),data=await r.json();
@@ -6342,7 +6465,7 @@ async function fetchBuses(){
           m._coreKey = coreKey;
           m._lastIconHtml = icon.options.html;
           m._buildPopup = buildPopup;
-          m.bindPopup(() => m._buildPopup(), {className:'dark-popup', maxWidth:300});
+          m.bindPopup(() => m._buildPopup(), {className:'dark-popup', maxWidth:300, autoPanPaddingTopLeft: MOBILE_MAP.matches ? [5, 118] : [5, 5]});
           m._busId = bus.id;
           m.on('popupopen', ()=>{
               openPopupBusId=bus.id;
@@ -6359,7 +6482,6 @@ async function fetchBuses(){
               }
           });
           m.on('popupclose', ()=>{if(openPopupBusId===bus.id)openPopupBusId=null;});
-          m.addTo(ml);
           window.busMarkersMap.set(bus.id, m);
       }
     });
@@ -6370,6 +6492,7 @@ async function fetchBuses(){
             window.busMarkersMap.delete(id);
         }
     }
+    placeAllMarkers();
 
     setTimeout(()=>{isRefreshing=false;},50);
 
@@ -6408,7 +6531,7 @@ async function fetchBuses(){
         var targetLat = tBus.lat, targetLng = tBus.lng;
         map.setView([targetLat, targetLng], 16);
         if(tMarker) {
-          setTimeout(function() { try { tMarker.openPopup(); } catch(e){} }, 300);
+          setTimeout(function() { try { openBusPopup(tMarker); } catch(e){} }, 300);
         }
         if(typeof window.toggleFollow === 'function') {
           try { window.toggleFollow(tBus.id, tBus.inflow_id); } catch(e){}
@@ -6919,12 +7042,8 @@ setInterval(()=>{if(!document.hidden)loadDepotZones();},20000); // refresh kazdy
     if (cbTelemetry) cbTelemetry.checked = window.isAdvancedTelemetryActive();
 
     let btnMoving = document.getElementById('moving-only-btn');
-    if (btnMoving && window.onlyMovingBuses) {
-      btnMoving.style.background = 'rgba(16, 185, 129, 0.25)';
-      btnMoving.style.borderColor = '#10b981';
-      btnMoving.style.color = '#34d399';
-      btnMoving.innerHTML = '<i class="fas fa-play"></i> Pouze v jízdě (AKTIVNÍ)';
-    }
+    if (btnMoving) btnMoving.classList.toggle('on', window.onlyMovingBuses);
+    document.getElementById('icons-btn').classList.toggle('on', window.vehicleIconsOn);
   } catch(e) {}
 })();
 </script>
@@ -8530,6 +8649,8 @@ class BusFusionEngine:
             ]
             return arriva_active_list + parked_list
 
+# Vozy, u kterých PVVD hlásí špatný typ (ověřeno na seznam-autobusu.cz a ve skutečnosti)
+VEHICLE_TYPE_BY_SPZ = {"9P76229": "Iveco Crossway LE LINE 13M"}
 MANUAL_VEHICLE_TYPES = {}   # pvvd_id -> typ zadaný adminem (na mapě se zobrazuje s hvězdičkou)
 
 FUSION_ENGINE = BusFusionEngine()
@@ -8617,6 +8738,25 @@ def _pre_normalize(s):
     for pattern, repl in _ABBREV_PATTERNS:
         s = pattern.sub(repl, s)
     return s
+
+
+_ARRIVAL_SUFFIX_RE = re.compile(r'\s*příjezd:?\s*\d{1,2}:\d{2}.*$', re.IGNORECASE | re.DOTALL)
+
+
+def clean_stop_name(name):
+    """PVVD lepí za název zastávky „příjezd 08:05“, když se příjezd liší od odjezdu. Nás zajímá jen název."""
+    return ' '.join(_ARRIVAL_SUFFIX_RE.sub('', html.unescape(str(name or ''))).split())
+
+
+def parse_tt_rows(tt):
+    """Řádky jízdního řádu z PVVD: [(název, čas odjezdu, už projeto)]."""
+    rows = []
+    for attrs, body in re.findall(r'<tr([^>]*)>(.*?)</tr>', tt or '', re.DOTALL | re.IGNORECASE):
+        cells = [re.sub(r'<[^>]+>', ' ', x).strip() for x in re.findall(r'<td[^>]*>(.*?)</td>', body, re.DOTALL | re.IGNORECASE)]
+        name = clean_stop_name(cells[0]) if cells else ''
+        if len(name) > 1:
+            rows.append((name, cells[1] if len(cells) > 1 else '', 'is-past' in attrs))
+    return rows
 
 
 def _norm_txt(s):
@@ -8772,36 +8912,42 @@ def _load_gtfs():
         cur = conn.cursor()
         
         conn.execute("PRAGMA cache_size = -2000;")
-        # Novy dotaz s agregaci:
+        # Nástupiště téže zastávky slučujeme, ale jen do 2 km: Všeruby, Obora nebo Slatina jsou v kraji dvakrát
+        # a průměr z obou obcí ležel někde v poli mezi nimi.
         cur.execute("""
-            SELECT s.name AS n, AVG(s.lat) AS la, AVG(s.lon) AS lo, 
-                   (SELECT GROUP_CONCAT(DISTINCT r.route_short_name)
-                    FROM stop_times st
-                    JOIN trips t ON st.trip_id = t.trip_id
-                    JOIN routes r ON t.route_id = r.route_id
-                    JOIN stops s2 ON st.stop_id = s2.stop_id
-                    WHERE s2.name = s.name) as ln
+            SELECT s.name AS n, s.lat AS la, s.lon AS lo, GROUP_CONCAT(DISTINCT r.route_short_name) AS ln
             FROM stops s
-            GROUP BY s.name
+            LEFT JOIN stop_times st ON st.stop_id = s.stop_id
+            LEFT JOIN trips t ON t.trip_id = st.trip_id
+            LEFT JOIN routes r ON r.route_id = t.route_id
+            WHERE s.lat != 0
+            GROUP BY s.stop_id
+            ORDER BY s.name
         """)
-        
+        merged = {}  # název -> [[body], linky]
+        for row in cur.fetchall():
+            la, lo, lines = float(row["la"]), float(row["lo"]), set((row["ln"] or "").split(",")) - {""}
+            groups = merged.setdefault(row["n"].strip(), [])
+            group = next((g for g in groups if haversine_m(la, lo, *g[0][0]) < 2000), None)
+            if group:
+                group[0].append((la, lo))
+                group[1].update(lines)
+            else:
+                groups.append([[(la, lo)], lines])
+        rows = [(name, sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts), sorted(lines))
+                for name, groups in merged.items() for pts, lines in groups]
+
         stops, name_idx, grid, modes, lines_list = [], {}, {}, [], []
         tokens_list, token_idx = [], {}
-        for row in cur.fetchall():
-            name = (row["n"] or "").strip()
-            try:
-                la, lo = float(row["la"]), float(row["lo"])
-            except (TypeError, ValueError):
-                continue
-            if not name or (la == 0 and lo == 0):
+        for name, la, lo, lines in rows:
+            if not name:
                 continue
             idx = len(stops)
             stops.append((name, la, lo))
             
             modes.append('bus') # Implicitně bus
             
-            raw_lines = row["ln"]
-            lines_list.append(raw_lines.split(",") if raw_lines else [])
+            lines_list.append(lines)
             
             nk = _norm_txt(name)
             name_idx.setdefault(nk, []).append(idx)
@@ -8826,36 +8972,181 @@ def _load_gtfs():
         return False
 
 
-def _load_stop_overrides(db):
-    """Nacte rucni opravy poloh zastavek (NT rezim) ze Supabase do pameti."""
-    global STOP_OVERRIDES
-    if not db:
-        return
+TRAIN_STATIONS = {}           # normalizovaný název -> [(název, lat, lng)]; zdroj nadrazi.json (OpenStreetMap)
+_STATION_ABBREV = [(re.compile(p), r) for p, r in (
+    (r'\bhl\.?\s*n(adr)?\b\.?', 'hlavni nadrazi'), (r'\bz\.\s*ruda\b', 'zelezna ruda'),
+    (r'\bm\.\s*l\.?', 'marianskych lazni'), (r'\bn\.\s*o\.?', 'nad ohri'), (r'\bn\.\s*l\.?', 'nad labem'),
+    (r'\bn\.\s*v\.?', 'nad vltavou'), (r'\bn\.\s*s\.?', 'nad sazavou'), (r'\bpredm\.?(?=\W|$)', 'predmesti'),
+)]
+
+
+def _norm_station(s):
+    s = _pre_normalize(s)
+    for pattern, repl in _STATION_ABBREV:
+        s = pattern.sub(repl, s)
+    return re.sub(r'[^a-z0-9]+', '', s)
+
+
+def _load_train_stations():
+    """GTFS z IDPK má jen autobusy, proto mají vlaky vlastní seznam nádraží."""
     try:
-        res = db.table("stop_overrides").select("*").execute()
-        loaded = {}
-        for row in (res.data or []):
-            nm = row.get("stop_name")
-            if not nm:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "nadrazi.json"), "r", encoding="utf-8") as fh:
+            for name, la, lo in json.load(fh)["stanice"]:
+                TRAIN_STATIONS.setdefault(_norm_station(name), []).append((name, la, lo))
+        print(f"[NADRAZI] Načteno {len(TRAIN_STATIONS)} nádraží.", flush=True)
+    except Exception as e:
+        print(f"[NADRAZI] Seznam nádraží se nepodařilo načíst: {e}", flush=True)
+
+
+def _lookup_station_coords(name, anchor=None):
+    """Poloha nádraží: ruční oprava pro vlak -> seznam nádraží (nejbližší ke kotvě) -> ruční oprava „mixed“."""
+    key = _norm_txt(name)
+    ov = STOP_OVERRIDES.get(f"{key}|train")
+    if ov:
+        return (ov["lat"], ov["lng"]), "manual"
+    found = TRAIN_STATIONS.get(_norm_station(name))
+    if found:
+        best = min(found, key=lambda st: haversine_m(anchor[0], anchor[1], st[1], st[2])) if anchor else found[0]
+        return (best[1], best[2]), "exact"
+    ov = STOP_OVERRIDES.get(f"{key}|mixed")
+    return ((ov["lat"], ov["lng"]), "manual") if ov else (None, None)
+
+
+def _stop_override(key, mode, name=""):
+    """Ruční oprava pro daný druh dopravy. Nádraží a stejnojmenná autobusová zastávka jsou dvě různá místa,
+    proto se „mixed“ použije jen pro autobus. Starší opravy zastávek „žel. st.“ jsou uložené jako vlak."""
+    ov = STOP_OVERRIDES.get(f"{key}|{mode}")
+    if not ov and mode != "train":
+        ov = STOP_OVERRIDES.get(f"{key}|mixed")
+        if not ov and _name_suggests_train(name):
+            ov = STOP_OVERRIDES.get(f"{key}|train")
+    return ov
+
+
+# ── Trvalé uložení ručních úprav (NT) a časů telemetrie ──────────────────────
+# Jedna tabulka v D1 pro všechno. Staré tabulky stop_overrides / route_stop_overrides / custom_routes se už jen
+# čtou: zápis do nich se v úsporném režimu D1 tiše zahazoval a čtení vracelo prázdno, takže úpravy po nasazení mizely.
+MAPA_DATA_SQL = ("INSERT INTO mapa_data (kind, key, data, updated_at) VALUES (?, ?, ?, ?) "
+                 "ON CONFLICT(kind, key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at "
+                 "WHERE excluded.updated_at >= mapa_data.updated_at")
+NT_LOADED = False             # False = úpravy se z databáze ještě nepodařilo načíst, zkouší se to dál
+SAVED_POSITIONS = {}          # id vozu -> [čas posledního pohybu, lat, lng, linka, skutečný odjezd] z doby před restartem
+
+
+def _mapa_data_save(kind, key, data, durable=True):
+    """Uloží záznam hned do D1. Když to nejde, čeká v trvalé frontě. data=None znamená smazáno."""
+    from cloudflare_d1 import get_d1_client as get_d1
+    d1 = get_d1()
+    params = [kind, key, None if data is None else json.dumps(data, ensure_ascii=False), time.time()]
+    d1._tls.status = "failed"
+    try:
+        d1.execute(MAPA_DATA_SQL, params, essential=True)
+    except Exception as e:
+        print(f"[NT] Přímý zápis {kind} do D1 neprošel: {e}", flush=True)
+    if d1._tls.status == "ok":
+        return True
+    if durable:
+        d1.execute_durable(MAPA_DATA_SQL, params)
+    return False
+
+
+def _nt_save_response(kind, key, data, message="Uloženo"):
+    if not _mapa_data_save(kind, key, data):
+        message += " (databáze je teď přetížená, zápis čeká ve frontě a odešle se sám)"
+    return jsonify({"status": "success", "message": message})
+
+
+def _load_nt_data():
+    """Načte všechny ruční úpravy: nejdřív staré tabulky, přes ně novou mapa_data. Vrací True, když se to povedlo.
+    Po úspěchu platí paměť serveru, z databáze se už znovu nečte."""
+    global NT_LOADED
+    from cloudflare_d1 import get_d1_client as get_d1
+    d1 = get_d1()
+
+    def read(table):
+        d1._tls.status = "failed"
+        rows = d1.execute(f"SELECT * FROM {table}", essential=True) or []
+        if not rows and d1._tls.status == "failed":
+            raise RuntimeError(f"tabulka {table} teď není dostupná")
+        return rows
+
+    try:
+        d1.execute("CREATE TABLE IF NOT EXISTS mapa_data (kind TEXT NOT NULL, key TEXT NOT NULL, data TEXT, "
+                   "updated_at REAL NOT NULL, PRIMARY KEY (kind, key))", essential=True)
+        stops, segments, routes = {}, {}, {}
+        # Názvy uložené s přilepeným „příjezd 8:00“ se tu zároveň opraví
+        for row in read("stop_overrides"):
+            nm = clean_stop_name(row.get("stop_name"))
+            if not nm or row.get("lat") is None or row.get("lng") is None:
                 continue
             try:
                 cl = json.loads(row["custom_lines"]) if row.get("custom_lines") else None
             except Exception:
                 cl = None
-            
             mode = row.get("mode") or "bus"
-            loaded[f"{_norm_txt(nm)}|{mode}"] = {
+            stops[f"{_norm_txt(nm)}|{mode}"] = {
                 "lat": row["lat"], "lng": row["lng"], "name": nm,
                 "approx": bool(row.get("approx", False)),
                 "substitute": bool(row.get("substitute", False)),
                 "display_name": row.get("display_name") or "",
                 "custom_lines": cl,   # None = pouzij GTFS, list = pouzij toto
-                "mode": row.get("mode") or "bus",
+                "mode": mode,
             }
-        STOP_OVERRIDES = loaded
-        print(f"[NT] Nacteno {len(loaded)} rucnich oprav poloh zastavek.", flush=True)
+        for row in read("route_stop_overrides"):
+            segments[re.sub(r'prijezd\d{3,4}(?=\||$)', '', row["segment_key"])] = {"lat": row["lat"], "lng": row["lng"]}
+        for row in read("custom_routes"):
+            try:
+                routes[clean_stop_name(row["route_key"])] = json.loads(row["points"]) if isinstance(row["points"], str) else row["points"]
+            except Exception:
+                pass
+        for row in read("mapa_data"):
+            data = json.loads(row["data"]) if row.get("data") else None
+            if row["kind"] == "telemetry":
+                SAVED_POSITIONS.update(data or {})
+                continue
+            target = {"stop": stops, "segment": segments, "route": routes}.get(row["kind"])
+            if target is None:
+                continue
+            if data is None:
+                target.pop(row["key"], None)
+            else:
+                target[row["key"]] = data
     except Exception as e:
-        print(f"[NT] Tabulka stop_overrides nedostupna (OK pokud NT jeste nebyl pouzit): {e}", flush=True)
+        print(f"[NT] Úpravy se zatím nepodařilo načíst, zkusím to znovu: {e}", flush=True)
+        return False
+    # Co admin stihl upravit ještě před načtením, má přednost
+    for mem, loaded in ((STOP_OVERRIDES, stops), (ROUTE_STOP_OVERRIDES, segments), (CUSTOM_ROUTES, routes)):
+        for k, v in loaded.items():
+            mem.setdefault(k, v)
+    NT_LOADED = True
+    print(f"[NT] Načteno {len(stops)} zastávek, {len(segments)} směrových oprav a {len(routes)} vlastních tras.", flush=True)
+    return True
+
+
+def _restore_position(bid, c):
+    """Po restartu vrátí vozu čas posledního pohybu, pokud pořád stojí na stejném místě."""
+    saved = SAVED_POSITIONS.pop(str(bid), None)
+    if not saved or c.get("last_moved_lat") is None:
+        return
+    epoch, la, lo, line, start = saved
+    if line == str(c.get("line") or "") and start and not c.get("actual_start_time"):
+        c["actual_start_time"] = start
+    if epoch < c["last_moved_epoch"] and haversine_m(la, lo, c["last_moved_lat"], c["last_moved_lng"]) < 40:
+        c["last_moved_epoch"] = epoch
+        c["last_moved"] = datetime.fromtimestamp(epoch)
+
+
+def _save_positions():
+    """Časy posledního pohybu živých vozů jako jeden řádek v D1 (1 zápis za 2 minuty)."""
+    data = {}
+    for bid, c in safe_bus_cache_items():
+        if c.get("is_offline") or c.get("last_moved_epoch") is None or c.get("last_moved_lat") is None:
+            continue
+        data[str(bid)] = [round(c["last_moved_epoch"]), round(c["last_moved_lat"], 5), round(c["last_moved_lng"], 5),
+                          str(c.get("line") or ""), c.get("actual_start_time")]
+    if data:
+        _mapa_data_save("telemetry", "last", data, durable=False)
+
 
 def _load_depot_zones(db):
     """Nacte vozovny (depot zones) do pameti s odolnym zaloznim fallbackem."""
@@ -9334,38 +9625,6 @@ def check_arriva_candidate_match(local_bus, a_bus, max_dist=850):
     return True, max(0.0, score), "Plná shoda linky, destinace i směru", dist_m
 
 
-def _load_route_stop_overrides(db):
-    global ROUTE_STOP_OVERRIDES
-    if not db:
-        return
-    try:
-        res = db.table("route_stop_overrides").select("*").execute()
-        loaded = {}
-        for row in (res.data or []):
-            loaded[row["segment_key"]] = {"lat": row["lat"], "lng": row["lng"]}
-        ROUTE_STOP_OVERRIDES = loaded
-        print(f"[NT] Nacteno {len(loaded)} smerovych oprav poloh zastavek.", flush=True)
-    except Exception as e:
-        print(f"[NT] Tabulka route_stop_overrides nedostupna: {e}", flush=True)
-
-def _load_custom_routes(db):
-    global CUSTOM_ROUTES
-    if not db:
-        return
-    try:
-        res = db.table("custom_routes").select("*").execute()
-        loaded = {}
-        for row in (res.data or []):
-            try:
-                loaded[row["route_key"]] = json.loads(row["points"]) if isinstance(row["points"], str) else row["points"]
-            except Exception:
-                pass
-        CUSTOM_ROUTES = loaded
-        print(f"[NT] Nacteno {len(loaded)} vlastnich tvaru silnic.", flush=True)
-    except Exception as e:
-        print(f"[NT] Tabulka custom_routes nedostupna: {e}", flush=True)
-
-
 def _nearest_stop_name(lat, lon, max_m=400):
     """Nejblizsi GTFS zastavka k dane pozici (pro krizovou kontrolu lastStopName z Arrivy)."""
     if not GTFS_STOPS:
@@ -9475,20 +9734,14 @@ def _lookup_stop_coords(name, anchor=None, max_anchor_dist_m=60000, bus_mode=Non
     if not key:
         return None, None
 
-    target_mode = bus_mode
-    if not target_mode:
-        wants_train = _name_suggests_train(name)
-        target_mode = 'train' if wants_train else 'bus'
-    # Pokud nazev obsahuje hint na vlak, vzdy preferuj train rezim
-    elif bus_mode == 'bus' and _name_suggests_train(name):
-        target_mode = 'train'
+    if bus_mode == 'train':
+        return _lookup_station_coords(name, anchor)
+    # I „Stříbro, žel. st.“ je na autobusové lince autobusová zastávka (u nádraží)
+    target_mode = 'bus'
 
     # 0) Rucni oprava z NT rezimu ma VZDY prednost - admin uz to jednou
     # rucne overil a ulozil, takze se uz znovu nehleda v GTFS/Nominatim.
-    ov = STOP_OVERRIDES.get(f"{key}|{target_mode}")
-    if not ov:
-        ov = STOP_OVERRIDES.get(f"{key}|mixed")
-
+    ov = _stop_override(key, target_mode, name)
     if ov:
         return (ov["lat"], ov["lng"]), "manual"
 
@@ -9771,7 +10024,7 @@ def fetch_tt_bg(bus_id, cached_dict):
             if mz:
                 z_clean = re.sub(r'<[^>]+>', '', mz.group(1)).strip()
                 if z_clean:
-                    cached_dict["real_zastavka"] = z_clean
+                    cached_dict["real_zastavka"] = clean_stop_name(z_clean)
         except Exception as e_info:
             print(f"[PVVD OpenInfoWindow WARN] Bus {bus_id}: {e_info}", flush=True)
 
@@ -9833,10 +10086,10 @@ def fetch_tt_bg(bus_id, cached_dict):
                 cached_dict["last_dep_time"] = times[-1]
                 
             # Extrahuj destinaci a vychozi zastavku z tabulky
-            stops = re.findall(r'<tr>\s*<td>(.*?)</td>', tt_unescaped, re.IGNORECASE | re.DOTALL)
+            stops = parse_tt_rows(tt)
             if stops:
-                cached_dict["first_stop_name"] = stops[0].strip()
-                real_dest = stops[-1].strip()
+                cached_dict["first_stop_name"] = stops[0][0]
+                real_dest = stops[-1][0]
                 curr_dest = cached_dict.get("destination", "")
                 if "Neznámý" in curr_dest or "-1" in curr_dest or not curr_dest:
                     cached_dict["destination"] = real_dest
@@ -9938,6 +10191,66 @@ def is_bus_truly_driving(c):
     return False
 
 
+def _release_admin_spz(bus_id, c):
+    """Smaže vozu SPZ i admin zámek všude, kde jsou uložené, a zařadí ho mezi hlídané (SPZ dostane po vyjetí na Arriva mapě)."""
+    try:
+        from cloudflare_d1 import get_d1_client as get_d1
+        get_d1().execute_durable("DELETE FROM spz_registry WHERE bus_id = ?", [str(bus_id)])
+    except Exception: pass
+    c["spz"] = "Aktivní hledání"
+    c["spz_locked"] = False
+    c["spz_verified"] = False
+    c["manual_spz"] = False
+    c["admin_spz_verified"] = False
+    c["is_locked_by_admin"] = False
+    c["bug_locked"] = False
+    c.pop("bug_lat", None)
+    c.pop("bug_lng", None)
+    c["spz_frozen"] = False
+    c["spz_3factor"] = False
+    c["admin_flag"] = False
+    c["investigating"] = False
+    c["spz_stable_ticks"] = 0
+    c["spz_conflict_warn"] = False
+    c["spz_last_audit_check"] = None
+    
+    ADMIN_SPZ_LOCKS.pop(bus_id, None)
+    ADMIN_SPZ_LOCKS.pop(str(bus_id), None)
+    try:
+        ADMIN_SPZ_LOCKS.pop(int(bus_id), None)
+    except Exception:
+        pass
+    try:
+        FUSION_ENGINE.registry_by_pvvd.setdefault(str(bus_id), {}).pop("locked_spz", None)
+        FUSION_ENGINE.registry_by_pvvd[str(bus_id)]["spz"] = None
+        FUSION_ENGINE.save_state()
+    except Exception:
+        pass
+    try:
+        from local_db import local_spz_purge_invalid_admin
+        local_spz_purge_invalid_admin(bus_id)
+    except Exception:
+        pass
+    try:
+        _db_av = get_db_client()
+        if _db_av:
+            _db_av.table("spz_cache").delete().eq("bus_id", str(bus_id)).execute()
+    except Exception:
+        pass
+
+    WATCHED_SPZ_BUSES.add(str(bus_id))
+    IGNORED_SPZ_ERRORS.discard(str(bus_id))
+    _save_spz_settings()
+
+
+def _release_duplicate_locks(spz, keep_bus_id):
+    """Admin právě přiřadil SPZ vozu: starší zámek stejné SPZ u jiného vozu tím přestává platit."""
+    key = normalize_spz_key(spz)
+    for bid in {str(k) for k, v in safe_admin_locks_items() if normalize_spz_key(v.get("spz")) == key} - {str(keep_bus_id)}:
+        _release_admin_spz(bid, GLOBAL_BUS_CACHE.get(bid, {}))
+        log_spz_change(bid, spz, "Aktivní hledání", reason="admin_lock_moved", admin_note=f"SPZ admin přiřadil vozu #{keep_bus_id}")
+
+
 def analyze_spz_anomalies_and_conflicts(auto_resolve=False):
     """
     Diagnostikuje anomálie, neznámé SPZ, duplicity a podezření na chybné SPZ (Body 2, 3, 5).
@@ -10004,6 +10317,24 @@ def analyze_spz_anomalies_and_conflicts(auto_resolve=False):
                 line=c.get("line")
             )
 
+    # ── 2a. Dvojitý admin zámek stejné SPZ: nejde poznat, který platí, takže se uvolní oba a SPZ se hledá znovu ──
+    lock_groups = {}
+    for bid, lock in safe_admin_locks_items():
+        key = normalize_spz_key(lock.get("spz"))
+        if key:
+            lock_groups.setdefault(key, set()).add(str(bid))
+    for key, bids in lock_groups.items():
+        if len(bids) < 2:
+            continue
+        spz_txt = format_spz_display(key)
+        for bid in sorted(bids):
+            c = GLOBAL_BUS_CACHE.get(bid, {})
+            _release_admin_spz(bid, c)
+            log_spz_change(bid, spz_txt, "Aktivní hledání", reason="admin_duplicate_released", admin_note="SPZ byla zamčená u více vozů")
+        log_automation_action("admin_dup_released", bid, f"Dvojitý admin zámek {spz_txt} uvolněn",
+                              f"SPZ byla zamčená u vozů {', '.join('#' + b for b in sorted(bids))}. Přidělí se sama, až vůz vyjede na Arriva mapě.",
+                              spz=spz_txt, line=c.get("line"))
+
     # ── 2. Bod 2: Detekce a řešení duplicit v SPZ (stolen SPZ) ──
     spz_groups = {}
     for bid, c in safe_bus_cache_items():
@@ -10016,70 +10347,6 @@ def analyze_spz_anomalies_and_conflicts(auto_resolve=False):
 
     for spz_val, buses in spz_groups.items():
         if len(buses) > 1:
-            admin_verified_buses = [b for b in buses if (b[1].get("admin_spz_verified") or b[1].get("is_locked_by_admin") or (str(b[0]) in ADMIN_SPZ_LOCKS))]
-            if len(admin_verified_buses) >= 2:
-                # KRITICKÝ KONFLIKT: 2x stejná SPZ ověřená adminem!
-                # Podle striktního pravidla uživatele (Bod 3): NIKDY NEMAŽEME SPZ ani u jednoho IDčka!
-                # Zapíšeme konflikt do dashboardu i do SPZ_CONFLICT_PROPOSALS a ponecháme oběma.
-                bus_a_id, bus_a_c = admin_verified_buses[0]
-                bus_b_id, bus_b_c = admin_verified_buses[1]
-                bus_a_c["admin_spz_conflict"] = True
-                bus_b_c["admin_spz_conflict"] = True
-                bus_a_c["spz_conflict_warn"] = True
-                bus_b_c["spz_conflict_warn"] = True
-                prop_id = f"admin_dup_{spz_val}_{bus_a_id}_{bus_b_id}"
-
-                a_lat = bus_a_c.get("lat") or 0
-                a_lng = bus_a_c.get("lng") or 0
-                b_lat = bus_b_c.get("lat") or 0
-                b_lng = bus_b_c.get("lng") or 0
-                dist_between = round(haversine_m(a_lat, a_lng, b_lat, b_lng)) if (a_lat and b_lat) else 0
-
-                existing_prop = SPZ_CONFLICT_PROPOSALS.get(prop_id)
-                reason = (
-                    f"🚨 KRITICKÝ KONFLIKT: Dva vozy (#{bus_a_id} L{bus_a_c.get('line') or '?'} a #{bus_b_id} L{bus_b_c.get('line') or '?'}) "
-                    f"mají obě adminem ověřenou stejnou SPZ '{spz_val}'! "
-                    f"Vzdálenost mezi nimi je {dist_between}m. "
-                    f"Systém SPZ nemaže – vyžaduje se MANUÁLNÍ ROZHODNUTÍ v dashboardu."
-                )
-                if not existing_prop or existing_prop.get("status") == "pending":
-                    SPZ_CONFLICT_PROPOSALS[prop_id] = {
-                        "id": prop_id,
-                        "type": "admin_duplicate_conflict",
-                        "requires_manual": True,
-                        "spz": spz_val,
-                        "bus_id": bus_a_id,
-                        "line": bus_a_c.get("line") or "?",
-                        "destination": bus_a_c.get("destination") or "Neznámý cíl",
-                        "current_spz": spz_val,
-                        "proposed_spz": "Manuální rozhodnutí",
-                        "conflict_with_id": bus_b_id,
-                        "conflict_with_line": bus_b_c.get("line") or "?",
-                        "conflict_with_dest": bus_b_c.get("destination") or "Neznámý cíl",
-                        "dist_between": dist_between,
-                        "map_url_bus": f"https://datacorebot.koyeb.app/mapa?track={bus_a_id}",
-                        "map_url_conflict": f"https://datacorebot.koyeb.app/mapa?track={bus_b_id}",
-                        "options": [
-                            {"action": "keep_first", "label": f"Ponechat vozu #{bus_a_id}"},
-                            {"action": "keep_second", "label": f"Ponechat vozu #{bus_b_id}"},
-                            {"action": "keep_both", "label": "Ponechat oběma (výjimka)"}
-                        ],
-                        "reason": reason,
-                        "status": "pending",
-                        "created_at": now_str
-                    }
-                    if not existing_prop:
-                        log_automation_action(
-                            "admin_spz_conflict",
-                            bus_a_id,
-                            f"Kritický konflikt: 2x Admin SPZ {spz_val}",
-                            reason,
-                            spz=spz_val,
-                            line=bus_a_c.get("line")
-                        )
-                # PŘESKOČIT automatické rozluštění pro tuto SPZ – ani jeden vůz nesmí mít smazanou SPZ!
-                continue
-
             def _score_bus(item):
                 b_id, b_c = item
                 score = 0
@@ -10617,6 +10884,13 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
     c["actual_end_time"] = t_end
     c["_trip_closed"] = True
 
+    # Hodnoty si vezmeme hned: volající je po uzavření jízdy v tomtéž vozu vynuluje pro další spoj
+    first_s = c.get("first_stop_name") or ""
+    first_t = c.get("actual_start_time") or c.get("first_dep_time") or ""
+    f_linka = c.get("real_linka_spoj") or c.get("line") or ""
+    spoj_v = str(c.get("spoj_num") or "")
+    del_m = int(c.get("delay") or 0)
+
     # 2. Zápis do Cloudflare D1 (bus_trips) přes trvalou frontu – přežije vyčerpaný limit i výpadek
     def _do_cloud_close(tid, t_end_val, lat_val, lng_val, stat_val):
         try:
@@ -10630,13 +10904,7 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
                 return
             _cnt["n"] += 1
             _d1 = get_d1()
-            first_s = c.get("first_stop_name") or ""
-            first_t = c.get("actual_start_time") or c.get("first_dep_time") or ""
-            f_linka = c.get("real_linka_spoj") or c.get("line") or ""
-            spoj_v = str(c.get("spoj_num") or "")
             b_id = str(c.get("inflow_id") or c.get("bus_id") or "")
-            del_m = int(c.get("delay") or 0)
-            
             row = {
                 "trip_id": str(tid),
                 "bus_id": b_id,
@@ -10842,6 +11110,7 @@ def background_map_worker():
 
     # Nacti GTFS zastavky do pameti (soubor je soucasti repa, neni potreba stahovat)
     _load_gtfs()
+    _load_train_stations()
 
     db_client = get_db_client()
     if db_client:
@@ -10853,9 +11122,7 @@ def background_map_worker():
             print(f"[MAPA] Na\u010dteno {len(TRACKED_SPZS)} sledovan\u00fdch SPZ.")
         except Exception:
             pass
-        _load_stop_overrides(db_client)
-        _load_route_stop_overrides(db_client)
-        _load_custom_routes(db_client)
+        _load_nt_data()
         _load_depot_zones(db_client)
         _load_depot_active_sessions(db_client)
         _load_spz_settings(db_client)
@@ -11101,7 +11368,7 @@ def background_map_worker():
     last_db_cleanup = get_prague_time()
     last_spz_memory_cleanup = get_prague_time()
     last_spz_cache_flush = get_prague_time()
-    last_overrides_poll = get_prague_time()
+    last_nt_try = last_positions_save = time.time()
     last_zones_try = time.time()
     last_gc_run = get_prague_time()
     last_arriva_fetch_ts = 0.0
@@ -11129,18 +11396,13 @@ def background_map_worker():
                 last_zones_try = time.time()
                 _load_depot_zones(db_client)
 
-            if db_client and ((now - last_overrides_poll).total_seconds() > 300 or (now - last_overrides_poll).total_seconds() < 0):
-                last_overrides_poll = now
-                def _async_load_overrides():
-                    try:
-                        dbc = get_db_client()
-                        if dbc:
-                            _load_stop_overrides(dbc)
-                            _load_route_stop_overrides(dbc)
-                            _load_custom_routes(dbc)
-                    except Exception:
-                        pass
-                threading.Thread(target=_async_load_overrides, daemon=True).start()
+            if not NT_LOADED and time.time() - last_nt_try > 60:
+                last_nt_try = time.time()
+                threading.Thread(target=_load_nt_data, daemon=True).start()
+
+            if NT_LOADED and time.time() - last_positions_save > 120:
+                last_positions_save = time.time()
+                threading.Thread(target=_save_positions, daemon=True).start()
 
             # === SPZ MEMORY CLEANUP: smaz stare zaznamy (max 24h, imunní vůči posunu času) ===
             if (now - last_spz_memory_cleanup).total_seconds() > 3600 or (now - last_spz_memory_cleanup).total_seconds() < 0:
@@ -11366,6 +11628,8 @@ def background_map_worker():
                 elif bearing is not None:
                     c["bearing"] = int(bearing)
 
+                if bid in SAVED_POSITIONS:
+                    _restore_position(bid, c)
                 inact = safe_diff_seconds(now, c.get("last_moved", now)) / 60.0
                 is_moving = inact < 2.0 or dm >= 15.0
 
@@ -12303,9 +12567,9 @@ def background_map_worker():
                     "last_updated": now.strftime("%H:%M:%S"),
                     "last_seen": now.strftime("%H:%M:%S"),
                     "last_seen_epoch": now.timestamp(),
-                    "last_moved": now.strftime("%H:%M:%S"),
-                    "last_moved_epoch": now.timestamp(),
-                    "pos_age_sec": 0,
+                    "last_moved": datetime.fromtimestamp(TRAIN_LAST_MOVE[t_id][1]).strftime("%H:%M:%S"),
+                    "last_moved_epoch": TRAIN_LAST_MOVE[t_id][1],
+                    "pos_age_sec": round(now.timestamp() - TRAIN_LAST_MOVE[t_id][1]),
                     "ping_age_sec": 0,
                     "investigating": False,
                     "investigation_spz": "",
@@ -12341,6 +12605,12 @@ def background_map_worker():
             new_live_data = [b for b in new_live_data if b["id"] not in hidden]
 
             global _last_spz_auto_refresh
+            for b in new_live_data:
+                fixed_type = VEHICLE_TYPE_BY_SPZ.get(normalize_spz_key(b.get("spz")))
+                if fixed_type and str(b["id"]) not in MANUAL_VEHICLE_TYPES:
+                    b["vehicle_type"] = fixed_type
+                    if b["id"] in GLOBAL_BUS_CACHE:
+                        GLOBAL_BUS_CACHE[b["id"]]["vehicle_type"] = fixed_type
             LIVE_BUSES_DATA = new_live_data
 
             # ── Auto-refresh SPZ (kazdych SPZ_AUTO_REFRESH_MIN minut) ─────────
@@ -13304,6 +13574,12 @@ def api_notif_create():
     if not user_session_val:
         return jsonify({"status": "error", "message": "Neplatná session pro vytváření notifikací."}), 401
 
+    if email and ("@" in target_user or data.get("email")):
+        from main import validate_email_address
+        ok_email, err_email = validate_email_address(email)
+        if not ok_email:
+            return jsonify({"status": "error", "message": f"⚠️ {err_email}"}), 400
+
     if not discord_id and not email:
         return jsonify({"status": "error", "message": "Nemáme kam notifikaci poslat – zadejte Discord ID nebo e-mail uživatele."}), 400
 
@@ -14092,8 +14368,8 @@ def is_admin_bypass_active():
         return bool(session.get('logged_in') or session.get('admin_web_bypass'))
 
 
-_AD_BTN_NORMAL = '<a href="/mapa_admin" class="n-btn n-ad">🔧 AD</a>'
-_AD_BTN_ADMIN  = '<a href="/mapa" class="n-btn n-back">⬅️ Zp\u011bt</a>'
+_AD_BTN_NORMAL = '<a href="/mapa_admin" class="n-btn" title="Přejít na admin mapu"><i class="fas fa-user-shield"></i> <span>Admin</span></a>'
+_AD_BTN_ADMIN  = '<a href="/mapa" class="n-btn" title="Zpět na veřejnou mapu"><i class="fas fa-arrow-left"></i> <span>Veřejná mapa</span></a>'
 
 
 def _get_avatar_html(req):
@@ -14365,6 +14641,7 @@ def api_admin_map_action():
                 "admin_driver": c.get("admin_driver", ""),
                 "is_locked_by_admin": True,
             }
+            _release_duplicate_locks(new_spz, bus_id)
             ADMIN_SPZ_LOCKS[str(bus_id)] = lock_obj
             ADMIN_SPZ_LOCKS[bus_id] = lock_obj
             _persist_bus_admin_state(bus_id, c)
@@ -14397,55 +14674,8 @@ def api_admin_map_action():
             return jsonify({"status": "success", "message": f"SPZ {new_spz} byla úspěšně nastavena a uzamčena.", "spz": new_spz})
 
     elif action in ("clear_spz", "active_search_spz", "recheck_spz", "force_refresh", "reset_spz"):
-        try:
-            from cloudflare_d1 import get_d1_client as get_d1
-            get_d1().execute("DELETE FROM spz_registry WHERE bus_id = ?", [str(bus_id)])
-        except Exception: pass
         old_spz = c.get("spz") or "Aktivní hledání"
-        c["spz"] = "Aktivní hledání"
-        c["spz_locked"] = False
-        c["spz_verified"] = False
-        c["manual_spz"] = False
-        c["admin_spz_verified"] = False
-        c["is_locked_by_admin"] = False
-        c["bug_locked"] = False
-        c.pop("bug_lat", None)
-        c.pop("bug_lng", None)
-        c["spz_frozen"] = False
-        c["spz_3factor"] = False
-        c["admin_flag"] = False
-        c["investigating"] = False
-        c["spz_stable_ticks"] = 0
-        c["spz_conflict_warn"] = False
-        c["spz_last_audit_check"] = None
-        
-        ADMIN_SPZ_LOCKS.pop(bus_id, None)
-        ADMIN_SPZ_LOCKS.pop(str(bus_id), None)
-        try:
-            ADMIN_SPZ_LOCKS.pop(int(bus_id), None)
-        except Exception:
-            pass
-        try:
-            FUSION_ENGINE.registry_by_pvvd.setdefault(str(bus_id), {}).pop("locked_spz", None)
-            FUSION_ENGINE.registry_by_pvvd[str(bus_id)]["spz"] = None
-            FUSION_ENGINE.save_state()
-        except Exception:
-            pass
-        try:
-            from local_db import local_spz_purge_invalid_admin
-            local_spz_purge_invalid_admin(bus_id)
-        except Exception:
-            pass
-        try:
-            _db_av = get_db_client()
-            if _db_av:
-                _db_av.table("spz_cache").delete().eq("bus_id", str(bus_id)).execute()
-        except Exception:
-            pass
-
-        WATCHED_SPZ_BUSES.add(str(bus_id))
-        IGNORED_SPZ_ERRORS.discard(str(bus_id))
-        _save_spz_settings()
+        _release_admin_spz(bus_id, c)
 
         msg = f"Vůz #{bus_id}: SPZ byla vymazána a zámek odstraněn. Systém nyní sám najde správnou SPZ."
         log_spz_change(bus_id, old_spz, "Aktivní hledání", reason="admin_clear_spz", admin_note=f"Vymazání SPZ adminem {admin_name}")
@@ -14690,6 +14920,7 @@ def api_admin_map_action():
             c["spz_verified"] = True
             c["investigating"] = False
             c["bug_locked"] = False
+            _release_duplicate_locks(c["spz"], bus_id)
             ADMIN_SPZ_LOCKS[str(bus_id)] = {
                 "spz": c["spz"],
                 "admin_note": c.get("admin_note", ""),
@@ -16028,12 +16259,13 @@ def api_historie_vehicles():
                     dest = stat.split("Konečná:")[-1].split("(")[0].strip()
                 elif "konec:" in stat:
                     dest = stat.split("konec:")[-1].replace(")", "").strip()
+            ends = _gtfs_trip_ends(row.get("linka"), row.get("spoj_num"), row.get("start_scheduled") or row.get("start_actual"))
             vehicles_dict[s]["trips"].append({
                 "trip_id": row.get("trip_id"),
                 "line": str(row.get("linka") or ""),
                 "spoj": str(row.get("spoj_num") or (row.get("linka").split("/")[1].strip() if "/" in str(row.get("linka") or "") else "")),
-                "origin": row.get("origin") or "",
-                "dest": dest or stat,
+                "origin": ends[0] if ends else row.get("origin") or "",
+                "dest": ends[1] if ends else dest or stat,
                 "from": row.get("start_actual") or row.get("created_at"),
                 "to": row.get("end_actual") or None,
                 "end_lat": row.get("end_lat") or row.get("last_lat"),
@@ -16220,13 +16452,18 @@ def _bbox_stops(south, west, north, east, max_cells=20000, max_stops=1500):
             merged = sorted(set(existing["lines"]) | set(ln or []))
             existing["lines"] = merged
 
+    for stations in TRAIN_STATIONS.values():
+        for name, la, lo in stations:
+            if south <= la <= north and west <= lo <= east:
+                results.append({"key": _norm_txt(name), "name": name, "lat": la, "lng": lo, "mode": "train", "lines": []})
+
     # Pridej rucne vytvorene zastavky bez GTFS protejsku (nove pres NT +)
     gtfs_dedup_keys = {(r["key"], r["mode"] or "bus") for r in results}
     for comp_key, ov in STOP_OVERRIDES.items():
         parts = comp_key.split('|', 1)
         base_key = parts[0]
         mode = parts[1] if len(parts) > 1 else ov.get("mode", "bus")
-        if (base_key, mode) in gtfs_dedup_keys:
+        if (base_key, mode) in gtfs_dedup_keys or (mode == "mixed" and (base_key, "bus") in gtfs_dedup_keys):
             continue  # uz pokryto pres GTFS zaznam vyse (override se aplikuje pozdeji v endpointu)
         la, lo = ov.get("lat"), ov.get("lng")
         if la is None or lo is None:
@@ -16272,9 +16509,7 @@ def api_admin_route_stops():
         m_str = gtfs_mode or "bus"
         # OPRAVA: pouzij composite key s modem pro spravne rozliseni
         # bus vs train zastavky se stejnym nazvem
-        ov = STOP_OVERRIDES.get(f"{key}|{m_str}")
-        if not ov and m_str != "mixed":
-            ov = STOP_OVERRIDES.get(f"{key}|mixed")
+        ov = _stop_override(key, m_str, s["name"])
         eff_lat = ov["lat"] if ov else s["lat"]
         eff_lng = ov["lng"] if ov else s["lng"]
         # Linky: custom_lines (rucne nastavene) maji prednost pred GTFS
@@ -16297,32 +16532,26 @@ def api_admin_route_stops():
 
 @mapa_bp.route('/api/stops_search')
 def api_stops_search():
-    """Autocomplete pro vyhledávání zastávek."""
-    query = request.args.get('q', '').strip().lower()
-    if not query or len(query) < 2:
-        return jsonify({"status": "success", "results": []})
-        
+    """Našeptávač zastávek: bez ohledu na diakritiku, čárky a pořadí slov."""
+    words = re.findall(r'[a-z0-9]+', _pre_normalize(request.args.get('q', '')))
+    if len(''.join(words)) < 2:
+        return jsonify({"status": "success", "results": [], "stops": []})
+
     if not GTFS_STOPS:
         return jsonify({"status": "error", "message": "GTFS data nejsou načtena"}), 503
 
-    results = []
-    seen = set()
-    
-    for idx, stop in enumerate(GTFS_STOPS):
-        name = stop[0]
-        n_lower = name.lower()
-        if query in n_lower:
-            key = _norm_txt(name)
-            if key not in seen:
-                seen.add(key)
-                priority = 1 if n_lower.startswith(query) else 2
-                results.append((priority, name))
-                if len(results) > 50:
-                    break
-                    
-    results.sort(key=lambda x: (x[0], x[1]))
-    final_names = [r[1] for r in results[:15]]
-    return jsonify({"status": "success", "results": final_names})
+    found = []
+    stations = ((n, la, lo, "train", []) for group in TRAIN_STATIONS.values() for n, la, lo in group
+                if 48.9 < la < 50.5 and 12.0 < lo < 14.3)
+    bus_stops = ((n, la, lo, "bus", lines) for (n, la, lo), lines in zip(GTFS_STOPS, GTFS_LINES))
+    for name, la, lo, mode, lines in itertools.chain(bus_stops, stations):
+        text = ' '.join(re.findall(r'[a-z0-9]+', _pre_normalize(name)))
+        if all(w in text for w in words):
+            ov = _stop_override(_norm_txt(name), mode, name)
+            found.append((not text.startswith(words[0]), len(text), name,
+                          {"name": name, "lat": ov["lat"] if ov else la, "lng": ov["lng"] if ov else lo, "mode": mode, "lines": lines or []}))
+    found.sort(key=lambda x: x[:3])
+    return jsonify({"status": "success", "results": list(dict.fromkeys(x[2] for x in found))[:15], "stops": [x[3] for x in found[:15]]})
 
 
 @mapa_bp.route('/api/stops_near')
@@ -16357,9 +16586,10 @@ def api_stops_near():
                 key = _norm_txt(name)
                 m = GTFS_MODES[idx] if idx < len(GTFS_MODES) else None
                 m_str = m or "bus"
-                ov = STOP_OVERRIDES.get(f"{key}|{m_str}") or STOP_OVERRIDES.get(f"{key}|mixed")
+                ov = _stop_override(key, m_str, name)
                 eff_lat = ov["lat"] if ov else la
                 eff_lng = ov["lng"] if ov else lo
+                key = (key, m_str)
                 if key not in seen or d < seen[key]["_d"]:
                     seen[key] = {
                         "name": name,
@@ -16372,6 +16602,13 @@ def api_stops_near():
                                   else (GTFS_LINES[idx] if idx < len(GTFS_LINES) else [])) or [],
                         "_d": d,
                     }
+
+    for stations in TRAIN_STATIONS.values():
+        for name, la, lo in stations:
+            d = haversine_m(lat, lng, la, lo)
+            if d <= radius_m:
+                seen[(_norm_txt(name), "train")] = {"name": name, "display_name": "", "lat": la, "lng": lo, "approx": False,
+                                                    "substitute": False, "mode": "train", "lines": [], "_d": d}
 
     stops = [{k: v for k, v in s.items() if k != "_d"} for s in
              sorted(seen.values(), key=lambda x: x["_d"])]
@@ -16398,9 +16635,7 @@ def api_stops_in_view():
         gtfs_mode = s.get("mode")  # muze byt None, 'bus', 'train', 'mixed'
         m_str = gtfs_mode or "bus"
         # Hledej NT override pro TENTO konkretni rezim dopravy:
-        ov = STOP_OVERRIDES.get(f"{key}|{m_str}")
-        if not ov and m_str != "mixed":
-            ov = STOP_OVERRIDES.get(f"{key}|mixed")
+        ov = _stop_override(key, m_str, s["name"])
         eff_lat = ov["lat"] if ov else s["lat"]
         eff_lng = ov["lng"] if ov else s["lng"]
         eff_lines = ov["custom_lines"] if (ov and ov.get("custom_lines") is not None) else s.get("lines", [])
@@ -16430,19 +16665,7 @@ def api_admin_save_custom_route():
         return jsonify({"status": "error", "message": "Chybná data"}), 400
     CUSTOM_ROUTES[route_key] = {"coords": points, "waypoints": data.get("waypoints"), "segmentModes": data.get("segmentModes")} if data.get("waypoints") else points
     
-    db = get_db_client()
-    if db:
-        try:
-            db.table("custom_routes").upsert({
-                "route_key": route_key,
-                "points": json.dumps(CUSTOM_ROUTES[route_key], ensure_ascii=False),
-                "updated_at": get_prague_time().isoformat(),
-            }, on_conflict="route_key").execute()
-            return jsonify({"status": "success", "message": "Trasa uložena do Supabase"})
-        except Exception as e:
-            return jsonify({"status": "error", "message": str(e)}), 500
-    else:
-        return jsonify({"status": "error", "message": "DB nedostupná"}), 500
+    return _nt_save_response("route", route_key, CUSTOM_ROUTES[route_key], "Trasa uložena")
 
 @mapa_bp.route('/api/admin/save_route_stop_override', methods=['POST'])
 def api_admin_save_route_stop_override():
@@ -16461,19 +16684,7 @@ def api_admin_save_route_stop_override():
     route_key = f"{_norm_txt(prev_stop)}|{_norm_txt(this_stop)}|{_norm_txt(next_stop)}"
     ROUTE_STOP_OVERRIDES[route_key] = {"lat": float(lat), "lng": float(lng)}
     
-    db = get_db_client()
-    if db:
-        try:
-            db.table("route_stop_overrides").upsert({
-                "segment_key": route_key,
-                "lat": float(lat), "lng": float(lng),
-                "updated_at": get_prague_time().isoformat(),
-            }, on_conflict="segment_key").execute()
-            return jsonify({"status": "success", "message": "Zastávka upravena pro tento směr"})
-        except Exception as e:
-            return jsonify({"status": "error", "message": str(e)}), 500
-    else:
-        return jsonify({"status": "error", "message": "DB nedostupná"}), 500
+    return _nt_save_response("segment", route_key, ROUTE_STOP_OVERRIDES[route_key], "Zastávka upravena pro tento směr")
 
 @mapa_bp.route('/api/admin/save_stop_override', methods=['POST'])
 def api_admin_save_stop_override():
@@ -16484,7 +16695,7 @@ def api_admin_save_stop_override():
     if not is_admin:
         return jsonify({"status": "error", "message": "Neautorizov\u00e1no"}), 401
     data = request.get_json(silent=True) or {}
-    name = str(data.get("name", "")).strip()
+    name = clean_stop_name(data.get("name"))
     if not name:
         return jsonify({"status": "error", "message": "Chyb\u00ed n\u00e1zev zast\u00e1vky"}), 400
 
@@ -16527,21 +16738,7 @@ def api_admin_save_stop_override():
     base_key = _norm_txt(name)
     CONFIDENCE_LOG.pop(base_key, None)
 
-    db = get_db_client()
-    if db:
-        try:
-            db.table("stop_overrides").upsert({
-                "stop_name": name, "lat": lat, "lng": lng,
-                "approx": approx, "substitute": substitute,
-                "display_name": display_name,
-                "custom_lines": json.dumps(custom_lines, ensure_ascii=False) if custom_lines is not None else None,
-                "mode": mode,
-                "updated_at": get_prague_time().isoformat(),
-            }).execute()
-        except Exception as e:
-            print(f"[NT] Chyba ukl\u00e1d\u00e1n\u00ed do DB: {e}", flush=True)
-
-    return jsonify({"status": "success"})
+    return _nt_save_response("stop", key, STOP_OVERRIDES[key])
 
 
 @mapa_bp.route('/api/admin/delete_stop_override', methods=['POST'])
@@ -16551,19 +16748,13 @@ def api_admin_delete_stop_override():
     if not is_admin:
         return jsonify({"status": "error", "message": "Neautorizov\u00e1no"}), 401
     data = request.get_json(silent=True) or {}
-    name = str(data.get("name", "")).strip()
+    name = clean_stop_name(data.get("name"))
     mode = str(data.get("mode", "bus")).strip()
     if not name:
         return jsonify({"status": "error", "message": "Chyb\u00ed n\u00e1zev zast\u00e1vky"}), 400
     key = f"{_norm_txt(name)}|{mode}"
     STOP_OVERRIDES.pop(key, None)
-    db = get_db_client()
-    if db:
-        try:
-            db.table("stop_overrides").delete().eq("stop_name", name).eq("mode", mode).execute()
-        except Exception as e:
-            print(f"[NT] Chyba maz\u00e1n\u00ed z DB: {e}", flush=True)
-    return jsonify({"status": "success"})
+    return _nt_save_response("stop", key, None, "Vráceno na automatickou polohu")
 
 
 @mapa_bp.route('/api/admin/assign_line_to_stop', methods=['POST'])
@@ -16590,7 +16781,7 @@ def api_admin_assign_line_to_stop():
     if ov:
         lat, lng = ov["lat"], ov["lng"]
     else:
-        coords, _ = _lookup_stop_coords(stop_name)
+        coords, _ = _lookup_stop_coords(stop_name, bus_mode=mode)
         if not coords:
             return jsonify({"status": "error", "message": f"Zast\u00e1vka '{stop_name}' nebyla nalezena v GTFS ani v NT. Nejprve ji p\u0159idej p\u0159es + tla\u010d\u00edtko."}), 404
         lat, lng = coords
@@ -16602,7 +16793,7 @@ def api_admin_assign_line_to_stop():
     else:
         # Zacni s GTFS linkami jako zakladem, pokud override vlastnich linek neni vubec definovan
         cur_lines = []
-        idxs = GTFS_NAME_IDX.get(key, [])
+        idxs = GTFS_NAME_IDX.get(_norm_txt(stop_name), []) if mode != "train" else []
         for idx in idxs:
             if idx < len(GTFS_LINES):
                 cur_lines.extend(GTFS_LINES[idx] or [])
@@ -16618,7 +16809,6 @@ def api_admin_assign_line_to_stop():
         cur_lines = sorted(set(cur_lines))
 
     existing = ov or {}
-    mode = existing.get("mode", "bus")
     
     STOP_OVERRIDES[key] = {
         "lat": lat, "lng": lng, "name": stop_name,
@@ -16629,20 +16819,7 @@ def api_admin_assign_line_to_stop():
         "mode": mode
     }
 
-    db = get_db_client()
-    if db:
-        try:
-            db.table("stop_overrides").upsert({
-                "stop_name": stop_name, "lat": lat, "lng": lng,
-                "approx": STOP_OVERRIDES[key]["approx"],
-                "substitute": STOP_OVERRIDES[key]["substitute"],
-                "display_name": STOP_OVERRIDES[key]["display_name"],
-                "custom_lines": json.dumps(cur_lines, ensure_ascii=False),
-                "mode": mode,
-                "updated_at": get_prague_time().isoformat(),
-            }).execute()
-        except Exception as e:
-            print(f"[NT] Chyba ukl\u00e1d\u00e1n\u00ed linky: {e}", flush=True)
+    _mapa_data_save("stop", key, STOP_OVERRIDES[key])
 
     action = "odebr\u00e1na" if remove else "p\u0159id\u00e1na"
     print(f"[NT] Linka {line_str} {action} k zast\u00e1vce '{stop_name}'. Linky: {cur_lines}", flush=True)
@@ -16701,7 +16878,7 @@ def api_lines_map():
         key = _norm_txt(name)
         m = GTFS_MODES[idx] if idx < len(GTFS_MODES) else None
         m_str = m or "bus"
-        ov = STOP_OVERRIDES.get(f"{key}|{m_str}") or STOP_OVERRIDES.get(f"{key}|mixed")
+        ov = _stop_override(key, m_str, name)
         eff_lat = ov['lat'] if ov else la
         eff_lng = ov['lng'] if ov else lo
         disp = (ov.get('display_name') or '') if ov else ''
@@ -16901,7 +17078,7 @@ def api_admin_line_stops():
         key = _norm_txt(name)
         m = GTFS_MODES[idx] if idx < len(GTFS_MODES) else None
         m_str = m or "bus"
-        ov = STOP_OVERRIDES.get(f"{key}|{m_str}") or STOP_OVERRIDES.get(f"{key}|mixed")
+        ov = _stop_override(key, m_str, name)
         eff_lat = ov["lat"] if ov else la
         eff_lng = ov["lng"] if ov else lo
         eff_lines = (ov.get("custom_lines") if ov and ov.get("custom_lines") is not None else ln_list) or []
@@ -17065,6 +17242,164 @@ def api_history_full():
         return jsonify({"data": [], "error": str(e)})
 
 
+_JR_DAY_CACHE = {}  # datum -> aktivní service_id
+
+
+def _hm_to_min(t):
+    m = re.match(r'(\d{1,2}):(\d{2})', str(t or ''))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def _gtfs_conn():
+    conn = sqlite3.connect(f"file:{_uparse.quote(GTFS_DB_PATH)}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+@functools.lru_cache(maxsize=4096)
+def _gtfs_trip_ends(linka, spoj, start_time):
+    """Výchozí a cílová zastávka spoje podle jízdního řádu, nebo None. Začátek jízdy musí spadat do doby spoje
+    (mapa vůz někdy zachytí až cestou), jinak jde o jiný jízdní řád se stejným číslem spoje."""
+    parts = str(linka or "").split("/")
+    line = parts[0].strip()
+    spoj = str(spoj or (parts[1] if len(parts) > 1 else "")).strip()
+    start = _hm_to_min(start_time)
+    if not line or not spoj.isdigit() or start is None or not os.path.exists(GTFS_DB_PATH):
+        return None
+    conn = None
+    try:
+        conn = _gtfs_conn()
+        trips = conn.execute("SELECT t.trip_id FROM trips t JOIN routes r ON r.route_id = t.route_id "
+                             "WHERE r.route_short_name = ? AND t.spoj_cislo = ?", (line, int(spoj))).fetchall()
+        for tr in trips:
+            st = conn.execute("SELECT s.name, st.departure_time FROM stop_times st JOIN stops s ON s.stop_id = st.stop_id "
+                              "WHERE st.trip_id = ? ORDER BY st.stop_sequence", (tr["trip_id"],)).fetchall()
+            if len(st) > 1 and (_hm_to_min(st[0]["departure_time"]) or 0) - 25 <= start <= (_hm_to_min(st[-1]["departure_time"]) or 0) + 25:
+                return st[0]["name"], st[-1]["name"]
+    except Exception as e:
+        print(f"[HISTORIE] Jízdní řád spoje {linka}/{spoj} nejde přečíst: {e}", flush=True)
+    finally:
+        if conn:
+            conn.close()
+    return None
+
+
+def _active_services(conn, day):
+    """service_id platné v daný den (kalendář + výjimky)."""
+    key = (day.isoformat(), os.path.getmtime(GTFS_DB_PATH))
+    if key not in _JR_DAY_CACHE:
+        d = day.strftime("%Y%m%d")
+        col = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")[day.weekday()]
+        ids = {r[0] for r in conn.execute(f"SELECT service_id FROM calendar WHERE {col} = 1 AND start_date <= ? AND end_date >= ?", (d, d))}
+        for r in conn.execute("SELECT service_id, exception_type FROM calendar_dates WHERE date = ?", (d,)):
+            (ids.add if r[1] == 1 else ids.discard)(r[0])
+        if len(_JR_DAY_CACHE) > 4:
+            _JR_DAY_CACHE.clear()
+        _JR_DAY_CACHE[key] = ids
+    return _JR_DAY_CACHE[key]
+
+
+def _bus_departures(name, pos, now, limit):
+    """Odjezdy autobusů ze zastávky podle jízdního řádu, u spojů na mapě i se skutečným zpožděním."""
+    live = {}
+    for b in LIVE_BUSES_DATA:
+        m = re.match(r'(\d+)\s*/\s*(\d+)', str(b.get("real_linka_spoj") or ""))
+        if m and not b.get("is_offline"):
+            live[(m.group(1), int(m.group(2)))] = b
+    out = []
+    conn = _gtfs_conn()
+    try:
+        same = [r for r in conn.execute("SELECT stop_id, name, lat, lon FROM stops") if _norm_txt(r["name"]) == _norm_txt(name)]
+        if pos and same:  # stejný název mají i zastávky ve dvou různých obcích, vezmeme tu bližší
+            dist = {r["stop_id"]: haversine_m(pos[0], pos[1], r["lat"], r["lon"]) for r in same if r["lat"]}
+            same = [r for r in same if not r["lat"] or dist[r["stop_id"]] <= min(dist.values()) + 2000]
+        stop_ids = [r["stop_id"] for r in same]
+        if not stop_ids:
+            return out
+        marks = ",".join("?" * len(stop_ids))
+        rows = conn.execute(
+            f"SELECT st.trip_id, st.departure_time, st.stop_sequence, t.service_id, t.spoj_cislo, r.route_short_name "
+            f"FROM stop_times st JOIN trips t ON t.trip_id = st.trip_id JOIN routes r ON r.route_id = t.route_id "
+            f"WHERE st.stop_id IN ({marks})", stop_ids).fetchall()
+        now_min = now.hour * 60 + now.minute
+        for offset in (0, 1):
+            services = _active_services(conn, now.date() + timedelta(days=offset))
+            for r in sorted(rows, key=lambda x: _hm_to_min(x["departure_time"]) or 0):
+                if r["service_id"] not in services:
+                    continue
+                dep = (_hm_to_min(r["departure_time"]) or 0) + offset * 1440
+                bus = live.get((r["route_short_name"], r["spoj_cislo"])) if offset == 0 else None
+                delay = int(bus.get("delay") or 0) if bus else 0
+                if dep + max(0, delay) < now_min or (bus and dep < now_min - 90):
+                    continue
+                last = conn.execute("SELECT s.name, st.stop_sequence FROM stop_times st JOIN stops s ON s.stop_id = st.stop_id "
+                                    "WHERE st.trip_id = ? ORDER BY st.stop_sequence DESC LIMIT 1", (r["trip_id"],)).fetchone()
+                if last["stop_sequence"] <= r["stop_sequence"]:
+                    continue  # tady spoj končí
+                line = str(r["route_short_name"])
+                out.append({"line": line[3:].lstrip("0") if len(line) == 6 else line, "line_id": line, "spoj": r["spoj_cislo"],
+                            "dest": last["name"], "time": f"{dep // 60 % 24:02d}:{dep % 60:02d}", "in_min": dep + max(0, delay) - now_min,
+                            "tomorrow": offset == 1, "delay": delay if bus else None, "bus_id": bus.get("id") if bus else None})
+                if len(out) >= limit:
+                    return out
+    finally:
+        conn.close()
+    return out
+
+
+_TRAIN_TT_CACHE = {}  # id vlaku -> (čas stažení, řádky jízdního řádu)
+
+
+def _train_departures(name, now, limit):
+    """Odjezdy vlaků, které jsou právě na trati (jízdní řád vlaků v datech IDPK není)."""
+    trains = [b for b in LIVE_BUSES_DATA if b.get("is_train")]
+
+    def rows_of(b):
+        hit = _TRAIN_TT_CACHE.get(b["id"])
+        if not hit or time.time() - hit[0] > 900:
+            names, times, _ = _fetch_tt_stops(b["id"])
+            hit = _TRAIN_TT_CACHE[b["id"]] = (time.time(), list(zip(names, times)))
+        return b, hit[1]
+
+    for k in [k for k in _TRAIN_TT_CACHE if k not in {b["id"] for b in trains}]:
+        _TRAIN_TT_CACHE.pop(k, None)
+    out, key, now_min = [], _norm_station(name), now.hour * 60 + now.minute
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        for b, rows in pool.map(rows_of, trains):
+            for n, t in rows[:-1]:
+                dep = _hm_to_min(t)
+                if _norm_station(n) != key or dep is None:
+                    continue
+                delay = max(0, int(b.get("delay") or 0))
+                wait = (dep + delay - now_min + 720) % 1440 - 720
+                if wait >= 0:
+                    out.append({"line": str(b.get("line")), "dest": rows[-1][0], "time": t, "in_min": wait, "tomorrow": False,
+                                "delay": delay, "bus_id": b["id"]})
+    return sorted(out, key=lambda d: d["in_min"])[:limit]
+
+
+@mapa_bp.route('/api/stop_departures')
+def api_stop_departures():
+    """Nejbližší odjezdy ze zastávky pro panel na mapě."""
+    name = clean_stop_name(request.args.get("name"))
+    mode = request.args.get("mode") or "bus"
+    if not name:
+        return jsonify({"status": "error", "message": "Chybí název zastávky"}), 400
+    now = get_prague_time()
+    pos = (request.args.get("lat", type=float), request.args.get("lng", type=float))
+    deps = []
+    try:
+        if mode != "train" and os.path.exists(GTFS_DB_PATH):
+            deps += _bus_departures(name, pos if None not in pos else None, now, 20)
+        if mode in ("train", "mixed"):
+            deps += _train_departures(name, now, 20)
+    except Exception as e:
+        print(f"[ODJEZDY] {name}: {e}", flush=True)
+        return jsonify({"status": "error", "message": "Odjezdy se teď nepodařilo načíst"}), 500
+    deps.sort(key=lambda d: d["in_min"])
+    return jsonify({"status": "success", "departures": deps})
+
+
 @mapa_bp.route('/api/history_spz/<spz>')
 @mapa_bp.route('/api/historie/vehicle/<spz>')
 def api_history_spz(spz):
@@ -17206,7 +17541,7 @@ def api_history_spz(spz):
             "last_lng": t.get("end_lng") or t.get("last_lng"),
             "end_lat": t.get("end_lat") or t.get("last_lat"),
             "end_lng": t.get("end_lng") or t.get("last_lng"),
-            "end_stop": t.get("end_stop") or (t.get("status").split("posl. zast.:")[1].replace(")", "").strip() if "posl. zast.:" in str(t.get("status") or "") else (t.get("status").split("konec:")[1].replace(")", "").strip() if "konec:" in str(t.get("status") or "") else "")),
+            "end_stop": t.get("end_stop") or next(iter(re.findall(r"(?:posl\. zast\.|konec):\s*([^()]+)", str(t.get("status") or ""))), ""),
             "status": t.get("status"),
             "created_at": t.get("created_at"),
             "updated_at": t.get("updated_at"),
@@ -17375,6 +17710,13 @@ def api_history_spz(spz):
     curr_lng = live_bus.get("lng") if live_bus else None
     curr_stop = (live_bus.get("nearest_stop") or live_bus.get("real_zastavka")) if live_bus else ""
 
+    for t in merged_trips:
+        ends = _gtfs_trip_ends(t.get("linka"), t.get("spoj_num"), t.get("start_scheduled") or t.get("start_actual"))
+        if ends:
+            t["origin"], t["destination"] = ends
+        for k in ("origin", "destination", "end_stop"):
+            t[k] = re.sub(r"\s*,[\s,]*", ", ", clean_stop_name(str(t.get(k) or "").split(" (konec:")[0]))
+
     return jsonify({
         "spz": clean_spz,
         "type": v_type,
@@ -17439,20 +17781,11 @@ def _fetch_tt_stops(bus_id):
         url = f"https://pvvd.idpk.cz/Ajax/GetTimetable?vehicleNumber={bus_id}&currentStopId=0&_={cb}"
         with opener.open(urllib.request.Request(url, headers=hdr), timeout=5) as r:
             tt = r.read().decode("utf-8")
-        import html as _html
-        for row_m in re.finditer(r'<tr[^>]*>(.*?)</tr>', tt, re.DOTALL | re.IGNORECASE):
-            cells = [re.sub(r'<[^>]+>', '', x).strip()
-                     for x in re.findall(r'<td[^>]*>(.*?)</td>', row_m.group(1), re.DOTALL | re.IGNORECASE)]
-            if cells and cells[0] and len(cells[0]) > 1:
-                stop_names.append(_html.unescape(cells[0]))
-                stop_times.append(cells[1] if len(cells) > 1 else "")
-        cur_matches = re.findall(r"""class=["'"]current["'"][^>]*>.*?<td[^>]*>(.*?)</td>""", tt, re.DOTALL | re.IGNORECASE)
-        if cur_matches:
-            cur = re.sub(r'<[^>]+>', '', cur_matches[0]).strip()
-            for i, s in enumerate(stop_names):
-                if s.lower() == cur.lower():
-                    current_idx = i
-                    break
+        for name, t, past in parse_tt_rows(tt):
+            stop_names.append(name)
+            stop_times.append(t)
+            if past:
+                current_idx = len(stop_names)
     except Exception as e:
         print(f"[ROUTE] JR fetch chyba: {e}")
     return stop_names, stop_times, current_idx
@@ -17488,9 +17821,10 @@ def api_bus_route(bus_id):
     zvyraznit jinak, at je videt, ktere body trasy jsou jistejsi a ktere je
     radno brat s rezervou.
     """
-    c = GLOBAL_BUS_CACHE.get(bus_id)
+    # Vlaky v paměti autobusů nejsou, jen v živých datech
+    c = GLOBAL_BUS_CACHE.get(bus_id) or next((b for b in LIVE_BUSES_DATA if str(b.get("id")) == str(bus_id)), None)
     if not c:
-        return jsonify({"stops": [], "error": "Bus nenalezen"})
+        return jsonify({"stops": [], "error": "Vůz už na mapě není"})
 
     stop_names, stop_times, current_idx = _fetch_tt_stops(bus_id)
     if not stop_names:
@@ -17524,11 +17858,10 @@ def api_bus_route(bus_id):
         if coords:
             seen[name_c] = coords
             anchor = coords
-            eff_mode = 'train' if _name_suggests_train(name_c) else (bus_mode or 'bus')
-            ov = STOP_OVERRIDES.get(f"{_norm_txt(name_c)}|{eff_mode}") or STOP_OVERRIDES.get(f"{_norm_txt(name_c)}|mixed")
+            ov = _stop_override(_norm_txt(name_c), bus_mode, name_c)
             result[i] = {"name": name_c, "time": t, "lat": coords[0], "lng": coords[1],
                          "passed": i < current_idx, "confidence": conf,
-                         "mode": eff_mode,
+                         "mode": bus_mode,
                          "display_name": (ov.get("display_name") if ov else "") or ""}
         else:
             pending.append((i, name_c, anchor, t))
@@ -17537,21 +17870,21 @@ def api_bus_route(bus_id):
     if pending:
         def resolve(item):
             idx, name_c, anch, t = item
-            coords = _geocode_stop(name_c, anchor=anch)
+            # Nádraží podle textu nehádáme, trefilo by se obec místo stanice
+            coords = None if bus_mode == "train" else _geocode_stop(name_c, anchor=anch)
             return idx, name_c, t, coords
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
             for idx, name_c, t, coords in pool.map(resolve, pending):
                 if coords:
                     seen[name_c] = coords
-                eff_mode = 'train' if _name_suggests_train(name_c) else (bus_mode or 'bus')
                 result[idx] = {
                     "name": name_c, "time": t,
                     "lat": coords[0] if coords else None,
                     "lng": coords[1] if coords else None,
                     "passed": idx < current_idx,
                     "confidence": "geocoded" if coords else "none",
-                    "mode": eff_mode,
+                    "mode": bus_mode,
                 }
 
     # Zaznamenej jistotu kazde zastavky - NT rezim podle tohoto zvyrazni
@@ -17563,7 +17896,7 @@ def api_bus_route(bus_id):
         if not (s and s.get("name")):
             continue
         key = _norm_txt(s["name"])
-        ov = STOP_OVERRIDES.get(f"{key}|{bus_mode}") or STOP_OVERRIDES.get(f"{key}|mixed")
+        ov = _stop_override(key, bus_mode, s["name"])
         s["approx"] = bool(ov and ov.get("approx"))
         s["substitute"] = bool(ov and ov.get("substitute"))
         if s.get("confidence") not in (None, "dup"):

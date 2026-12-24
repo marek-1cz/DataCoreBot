@@ -94,10 +94,25 @@ body{
 .acct{display:flex;align-items:center;gap:9px;margin-left:4px;padding:3px;border-radius:999px;border:0;background:transparent;color:#eaf0ff;cursor:pointer;transition:transform .3s}
 .acct .av{display:flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;background:#3a4252;color:#8e97a8;}
 .nav-burger{display:none}
-@media(max-width:1180px){
-  .ois-nav{left:12px;right:12px;margin-left:0;margin-right:0;max-width:none;width:auto;justify-content:space-between;padding:6px}
+.msheet{display:none}
+@media(max-width:1240px){
+  .ois-nav{left:12px;right:12px;margin-left:0;margin-right:0;transform:none;max-width:none;width:auto;justify-content:space-between;overflow:visible;padding:6px}
   .ois-nav a:not(.logo),.nav-arr,.nav-pill{display:none!important}
-  .nav-burger{display:flex;align-items:center;gap:12px;margin-left:auto;padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.09);color:#eaf0ff;font-weight:700;font-size:.9rem;cursor:pointer}
+  .nav-burger{display:flex;align-items:center;gap:12px;order:5;margin-left:auto;padding:9px 12px 9px 18px;border-radius:999px;border:1px solid var(--glass-border, rgba(255,255,255,.14));background:rgba(255,255,255,.09);color:var(--text, #eaf0ff);font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
+  .acct{order:7;margin-left:8px}
+  .acct-menu{right:12px}
+  .nb-ico{display:flex;flex-direction:column;gap:4px;width:18px}
+  .nb-ico i{display:block;height:2px;border-radius:2px;background:var(--cyan, #38d6ff);transition:transform .35s cubic-bezier(.2,.7,.2,1),opacity .25s}
+  .ois-nav.open .nb-ico i:nth-child(1){transform:translateY(3px) rotate(45deg)}
+  .ois-nav.open .nb-ico i:nth-child(2){transform:translateY(-3px) rotate(-45deg)}
+  .msheet{display:flex;flex-direction:column;position:fixed;inset:0;z-index:99;padding:92px 16px 24px;overflow-y:auto;background:rgba(5,7,15,.88);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%);opacity:0;visibility:hidden;transition:opacity .35s cubic-bezier(.2,.7,.2,1),visibility 0s .35s}
+  .msheet.open{opacity:1;visibility:visible;transition:opacity .35s cubic-bezier(.2,.7,.2,1)}
+  .msheet a{padding:14px 20px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font-weight:700;display:block;margin-bottom:8px;color:var(--text, #eaf0ff);text-decoration:none}
+}
+@media(max-width:520px){
+  .acct .an{display:none}
+  .acct.in{padding:3px;background:none}
+  .ois-nav a.logo{font-size:0;gap:0;padding:4px}
 }
 
 /* WRAPPER */
@@ -553,7 +568,7 @@ table.ois-table tr:last-child td{border-bottom:none;}
   border-radius:var(--radius);border:1px solid var(--border);
   display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
 }
-.switch-input-wrap{display:flex;align-items:center;gap:10px;flex:1;max-width:500px;}
+.switch-input-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:1;max-width:500px;}
 .switch-input{
   flex:1;padding:11px 16px;border-radius:10px;
   background:rgba(10,15,28,0.8);border:1px solid var(--border);
@@ -712,6 +727,18 @@ html[data-color-mode="light"] .mx.lead .mi{color:#fff!important}
 html[data-color-mode="light"] .mx.demo{background:rgba(15,23,42,.05)!important;border-color:rgba(15,23,42,.14)!important;color:#0f172a!important}
 html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10)!important;border-color:rgba(2,132,199,.35)!important;color:#0f172a!important}
 
+</style>
+<style>
+/* Položky mobilního menu */
+.mstack{display:flex;flex-direction:column;gap:10px;width:100%;max-width:520px;margin:0 auto}
+.mrow2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mrow3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.msheet .mx{box-sizing:border-box;display:flex;align-items:center;gap:12px;margin:0;padding:14px 16px;border-radius:18px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#eaf0ff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;min-width:0}
+.mx .mi{flex:none;width:26px;height:26px}.mx svg{width:100%;height:100%}
+.mx .mtx{display:flex;flex-direction:column;gap:2px}.mx small{font-size:.76rem;opacity:.75}
+.mx .go{flex:none;width:26px;height:26px;margin-left:auto}.mx .dot{width:9px;height:9px;border-radius:50%;background:#64748b}
+.msheet .mx.lead{background:linear-gradient(135deg,#2f6bff,#1237a8 80%)}
+.msheet .mx.sm{flex-direction:column;gap:6px;padding:12px 4px;text-align:center;font-size:.72rem}
 </style>
 </head>
 <body>
@@ -1741,6 +1768,17 @@ function renderCzechPlate(spzText) {
 
 renderCzechPlate(PAGE_SPZ);
 loadVehicleData();
+</script>
+<script>
+(() => {
+  const burger = document.getElementById('navBurger'), sheet = document.getElementById('menuSheet'), nav = burger.closest('.ois-nav');
+  burger.addEventListener('click', () => {
+    const open = sheet.classList.toggle('open');
+    nav.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', open);
+    sheet.setAttribute('aria-hidden', !open);
+  });
+})();
 </script>
 </body>
 </html>

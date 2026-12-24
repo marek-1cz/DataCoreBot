@@ -381,7 +381,31 @@
       border-radius: 2px
     }
 
+    .msheet {
+      display: none
+    }
+
     @media(max-width:980px) {
+      .msheet {
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        inset: 0;
+        z-index: 99;
+        padding: 92px 16px 24px;
+        overflow-y: auto;
+        background: rgba(5, 7, 15, .95);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity .35s, visibility 0s .35s
+      }
+
+      .msheet.open {
+        opacity: 1;
+        visibility: visible;
+        transition: opacity .35s
+      }
+
       .ois-nav a:not(.logo) {
         display: none
       }
@@ -759,6 +783,18 @@ html[data-color-mode="light"] .mx.demo{background:rgba(15,23,42,.05)!important;b
 html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10)!important;border-color:rgba(2,132,199,.35)!important;color:#0f172a!important}
 
 </style>
+<style>
+/* Položky mobilního menu */
+.mstack{display:flex;flex-direction:column;gap:10px;width:100%;max-width:520px;margin:0 auto}
+.mrow2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mrow3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.msheet .mx{box-sizing:border-box;display:flex;align-items:center;gap:12px;margin:0;padding:14px 16px;border-radius:18px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#eaf0ff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;min-width:0}
+.mx .mi{flex:none;width:26px;height:26px}.mx svg{width:100%;height:100%}
+.mx .mtx{display:flex;flex-direction:column;gap:2px}.mx small{font-size:.76rem;opacity:.75}
+.mx .go{flex:none;width:26px;height:26px;margin-left:auto}.mx .dot{width:9px;height:9px;border-radius:50%;background:#64748b}
+.msheet .mx.lead{background:linear-gradient(135deg,#2f6bff,#1237a8 80%)}
+.msheet .mx.sm{flex-direction:column;gap:6px;padding:12px 4px;text-align:center;font-size:.72rem}
+</style>
 </head>
 
 <body data-page="launcher-prihlaseni">
@@ -1044,6 +1080,17 @@ html[data-color-mode="light"] .mx[href="/podpora"]{background:rgba(2,132,199,.10
       verify();
     })();
   </script>
+<script>
+(() => {
+  const burger = document.getElementById('navBurger'), sheet = document.getElementById('menuSheet'), nav = burger.closest('.ois-nav');
+  burger.addEventListener('click', () => {
+    const open = sheet.classList.toggle('open');
+    nav.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', open);
+    sheet.setAttribute('aria-hidden', !open);
+  });
+})();
+</script>
 </body>
 
 </html>

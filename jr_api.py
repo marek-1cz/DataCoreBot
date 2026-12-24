@@ -56,7 +56,7 @@ def _load_routes_index():
                 routes = []
                 for r in raw:
                     routes.append({
-                        "id": r["id"],
+                        "id": r.get("raw_short") or r["id"],
                         "short": r["short"],
                         "raw_short": r.get("raw_short", ""),
                         "name": r.get("name", ""),
@@ -209,12 +209,12 @@ def _init_routes_cache():
     _check_db_fresh()
     if _CACHE_ROUTES is not None:
         return
-    if _load_routes_index():
-        return
 
+    # Přednost má aktuální DB; statický index je jen záloha, než se DB stáhne
     db_path = _get_db_path()
     if not os.path.exists(db_path):
-        _CACHE_ROUTES = []
+        if not _load_routes_index():
+            _CACHE_ROUTES = []
         return
 
     conn = None
@@ -236,8 +236,8 @@ def _init_routes_cache():
             raw_sn = r["route_short_name"] or ""
             sn = _short_name(raw_sn)
             tc = trip_counts.get(rid, 0)
-            routes_by_short[sn].append({
-                "id": rid,
+            routes_by_short[raw_sn].append({
+                "id": raw_sn or rid,  # route_id se při každé aktualizaci GTFS přečísluje, číslo linky ne
                 "short": sn,
                 "raw_short": raw_sn,
                 "name": r["route_long_name"] or "",
@@ -314,7 +314,7 @@ def _init_stops_cache():
                     sn = _short_name(r_sn)
                     if sn not in lines_map:
                         lines_map[sn] = {
-                            "id": rid,
+                            "id": r_sn or rid,
                             "short": sn,
                             "name": r_ln,
                             "color": _get_color(sn)
@@ -381,7 +381,7 @@ def search(q, include_stops=True):
         score = 0
         if sn_n == k or raw_n == k:
             score = 100
-        elif sn_n.startswith(k) or raw_n.startswith(k):
+        elif sn_n.startswith(k) or (len(k) > 3 and raw_n.startswith(k)):
             score = 80
         elif k in sn_n:
             score = 60
@@ -432,46 +432,35 @@ def search(q, include_stops=True):
 
     return {"lines": matched_lines, "stops": matched_stops}
 
+
+_OLD_ROUTE_IDS = None
+
+
+def _old_route_ids():
+    """route_id ze statického indexu -> číslo linky (např. R6024 -> 490731)."""
+    global _OLD_ROUTE_IDS
+    if _OLD_ROUTE_IDS is None:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gtfs_routes_index.json"), "r", encoding="utf-8") as fh:
+                _OLD_ROUTE_IDS = {r["id"]: r["raw_short"] for r in json.load(fh) if r.get("raw_short")}
+        except Exception:
+            _OLD_ROUTE_IDS = {}
+    return _OLD_ROUTE_IDS
+
+
 def _resolve_line_route_ids(cur, line_id):
     """Vrací (raw_short, sn, route_long_name, [route_ids]) pro danou linku."""
     mapping, _ = _get_line_mapping()
     line_id_str = str(line_id).strip()
 
-    # 1. Přímé ID route_id (např. R4837)
-    cur.execute("SELECT route_id, route_short_name, route_long_name FROM routes WHERE route_id = ?", (line_id_str,))
-    r = cur.fetchone()
-    if r:
-        raw_sn = r["route_short_name"]
-        sn = _short_name(raw_sn)
-        cur.execute("SELECT route_id FROM routes WHERE route_short_name = ?", (raw_sn,))
-        all_rids = [row["route_id"] for row in cur.fetchall()]
-        return raw_sn, sn, r["route_long_name"] or "", all_rids
-
-    # 1b. Zastaralé route_id ze statického indexu: GTFS release pri kazde denni
-    # aktualizaci precislovava route_id (napr. R5293 -> R6251), ale staticky
-    # gtfs_routes_index.json muze mit ID z drivjsi DB. Dohledame proto podle
-    # raw_short/zkratky linky z indexu aktualni ID primo v DB.
-    try:
-        if _CACHE_ROUTES is None:
-            _load_routes_index()
-        idx_entry = next((r for r in (_CACHE_ROUTES or []) if str(r.get("id")) == line_id_str), None)
-    except Exception:
-        idx_entry = None
-    if idx_entry:
-        idx_raw = idx_entry.get("raw_short") or ""
-        idx_short = idx_entry.get("short") or ""
-        if idx_raw:
-            cur.execute("SELECT route_id, route_short_name, route_long_name FROM routes WHERE route_short_name = ?", (idx_raw,))
-            rows = cur.fetchall()
-            if rows:
-                return idx_raw, _short_name(idx_raw), rows[0]["route_long_name"] or "", [row["route_id"] for row in rows]
-        if idx_short:
-            cur.execute("SELECT route_id, route_short_name, route_long_name FROM routes")
-            for row in cur.fetchall():
-                if _short_name(row["route_short_name"]) == idx_short:
-                    raw_sn = row["route_short_name"]
-                    cur.execute("SELECT route_id FROM routes WHERE route_short_name = ?", (raw_sn,))
-                    return raw_sn, idx_short, row["route_long_name"] or "", [x["route_id"] for x in cur.fetchall()]
+    # 1. Staré odkazy a mobilní aplikace posílají route_id ze statického indexu (např. R6024). V dnešní DB
+    # už může stejné ID patřit úplně jiné lince, proto ho nejdřív přeložíme na číslo linky z indexu.
+    if line_id_str.startswith("R"):
+        line_id_str = _old_route_ids().get(line_id_str, line_id_str)
+        cur.execute("SELECT route_short_name FROM routes WHERE route_id = ?", (line_id_str,))
+        r = cur.fetchone()
+        if r:
+            line_id_str = r["route_short_name"]
 
     # 2. V mapování z gtfs_line_mapping.json (např. "1" -> "436001", "722" -> "490722")
     if line_id_str in mapping:
@@ -713,7 +702,7 @@ def get_line(line_id):
         # fiktivní opačný směr, který by v databázi neměl žádné spoje.
 
         res = {
-            "id": all_rids[0],
+            "id": raw_sn or all_rids[0],
             "short": sn,
             "name": route_long_name,
             "color": color,
