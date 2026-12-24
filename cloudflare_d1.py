@@ -627,6 +627,7 @@ class D1Client:
         self._last_persisted_reads = 0
         self._last_persisted_writes = 0
         self._queue_worker_started = False
+        self._tls = threading.local()  # výsledek posledního požadavku v rámci vlákna
         self._monitor_started = False
         self._sync_budget_from_cloud(initial=True)
         self._start_queue_worker()
@@ -742,7 +743,7 @@ class D1Client:
         if (
             not initial
             and self.budget.can_write(essential=True)
-            and (delta_w >= 25 or delta_r >= 2500 or (now - self._last_cloud_persist_ts >= 300 and (delta_w > 0 or delta_r > 0)))
+            and (delta_w >= 1000 or delta_r >= 100_000 or (now - self._last_cloud_persist_ts >= 300 and (delta_w > 0 or delta_r > 0)))
         ):
             payload_obj = {
                 "date_utc": today,
@@ -859,7 +860,9 @@ class D1Client:
         return not self.budget.can_write()
 
     def _request(self, payload: dict, is_write: bool = False) -> list:
-        """Odešle POST požadavek na Cloudflare D1 endpoint."""
+        """Odešle POST požadavek na Cloudflare D1 endpoint.
+        Výsledek uloží do self._tls.status: "ok" | "rejected" (chyba SQL, opakovat nemá smysl) | "failed" (síť/limit)."""
+        self._tls.status = "failed"
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
             _D1_ENDPOINT,
@@ -881,6 +884,8 @@ class D1Client:
                 err_body = str(e)
 
             _lo = err_body.lower()
+            if "sqlite_error" in _lo or "sqlite_constraint" in _lo or "syntax error" in _lo or "no such " in _lo:
+                self._tls.status = "rejected"
             _read_q = ("row read limit" in _lo or "daily read quota" in _lo or "read limit exceeded" in _lo or "rows read" in _lo and "limit" in _lo)
             _write_q = ("row write limit" in _lo or "daily write quota" in _lo or "write limit exceeded" in _lo or "rows written" in _lo and "limit" in _lo)
             if _read_q:
@@ -938,6 +943,7 @@ class D1Client:
                     print(f"[D1] API error: {errors}", flush=True)
             return []
 
+        self._tls.status = "ok"
         results = parsed.get("result") or []
         rows = []
         _tbl_m = re.search(r'\b(?:FROM|INTO|UPDATE|REPLACE\s+INTO)\s+["\']?([a-zA-Z0-9_]+)["\']?', str(payload.get("sql", "")), re.IGNORECASE)
@@ -997,9 +1003,9 @@ class D1Client:
                 elif "DEPOT_ZONES" in sql_up:
                     ttl = 600
                 elif "BUS_TRIPS" in sql_up:
-                    ttl = 120
+                    ttl = 600
                 elif "DEPOT_HISTORY" in sql_up:
-                    ttl = 120
+                    ttl = 300
                 else:
                     ttl = 60
                 with self._cache_lock:
@@ -1031,6 +1037,44 @@ class D1Client:
                 res = self._request(payload, is_write=True)
             return res
 
+    def execute_durable(self, sql: str, params=None):
+        """Zápis historie (vozovny, jízdy), který se NESMÍ ztratit: vždy jde přes trvalou SQLite frontu.
+        Když je D1 na limitu, počká ve frontě a odešle se později."""
+        from local_db import local_d1_queue_push
+        local_d1_queue_push("", "execute", {"sql": sql, "params": list(params or [])})
+
+    def ensure_history_indexes(self):
+        """Doplní chybějící indexy historie, aby čtení neprocházelo celou tabulku. Vytvoření indexu
+        stojí 1 zápis na řádek, proto jen v Tier 0 a jen když se vejde do denní rezervy."""
+        wanted = {
+            "bus_trips": ("created_at", "spz", "bus_id"),
+            "depot_history": ("arrived_at", "spz", "bus_id"),
+        }
+        self._tls.status = "failed"
+        rows = self.execute(
+            "SELECT tbl_name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('bus_trips', 'depot_history')",
+            essential=True)
+        if self._tls.status != "ok":
+            return
+        for tbl, cols in wanted.items():
+            have = {m.group(1).lower() for r in rows if r.get("tbl_name") == tbl
+                    for m in [re.search(r'\(\s*["`]?(\w+)', str(r.get("sql") or ""))] if m}
+            print(f"[D1] Indexy {tbl}: {sorted(have) or 'žádné'}", flush=True)
+            missing = [c for c in cols if c not in have]
+            if not missing:
+                continue
+            cnt = self.execute(f"SELECT COUNT(*) AS n FROM {tbl}")
+            if not cnt:
+                continue
+            for col in missing:
+                used = self.budget.get_stats().get("rows_written", 0)
+                if self.budget.get_protection_tier() > 0 or used + int(cnt[0]["n"]) > TIER1_WRITE_THRESHOLD:
+                    print(f"[D1] Index {tbl}({col}) odložen – {cnt[0]['n']} řádků se dnes nevejde do rezervy.", flush=True)
+                    break
+                with self._lock:
+                    self._request({"sql": f"CREATE INDEX IF NOT EXISTS idx_{tbl}_{col} ON {tbl}({col})", "params": []}, is_write=True)
+                print(f"[D1] Index {tbl}({col}): {self._tls.status}", flush=True)
+
     def _should_drop_nonessential_write(self, table: str, is_ess: bool) -> bool:
         if is_ess:
             return False
@@ -1053,6 +1097,12 @@ class D1Client:
                 drop_keys = [k for k in self._cache.keys() if tbl in str(k[0]).lower()]
                 for k in drop_keys:
                     self._cache.pop(k, None)
+
+    def _invalidate_queued(self, table: str, payload: dict):
+        """Historii (vozovny, jízdy) neinvalidujeme – čerstvé záznamy dodává lokální SQLite a cache šetří čtení."""
+        hint = table or str(payload.get("sql") or "")
+        if not ("bus_trips" in hint or "depot_history" in hint):
+            self._invalidate_cache(hint)
 
     def _enqueue_write(self, table: str, action: str, payload: dict):
         self._invalidate_cache(table or (payload.get("sql") if isinstance(payload, dict) else None))
@@ -1175,17 +1225,21 @@ class D1Client:
     def _queue_worker_loop(self):
         """Asynchronní proces na pozadí, který postupně a bezpečně odesílá dávky z d1_sync_queue do D1."""
         time.sleep(10)
+        last_index_check = 0.0
         while True:
             try:
                 tier_q = self.budget.get_protection_tier()
                 time.sleep(60 if tier_q >= 1 else 15)
+                if tier_q == 0 and time.time() - last_index_check > 86400:
+                    last_index_check = time.time()
+                    self.ensure_history_indexes()
                 # Ve frontě jsou hlavně „essential“ zápisy (statistiky linek/zastávek, relace). I v Tier 2 je odesíláme,
                 # dokud není tvrdá blokace Cloudflare a nepřekročena nouzová rezerva – dřív zůstaly ve frontě navždy.
                 if not self.budget.can_write(essential=(tier_q >= 2)):
                     continue
 
                 from local_db import local_d1_queue_pop, local_d1_queue_delete, local_d1_queue_inc_retry
-                items = local_d1_queue_pop(limit=8 if tier_q >= 1 else 25)
+                items = local_d1_queue_pop(limit=50)
                 if not items:
                     continue
 
@@ -1200,6 +1254,7 @@ class D1Client:
                     table = item.get("table_name") or ""
                     action = item.get("action")
                     payload = item.get("payload") or {}
+                    self._tls.status = "ok"
 
                     try:
                         if action == "insert":
@@ -1212,7 +1267,6 @@ class D1Client:
                                 params = [data[c] for c in cols]
                                 with self._lock:
                                     self._request({"sql": sql, "params": params}, is_write=True)
-                            success_ids.append(qid)
 
                         elif action == "upsert":
                             data = payload.get("data") or {}
@@ -1224,7 +1278,6 @@ class D1Client:
                                 params = [data[c] for c in cols]
                                 with self._lock:
                                     self._request({"sql": sql, "params": params}, is_write=True)
-                            success_ids.append(qid)
 
                         elif action == "update":
                             data = payload.get("data") or {}
@@ -1236,7 +1289,6 @@ class D1Client:
                                 params = list(data.values()) + [w_val]
                                 with self._lock:
                                     self._request({"sql": sql, "params": params}, is_write=True)
-                            success_ids.append(qid)
 
                         elif action == "execute":
                             sql = payload.get("sql")
@@ -1244,17 +1296,21 @@ class D1Client:
                             if sql:
                                 with self._lock:
                                     self._request({"sql": sql, "params": params}, is_write=True)
-                            success_ids.append(qid)
 
-                        else:
-                            success_ids.append(qid)
+                        if self._tls.status == "failed":
+                            # Síť / limit Cloudflare: položka zůstává ve frontě a zkusí se příště (pořadí se zachová)
+                            failed_ids.append(qid)
+                            break
+                        if self._tls.status == "rejected":
+                            print(f"[D1 QUEUE] Položku {qid} D1 odmítlo (chyba SQL), zahazuji.", flush=True)
+                        success_ids.append(qid)
+                        self._invalidate_queued(table, payload)
 
                     except Exception as e_item:
                         print(f"[D1 QUEUE] Chyba sync položky {qid}: {e_item}", flush=True)
                         failed_ids.append(qid)
 
                 if success_ids:
-                    self._invalidate_cache()
                     local_d1_queue_delete(success_ids)
                 if failed_ids:
                     local_d1_queue_inc_retry(failed_ids)

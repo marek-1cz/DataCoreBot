@@ -1163,7 +1163,14 @@ def _save_to_gist(web_visits=None, pvvd_disappearances=None):
             print(f"[LOCAL DB] Chyba zápisu do GitHub Gist: {e}", flush=True)
         return False
 
+_last_web_visits_sync = 0.0
+
 def _sync_web_visits_to_cloud(visits):
+    # Záloha obsahuje vždy celý seznam, stačí ji odeslat jednou za 10 minut (smazání se odešle hned)
+    global _last_web_visits_sync
+    if visits and time.time() - _last_web_visits_sync < 600:
+        return
+    _last_web_visits_sync = time.time()
     def _do_sync():
         # 1. Trvalý GitHub Gist (prioritní, neomezený, 100% imunní vůči resetům Koyeb)
         _save_to_gist(web_visits=visits)
@@ -1201,7 +1208,14 @@ def _sync_web_visits_to_cloud(visits):
             pass
     threading.Thread(target=_do_sync, daemon=True).start()
 
+_last_disappearances_sync = 0.0
+
 def _sync_pvvd_disappearances_to_cloud(records):
+    # Záloha obsahuje vždy celý seznam, stačí ji proto odeslat jednou za 30 minut (dřív při každém zmizení vozu)
+    global _last_disappearances_sync
+    if time.time() - _last_disappearances_sync < 1800:
+        return
+    _last_disappearances_sync = time.time()
     def _do_sync():
         # 1. Trvalý GitHub Gist
         _save_to_gist(pvvd_disappearances=records)

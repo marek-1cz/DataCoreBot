@@ -142,7 +142,7 @@ DEPOT_DEBOUNCE: dict = {}
 DEPOT_DEBOUNCE_SEC: int = 120  # 2 minuty
 DEPOT_SWITCH_DEBOUNCE: dict = {}
 DEPOT_SWITCH_DEBOUNCE_SEC: int = 120  # 2 minuty stabilně v novém polygonu než se přepne vozovna (proti flappingu na hranici)
-DEPOT_LEAVE_DEBOUNCE: dict = {}
+DEPOT_LEAVE_DEBOUNCE: dict = {}  # bus_id -> {"first_seen": float, "iso": čas prvního okamžiku mimo zónu}
 DEPOT_LEAVE_DEBOUNCE_SEC: int = 90  # 90 sekund nepřetržitě mimo polygon než se zapíše odjezd (ochrana proti flappingu a duplicitám)
 try:
     SCRIPT_START_TIME = datetime.now(ZoneInfo("Europe/Prague")).replace(tzinfo=None)
@@ -2329,6 +2329,13 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
           <div style="font-size:10px;color:#94a3b8;">Skryje pouze a jen vozy mimo PVVD mapu (odstavené, zmizelé, Arriva) pro lepší orientaci</div>
         </div>
       </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;color:#e2e8f0;font-size:12px;">
+        <input type="checkbox" id="settings-vehicle-icons" onchange="toggleVehicleIcons(this.checked)" style="width:16px;height:16px;cursor:pointer;accent-color:#38bdf8;">
+        <div>
+          <div style="font-weight:bold;">Ikony vozidel podle typu</div>
+          <div style="font-size:10px;color:#94a3b8;">Místo barevných koleček obrázek autobusu, barva zpoždění zůstává u čísla linky</div>
+        </div>
+      </label>
     </div>
 
     <div style="margin-top:14px;">
@@ -2603,6 +2610,34 @@ window.toggleAdvancedTelemetry = function(enabled) {
   if (cb) cb.checked = enabled;
   if (typeof fetchBuses === 'function') fetchBuses();
 };
+
+// === IKONY VOZIDEL PODLE TYPU (volitelné, výchozí: vypnuto) ===
+window.vehicleIconsOn = (localStorage.getItem('vehicle_type_icons') === 'true');
+
+window.toggleVehicleIcons = function(enabled) {
+  window.vehicleIconsOn = enabled;
+  localStorage.setItem('vehicle_type_icons', enabled ? 'true' : 'false');
+  if (typeof fetchBuses === 'function') fetchBuses();
+};
+
+const VEHICLE_ICONS = [
+  [/irisbus/, 'irisbus'],
+  [/crossway.*(13|12[.,]9)/, 'iveco13'],
+  [/crossway.*(line|10[.,]8)/, 'iveco-crossway-le-line-10-8m'],
+  [/man.*(293|lion)/, 'man-el-293-lion-s-city-le-u'],
+  [/setra.*416/, 'setra-s-416-le-business'],
+  [/setra.*418/, 'setra-s-418-le-business'],
+  [/setra.*518/, 'setra518le'],
+  [/dekstra/, 'dekstra'],
+  [/rosero/, 'rosero'],
+  [/sor.*10[.,]5/, 'sor10-5'],
+  [/sor.*12/, 'sor12']
+];
+function vehicleIconName(vType) {
+  let t = String(vType || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  let hit = VEHICLE_ICONS.find(v => v[0].test(t));
+  return hit ? hit[1] : 'unknow';
+}
 
 window.onlyMovingBuses = (localStorage.getItem('only_moving_buses') === 'true');
 
@@ -2935,6 +2970,7 @@ let adminInputCache={};
 function saveAdminInputs(){
   if(!IS_ADMIN)return;
   document.querySelectorAll('[id^="adm_spz_"]').forEach(el=>{if(el.value!==el.getAttribute('data-orig'))adminInputCache['spz_'+el.id.replace('adm_spz_','')]=el.value;});
+  document.querySelectorAll('[id^="adm_type_"]').forEach(el=>{if(el.value!==el.getAttribute('data-orig'))adminInputCache['type_'+el.id.replace('adm_type_','')]=el.value;});
   document.querySelectorAll('[id^="adm_st_"]').forEach(el=>{if(el.value!==el.getAttribute('data-orig'))adminInputCache['st_'+el.id.replace('adm_st_','')]=el.value;});
   document.querySelectorAll('[id^="adm_note_"]').forEach(el=>{if(el.value!==el.getAttribute('data-orig'))adminInputCache['note_'+el.id.replace('adm_note_','')]=el.value;});
   document.querySelectorAll('[id^="adm_driver_"]').forEach(el=>{if(el.value!==el.getAttribute('data-orig'))adminInputCache['driver_'+el.id.replace('adm_driver_','')]=el.value;});
@@ -3060,6 +3096,16 @@ window.adminSetSPZ=(id)=>{
   } else {
     window.adminClearSPZ(id);
   }
+};
+const KNOWN_VEHICLE_TYPES=['Bus Design Sprinter 316 CDI','Dekstra LE 37','Iveco Crossway LE LINE 10.8M','MAN EL 293 Lion´s City LE Ü','NÁHRADNÍ VOZIDLO Irisbus Crossway LE 12M','NÁHRADNÍ VOZIDLO SOR CN 10.5','NÁHRADNÍ VOZIDLO SOR CN 12','ROŠERO - P First FCLLI','Setra S 416 LE business','Setra S 418 LE business','Setra S 518 LE'];
+function knownVehicleTypes(){
+  let live=(lastArr||[]).map(b=>b.vehicle_type).filter(t=>t&&!t.endsWith(' *')&&!/["<>]/.test(t));
+  return [...new Set([...KNOWN_VEHICLE_TYPES,...live])].sort();
+}
+window.adminSetType=(id)=>{
+  let el=document.getElementById('adm_type_'+id),t=el.value.trim();
+  el.setAttribute('data-orig',el.value);
+  adminAction('set_type',id,{vehicle_type:t});
 };
 window.adminClearSPZ=(id)=>{
   if(confirm('Opravdu vymazat SPZ u vozu #'+id+'?\\n\\nZámek bude odstraněn a systém sám automaticky vyhledá správnou SPZ.')){
@@ -4285,6 +4331,30 @@ function isTrainVehicle(bus) {
 }
 
 // === SVG MARKER ===
+// Cizí vůz (dočasné záporné ID z PVVD) – jen projíždí krajem, na mapě je proto menší a tlumený
+function isForeignBus(bus){return String(bus.id).startsWith('-')&&!isTrainVehicle(bus);}
+
+function buildMarkerHtml(mc,bus,isTrain,isWithdrawn,ageText,badgeCol){
+  let h;
+  if(window.vehicleIconsOn){
+    const cM={'bg-green':'#10b981','bg-red':'#ef4444','bg-blue':'#3b82f6','bg-darkblue':'#1e3a8a','bg-gray':'#64748b','bg-purple':'#a855f7','bg-orange':'#f59e0b','bg-yellow':'#facc15','bg-bug':'#374151','bg-lastpos':'#1a1820','bg-delay-moderate':'#fb923c','bg-delay-heavy':'#dc2626','bg-delay-extreme':'#991b1b'};
+    let bg=isWithdrawn?'#1a1820':(cM[mc]||'#64748b');
+    let fg=(bg==='#f59e0b'||bg==='#facc15')?'#0f172a':'#fff';
+    let line=String(bus.line||'').split('/')[0].trim();
+    if(!isTrain){let d=line.replace(/[^0-9]/g,'');line=d.length>=4?d.slice(-3):d;}
+    let hasDir=bus.bearing!==null&&bus.bearing!==undefined&&!['bg-gray','bg-purple','bg-bug','bg-lastpos','bg-yellow'].includes(mc);
+    let dir=hasDir?`<span style="display:inline-block;transform:rotate(${Number(bus.bearing)}deg);margin-left:2px;">▲</span>`:'';
+    let pic=isTrain?'<span style="font-size:24px;line-height:24px;">🚅</span>'
+      :`<img src="/static/img/mapa/${vehicleIconName(bus.vehicle_type)}.webp" alt="" draggable="false" style="display:block;width:48px;">`;
+    let pill=(line||dir)?`<span style="margin-top:-3px;background:${bg};color:${fg};border:1px solid ${isWithdrawn?'#f472b6':'#fff'};border-radius:5px;padding:0 4px;font:700 9px/12px 'Segoe UI',system-ui,sans-serif;white-space:nowrap;">${line}${dir}</span>`:'';
+    let age=ageText?`<span class="bus-age-text" style="color:${badgeCol};background:rgba(15,23,42,0.92);border-radius:4px;padding:0 3px;font:700 8px/11px 'Segoe UI',system-ui,sans-serif;white-space:nowrap;">${ageText}</span>`:'';
+    h=`<div style="position:absolute;left:18px;top:18px;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;${isWithdrawn?'filter:grayscale(1);opacity:.75;':''}">${pic}${pill}${age}</div>`;
+  }else{
+    h=buildMarkerSvg(mc,bus.bearing,bus.line,isTrain,bus.id,isWithdrawn,ageText,badgeCol);
+  }
+  return isForeignBus(bus)?`<div style="width:36px;height:36px;transform:scale(.72);opacity:.7;">${h}</div>`:h;
+}
+
 function buildMarkerSvg(mc,bearing,lineText,isTrain,busId,isWithdrawn=false,ageText='',badgeCol='#34d399'){
   const cM={'bg-green':'#10b981','bg-red':'#ef4444','bg-blue':'#3b82f6','bg-darkblue':'#1e3a8a','bg-gray':'#64748b','bg-purple':'#a855f7','bg-orange':'#f59e0b','bg-yellow':'#facc15','bg-bug':'#374151','bg-lastpos':'#1a1820','bg-delay-moderate':'#fb923c','bg-delay-heavy':'#dc2626','bg-delay-extreme':'#991b1b'};
   let bgC=cM[mc]||'#64748b';
@@ -5754,6 +5824,7 @@ async function fetchBuses(){
       let ageText = '';
       let badgeCol = '#34d399';
       let telemetryBadge = '';
+      let sc='#10b981', fTxt='', rA=false, displayStatus='', dName='Vozovna';
 
       if (showTelemetry) {
         // Stáří živého signálu z PVVD/Arrivy a polohy
@@ -5804,11 +5875,17 @@ async function fetchBuses(){
 
       let iconSize = ageText ? [36, 44] : [36, 36];
       let popupAnchor = ageText ? [0, -20] : [0, -18];
-      let icon = L.divIcon({className: '', html: buildMarkerSvg(markerColor, bus.bearing, bus.line, isTrain, bus.id, isWithdrawn, ageText, badgeCol), iconSize: iconSize, iconAnchor: [18, 18], popupAnchor: popupAnchor});
+      let makeIcon = () => L.divIcon({className: '', html: buildMarkerHtml(markerColor, bus, isTrain, isWithdrawn, ageText, badgeCol), iconSize: iconSize, iconAnchor: [18, 18], popupAnchor: popupAnchor});
+      // Obsah okna se skládá až při jeho otevření (dřív pro každý vůz každých 1,5 s – hlavní příčina sekání)
+      let buildPopup = () => {
       let spzH='',invTxt='',histBtn='';
       if(!isTrain){
+        const foreignNoSpz = isForeignBus(bus) && !_isRealSpz(bus.spz);
         const isSearchingSpz = bus.investigating || !bus.spz || bus.spz==='Neznama' || bus.spz==='Neznámá' || bus.spz==='Aktivní hledání' || bus.spz==='Aktivni hledani';
-        if(isSearchingSpz){
+        if(foreignNoSpz){
+          spzH=`<div class="pr"><span class="pl">SPZ:</span><span class="pv" style="color:#94a3b8;font-size:11px;">Cizí dopravce ji neposílá</span></div>`;
+        }
+        else if(isSearchingSpz){
           spzH=`<div class="pr"><span class="pl">SPZ:</span><span class="pv spz-b" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;border-color:#38bdf8;font-weight:bold;"><i class="fas fa-satellite-dish fa-spin" style="font-size:10px;margin-right:4px;"></i>${bus.investigating ? 'Zjišťování SPZ...' : 'Aktivní hledání'}</span></div>`;
           if(bus.is_watched){
             invTxt=`<div style="color:#38bdf8;font-size:10px;font-weight:bold;margin:4px 0;"><i class="fas fa-eye"></i> Systém aktivně hlídá vůz (přiřadí po vyjetí)</div>`;
@@ -5891,7 +5968,6 @@ async function fetchBuses(){
       let orangeW='';
       if(mc==='bg-orange')orangeW=`<div style="background:rgba(245,158,11,.15);border:1px solid #f59e0b;border-radius:5px;padding:7px;margin:5px 0;font-size:11px;text-align:center;color:#f59e0b;"><b>🔍 Vyzkum - bus byl zasekly, nyni jede</b></div>`;
       let depotW='';
-      let dName = 'Vozovna';
       function hexToRgb(hex){let r=0,g=0,b=0;if(!hex)return '250,204,21';if(hex.length==4){r="0x"+hex[1]+hex[1];g="0x"+hex[2]+hex[2];b="0x"+hex[3]+hex[3];}else if(hex.length==7){r="0x"+hex[1]+hex[2];g="0x"+hex[3]+hex[4];b="0x"+hex[5]+hex[6];}return +r+","+ +g+","+ +b;}
       if(inDepot){
         dName = bus.depot_name || (bus.status && bus.status.includes(':') ? bus.status.split(':')[1].trim() : '') || 'Vozovna';
@@ -5902,7 +5978,6 @@ async function fetchBuses(){
         let dCol = bus.depot_color || '#facc15';
         depotW=`<div style="background:rgba(${hexToRgb(dCol)},0.15);border:1.5px solid ${dCol};border-radius:6px;padding:8px;margin:5px 0;font-size:11px;text-align:center;box-shadow:0 0 10px rgba(250,204,21,0.25);"><b style="color:${dCol};font-size:12px;letter-spacing:0.5px;">🅿️ VOZOVNA: ${dName}</b><br><span style="color:#cbd5e1;font-size:10px;">Autobus parkuje v areálu vozovny.</span></div>`;
       }
-      let sc='#10b981';
       if(inDepot || mc==='bg-yellow' || bus.status?.includes('Vozovna'))sc='#facc15';
       else if(mc==='bg-lastpos'||bus.status==='Poslední známá poloha'||bus.status==='Zmizel z mapy PVVD'||(bus.status&&bus.status.includes('Zmizel z mapy')))sc='#f472b6';
       else if(mc==='bg-bug')sc='#6b7280';
@@ -5913,7 +5988,7 @@ async function fetchBuses(){
       else if(bus.status?.includes('Konečná')||bus.status?.includes('Ztrata'))sc='#a855f7';
       else if(bus.status?.includes('prilis')||bus.status?.includes('Odstaven')||bus.status?.includes('Odstáven')||bus.status?.includes('signal'))sc='#94a3b8';
       else if(bus.status?.includes('Stojí')||bus.status?.includes('Stoji'))sc='#94a3b8';
-      let fTxt=(followId===bus.id)?'✖️ Zrusit sledovani':'📡 Sledovat';
+      fTxt=(followId===bus.id)?'✖️ Zrusit sledovani':'📡 Sledovat';
       let fSt=(followId===bus.id)?'background:#ef4444;color:#fff;':'background:#3b82f6;color:#fff;';
       let afH=bus.admin_flag
         ? `<div style="margin-top:6px;display:flex;align-items:center;">
@@ -5922,7 +5997,7 @@ async function fetchBuses(){
              </span>
            </div>`
         : '';
-      let rA=(activeRouteId===bus.id);
+      rA=(activeRouteId===bus.id);
 
       // === LINKA/SPOJ FORMATTING ===
       let _rawLine = String(bus.line || '').trim();
@@ -5999,7 +6074,7 @@ async function fetchBuses(){
         headerColor = 'color:#fbcfe8;';
       }
 
-      let displayStatus = inDepot ? (bus.status && bus.status.includes('Vozovna') && !bus.status.includes('#') ? bus.status : `Vozovna: ${dName}`) : bus.status;
+      displayStatus = inDepot ? (bus.status && bus.status.includes('Vozovna') && !bus.status.includes('#') ? bus.status : `Vozovna: ${dName}`) : bus.status;
 
       let popH=`
         <div class="ph" style="${headerBg}">
@@ -6029,7 +6104,8 @@ async function fetchBuses(){
                 `<div class="pr"><span class="pl">Spoj:</span><span class="pv" style="color:#64748b;"><span id="spoj-status-${bus.id}">Spoj není známý</span> <button id="req-spoj-${bus.id}" onclick="requestSpoj('${bus.id}',this)" style="background:linear-gradient(135deg,#0284c7,#0369a1);border:1px solid #38bdf8;color:#ffffff;padding:2px 9px;border-radius:5px;font-size:10px;cursor:pointer;margin-left:5px;transition:.2s;font-weight:700;box-shadow:0 2px 6px rgba(2,132,199,0.4);">⚡ Vyžádat spoj</button></span></div>`
             ) : ''
           }
-          ${(!isTrain) ? `<div class="pr"><span class="pl">Vozidlo:</span><span class="pv" style="color:${_vType ? '#e2e8f0' : '#64748b'};font-size:11px;font-weight:${_vType ? '600' : 'normal'};">${_vType || 'Nezjištěno'}</span></div>` : ''}
+          ${(!isTrain) ? `<div class="pr"><span class="pl">Vozidlo:</span><span class="pv" style="color:${_vType ? '#e2e8f0' : '#64748b'};font-size:11px;font-weight:${_vType ? '600' : 'normal'};">${_vType || (bus.fleet_number ? 'Ev. č. ' + bus.fleet_number : 'Nezjištěno')}</span></div>` : ''}
+          ${isForeignBus(bus) ? `<div style="color:#94a3b8;font-size:10px;margin:4px 0;"><i class="fas fa-route"></i> Vůz mimo IDPK. Za hranicí kraje ho PVVD přestane posílat a z mapy zmizí.</div>` : ''}
           <div class="pr"><span class="pl">Status:</span><span class="pv" id="pop-status-${bus.id}" style="color:${sc};font-weight:bold;">${cleanStatusText(displayStatus)}</span></div>
           <div id="pop-delay-${bus.id}">${renderDelayRowHtml(bus)}</div>
           <div id="pop-telem-${bus.id}">${telemetryBadge}</div>
@@ -6047,6 +6123,8 @@ async function fetchBuses(){
       if(IS_ADMIN){
         let oSpz=_isRealSpz(bus.spz)?bus.spz:'';
         let cSpz=restoreAdminInput(bus.id,'spz')??oSpz;
+        let oType=String(bus.vehicle_type||'').replace(/ \\*$/,'').replace(/"/g,'&quot;');
+        let cType=String(restoreAdminInput(bus.id,'type')??oType).replace(/"/g,'&quot;');
         let cSt=restoreAdminInput(bus.id,'st')??bus.status;
         let cNote=restoreAdminInput(bus.id,'note')??(bus.admin_note||'');
         let cDriver=restoreAdminInput(bus.id,'driver')??(bus.admin_driver||'');
@@ -6104,7 +6182,12 @@ async function fetchBuses(){
                 <i class="fas fa-satellite-dish"></i> Hledat SPZ
               </button>
             </div>
-            ${adminLockBtn}`}
+            ${adminLockBtn}
+            <div style="display:flex;gap:6px;margin-top:8px;">
+              <input type="text" id="adm_type_${bus.id}" list="adm_types_${bus.id}" value="${cType}" data-orig="${oType}" maxlength="60" placeholder="Typ autobusu (vyber nebo napiš)" class="adm-inp" style="flex:2;margin-top:0;">
+              <datalist id="adm_types_${bus.id}">${knownVehicleTypes().map(t=>`<option value="${t}">`).join('')}</datalist>
+              <button onclick="adminSetType('${bus.id}')" style="flex:1;background:#0369a1;color:white;border:none;border-radius:5px;font-size:12px;cursor:pointer;font-weight:bold;padding:9px 4px;touch-action:manipulation;" title="Uloží typ vozu (na mapě s hvězdičkou = ručně upraveno). Prázdné pole vrátí typ z PVVD.">🚌 Uložit typ</button>
+            </div>`}
             
             <button class="adm-toggle-btn" onclick="let el=document.getElementById('adm_grafika_${bus.id}'); if(el.style.display==='none'){el.style.display='block';this.innerText='🔼 Skrýt vzhled a úpravy';}else{el.style.display='none';this.innerText='🎨 Vzhled a další úpravy';}">${isGrafikaOpen ? '🔼 Skrýt vzhled a úpravy' : '🎨 Vzhled a další úpravy'}</button>
             
@@ -6159,9 +6242,13 @@ async function fetchBuses(){
             </div>
           </div>`;
       }
+      return popH;
+      };
       
+      let coreKey = `${markerColor}_${bus.bearing}_${bus.line}_${isTrain}_${isWithdrawn}_${Boolean(ageText)}_${window.vehicleIconsOn ? (bus.vehicle_type || '-') : ''}`;
       let existingMarker = window.busMarkersMap.get(bus.id);
       if (existingMarker) {
+          existingMarker._buildPopup = buildPopup;
           // Animace pro VŠECHNY vozy když je smooth anim zapnutý (nejen sledovaný)
           let smoothAnimOn = window.isSmoothAnimActive && window.isSmoothAnimActive();
           if (smoothAnimOn) {
@@ -6176,7 +6263,6 @@ async function fetchBuses(){
           // OPTIMALIZACE VÝKONU & OCHRANA PŘED PROBLIKÁVÁNÍM:
           // 1) Pokud se změní azimut nebo styl ikony, aktualizujeme přímo mEl.innerHTML bez ničení objektu ikony v Leafletu.
           //    Volání existingMarker.setIcon(icon) totiž uvnitř Leafletu znovu váže popup (bindPopup), což při otevřeném popupu vyvolává probliknutí!
-          let coreKey = `${markerColor}_${bus.bearing}_${bus.line}_${isTrain}_${isWithdrawn}_${Boolean(ageText)}`;
           let mEl = existingMarker.getElement ? existingMarker.getElement() : null;
           if (mEl && existingMarker._coreKey === coreKey) {
               if (ageText) {
@@ -6184,6 +6270,7 @@ async function fetchBuses(){
                   let rectEl = mEl.querySelector('.bus-age-rect');
                   if (textEl && textEl.textContent !== ageText) {
                       textEl.textContent = ageText;
+                      if (window.vehicleIconsOn) textEl.style.color = badgeCol;
                       if (textEl.getAttribute('fill') !== badgeCol) {
                           textEl.setAttribute('fill', badgeCol);
                       }
@@ -6193,10 +6280,12 @@ async function fetchBuses(){
                   }
               }
           } else if (mEl) {
+              let icon = makeIcon();
               mEl.innerHTML = icon.options.html;
               existingMarker._coreKey = coreKey;
               existingMarker._lastIconHtml = icon.options.html;
-          } else {
+          } else if (existingMarker._coreKey !== coreKey) {
+              let icon = makeIcon();
               existingMarker.setIcon(icon);
               existingMarker._coreKey = coreKey;
               existingMarker._lastIconHtml = icon.options.html;
@@ -6208,7 +6297,7 @@ async function fetchBuses(){
           // což způsobovalo viditelné přebliknutí a skákání scrollu každé 2 vteřiny.
           // Místo toho při otevřeném okně hladce updatujeme pouze měnící se živé hodnoty v existujícím DOMu bez jakéhokoliv probliknutí.
           if (openPopupBusId === bus.id) {
-              existingMarker._lastPopH = popH;
+              buildPopup();
 
               let stEl = document.getElementById('pop-status-' + bus.id);
               let newSt = cleanStatusText(displayStatus);
@@ -6246,20 +6335,14 @@ async function fetchBuses(){
                   routeBtn.textContent = newRouteTxt;
                   routeBtn.style.background = rA ? '#1e40af' : '';
               }
-          } else {
-              // Když je popup zavřený, můžeme bezpečně a nepozorovaně aktualizovat celý HTML obsah v Leafletu pro budoucí otevření
-              if (existingMarker._lastPopH !== popH) {
-                  existingMarker.setPopupContent(popH);
-                  existingMarker._lastPopH = popH;
-              }
           }
       } else {
-          let coreKey = `${markerColor}_${bus.bearing}_${bus.line}_${isTrain}_${isWithdrawn}_${Boolean(ageText)}`;
-          let m = L.marker([bus.lat, bus.lng], {icon, zIndexOffset: 1000});
+          let icon = makeIcon();
+          let m = L.marker([bus.lat, bus.lng], {icon, zIndexOffset: isForeignBus(bus) ? 0 : 1000});
           m._coreKey = coreKey;
           m._lastIconHtml = icon.options.html;
-          m._lastPopH = popH;
-          m.bindPopup(popH, {className:'dark-popup', maxWidth:300});
+          m._buildPopup = buildPopup;
+          m.bindPopup(() => m._buildPopup(), {className:'dark-popup', maxWidth:300});
           m._busId = bus.id;
           m.on('popupopen', ()=>{
               openPopupBusId=bus.id;
@@ -6375,8 +6458,11 @@ try {
     setInterval(function(){ postMessage('tick'); }, 1500);
   `], { type: 'application/javascript' });
   let bgTimer = new Worker(URL.createObjectURL(blob));
+  let bgTick = 0;
   bgTimer.onmessage = function() {
-    if (typeof fetchBuses === 'function') fetchBuses();
+    // Na mobilu stačí každé 3 s, na skryté záložce každých 15 s
+    let every = document.hidden ? 10 : (window.innerWidth < 768 ? 2 : 1);
+    if (++bgTick % every === 0 && typeof fetchBuses === 'function') fetchBuses();
   };
 } catch(e) {
   setInterval(fetchBuses, 1500);
@@ -6812,7 +6898,7 @@ if(IS_ADMIN){
 
 // Automaticky načti vozovny při startu
 loadDepotZones();
-setInterval(loadDepotZones,20000); // refresh kazdych 20 sekund
+setInterval(()=>{if(!document.hidden)loadDepotZones();},20000); // refresh kazdych 20 sekund
 
 // Inicializace přepínačů animací a filtrů při startu (Body 4 a 5)
 (function initAnimationAndFilterControls() {
@@ -6825,6 +6911,9 @@ setInterval(loadDepotZones,20000); // refresh kazdych 20 sekund
 
     let cbPvvd = document.getElementById('settings-only-pvvd');
     if (cbPvvd) cbPvvd.checked = window.onlyPvvdBuses;
+
+    let cbIcons = document.getElementById('settings-vehicle-icons');
+    if (cbIcons) cbIcons.checked = window.vehicleIconsOn;
 
     let cbTelemetry = document.getElementById('settings-advanced-telemetry');
     if (cbTelemetry) cbTelemetry.checked = window.isAdvancedTelemetryActive();
@@ -7062,6 +7151,7 @@ if not AUTOMATION_ACTIVITY_LOG:
     _save_automation_log()
 
 LATEST_ARRIVA_DATA = []
+LATEST_ARRIVA_FOREIGN = []       # Arriva vozy mimo Plzeňsko – jen pro párování cizích linek z PVVD podle celého čísla linky
 
 def log_automation_action(action_type, bus_id, title, detail="", spz=None, line=None):
     """Zaznamená automatickou akci systému (přiřazení SPZ, rozluštění duplicity, vozovna, konečná, notifikace)."""
@@ -7326,10 +7416,9 @@ def _persist_bus_admin_state(bus_id, c: dict):
         pass
     _save_spz_settings()
 
-_LAST_SPZ_SETTINGS_DB_HASH = None
+_LAST_SPZ_SETTINGS_DB = {}  # setting_key -> naposledy uložená hodnota (zapisuje se jen to, co se opravdu změnilo)
 
 def _save_spz_settings(db_client=None):
-    global _LAST_SPZ_SETTINGS_DB_HASH
     with _BUS_CACHE_LOCK:
         safe_locks = {str(k): v for k, v in ADMIN_SPZ_LOCKS.items() if isinstance(v, dict) and v.get("spz")}
         payload = {
@@ -7355,26 +7444,15 @@ def _save_spz_settings(db_client=None):
     try:
         meta_json = json.dumps(SPZ_METADATA, ensure_ascii=False, sort_keys=True)
         locks_json = json.dumps(safe_locks, ensure_ascii=False, sort_keys=True)
-        cur_sig = f"{POSITION_SOURCE_MODE}|{hash(meta_json)}|{hash(locks_json)}"
-        if db_client is None and _LAST_SPZ_SETTINGS_DB_HASH == cur_sig:
-            return
         db_c = db_client
         if not db_c and "get_db_client" in globals():
             db_c = get_db_client()
         if db_c:
-            db_c.table("settings").upsert({
-                "setting_key": "spz_metadata",
-                "setting_value": meta_json
-            }).execute()
-            db_c.table("settings").upsert({
-                "setting_key": "admin_spz_locks",
-                "setting_value": locks_json
-            }).execute()
-            db_c.table("settings").upsert({
-                "setting_key": "map_position_source_mode",
-                "setting_value": POSITION_SOURCE_MODE
-            }).execute()
-            _LAST_SPZ_SETTINGS_DB_HASH = cur_sig
+            for s_key, s_val in (("spz_metadata", meta_json), ("admin_spz_locks", locks_json), ("map_position_source_mode", POSITION_SOURCE_MODE)):
+                if db_client is None and _LAST_SPZ_SETTINGS_DB.get(s_key) == s_val:
+                    continue
+                db_c.table("settings").upsert({"setting_key": s_key, "setting_value": s_val}).execute()
+                _LAST_SPZ_SETTINGS_DB[s_key] = s_val
     except Exception:
         pass
 
@@ -7657,6 +7735,11 @@ def normalize_line(line_raw: str) -> str:
         return str(v)
     return str(line_raw).strip()
 
+def full_line_number(line_raw) -> str:
+    """Celé 6místné licenční číslo linky, jinak prázdný řetězec (poslední trojčíslí není v ČR unikátní)."""
+    digits = "".join(ch for ch in str(line_raw or "").split("/")[0] if ch.isdigit())
+    return digits if len(digits) == 6 else ""
+
 def is_valid_vehicle_type(vt: str) -> bool:
     """Ověří, zda text představuje skutečný model vozidla (např. Setra, Crossway, SOR, Bus Design Sprinter),
     a nikoliv pouze provozní oblast z Arrivy (např. Plzeňsko, Klatovsko, Praha a Střední Čechy)
@@ -7716,6 +7799,7 @@ class BusFusionEngine:
         self.parked_by_spz = {}     # spz -> vehicle_dict (pro zaparkované vozy s SPZ)
         self.parked_by_pvvd = {}    # pvvd_id -> vehicle_dict (pro zaparkované vozy)
         self.last_db_save = 0
+        self.evidence = {}          # viz spz_evidence
         self.load_state()
 
     def load_state(self, db_client=None):
@@ -7748,6 +7832,11 @@ class BusFusionEngine:
                         print(f"[FUSION] Načten stav ze souboru {target}: {len(self.registry_by_pvvd)} vozů v registru, {len(self.parked_by_spz)} zaparkovaných.", flush=True)
                 except Exception as e:
                     print(f"[WARN] Nepodařilo se načíst stav: {e}", flush=True)
+
+        # Dočasná (záporná) ID cizích spojů po restartu nic neznamenají
+        self.registry_by_pvvd = {k: v for k, v in self.registry_by_pvvd.items() if not str(k).startswith("-")}
+        self.parked_by_pvvd = {k: v for k, v in self.parked_by_pvvd.items() if not str(k).startswith("-")}
+        self.parked_by_spz = {k: v for k, v in self.parked_by_spz.items() if not str((v or {}).get("pvvd_id") or "").startswith("-")}
 
         # Sanitizuj načtené typy vozidel a ujisti se, že mají offline_since_time a parked_since
         now_ts = int(time.time())
@@ -7800,7 +7889,7 @@ class BusFusionEngine:
         if _map_d1_tier >= 2:
             return
 
-        _save_interval = 1200.0 if _map_d1_tier >= 1 else 300.0
+        _save_interval = 3600.0 if _map_d1_tier >= 1 else 900.0
         if force_db or (now_ts - getattr(self, "last_db_save", 0)) >= _save_interval:
             db_c = db_client or get_db_client()
             if db_c:
@@ -7841,10 +7930,8 @@ class BusFusionEngine:
         for a in raw_arriva:
             if str(a.get("mainType", "")).upper() == "TRAIN":
                 continue
-            # Omezení Arriva dat výhradně na Plzeňský kraj a okolí (Typ dopravy: Plzeňsko)
+            # Arriva mimo Plzeňsko slouží jen k párování cizích linek (viz _foreign v merge_sources)
             a_type = str(a.get("type", "")).strip().lower()
-            if a_type and a_type not in ("plzeňsko", "plzensko"):
-                continue
             spz = (a.get("spz") or "").strip()
             if not spz or spz.upper() in ("NEZNÁMÁ", "NEZNAMA", "NONE", "?", "AKTIVNÍ HLEDÁNÍ", "AKTIVNI HLEDANI"):
                 continue
@@ -7864,9 +7951,30 @@ class BusFusionEngine:
                 "line": a.get("linkNumber") or a.get("linkNumberAlias") or "",
                 "finalStopName": a.get("destinationName") or a.get("finalStopName") or "",
                 "delay": delay,
-                "type": a.get("type") or ""
+                "type": a.get("type") or "",
+                "_foreign": bool(a_type and a_type not in ("plzeňsko", "plzensko"))
             })
         return filtered
+
+    def spz_evidence(self, key, spz_norm, lat, lng, need_sec, need_pts):
+        """Dlouhodobý důkaz pro SPZ: True až když shoda trvá need_sec sekund a Arriva mezitím poslala
+        alespoň need_pts různých poloh (stejná stará poloha opakovaná každou vteřinu se nepočítá)."""
+        now_ts = time.time()
+        ev = self.evidence.get(key)
+        if not ev or ev["spz"] != spz_norm or now_ts - ev["last"] > 180:
+            ev = self.evidence[key] = {"spz": spz_norm, "since": now_ts, "last": now_ts, "pts": set()}
+        ev["last"] = now_ts
+        ev["pts"].add((round(float(lat), 4), round(float(lng), 4)))
+        return now_ts - ev["since"] >= need_sec and len(ev["pts"]) >= need_pts
+
+    def forget_vehicle(self, p_id):
+        """Zapomene dočasné ID cizího spoje – další vůz, který ho dostane, nesmí zdědit SPZ ani typ."""
+        self.registry_by_pvvd.pop(p_id, None)
+        rec = self.parked_by_pvvd.pop(p_id, None)
+        if rec and rec.get("spz") and self.parked_by_spz.get(rec["spz"]) is rec:
+            self.parked_by_spz.pop(rec["spz"], None)
+        self.evidence.pop(p_id, None)
+        self.evidence.pop(f"away:{p_id}", None)
 
     def merge_sources(self, raw_pvvd: list, raw_arriva: list, admin_locks: dict = None, source_mode: str = None) -> list:
         now = int(time.time())
@@ -7889,8 +7997,10 @@ class BusFusionEngine:
         for a in arriva_buses:
             a["_norm_spz"] = normalize_spz_key(a.get("spz"))
             a["_norm_line"] = normalize_line(a.get("line", ""))
+            a["_full_line"] = full_line_number(a.get("line", ""))
             if a["_norm_spz"]:
                 arriva_spz_set.add(a["_norm_spz"])
+        arriva_by_norm = {a["_norm_spz"]: a for a in arriva_buses if a["_norm_spz"]}
 
         candidates = []
 
@@ -7898,7 +8008,14 @@ class BusFusionEngine:
         for p in pvvd_buses:
             p_id = str(p["id"])
             p_line = normalize_line(p.get("text") or p.get("line") or "")
+            p_full = full_line_number(p.get("text") or p.get("line") or "")
             p_dest = remove_accents(p.get("finalStopName") or "")
+
+            # Stejné dočasné ID, ale jiná linka = už jiný cizí vůz
+            if p_id.startswith("-") and p_id in self.registry_by_pvvd and \
+                    normalize_line(self.registry_by_pvvd[p_id].get("last_valid_line") or "") != p_line:
+                self.forget_vehicle(p_id)
+                GLOBAL_BUS_CACHE.pop(p_id, None)
             p_lat = float(p.get("lat") or 0)
             p_lng = float(p.get("lng") or 0)
             p_delay = p.get("delay")
@@ -7910,16 +8027,20 @@ class BusFusionEngine:
                 lk_spz = lk.get("spz") if isinstance(lk, dict) else str(lk)
                 lk_spz_norm = normalize_spz_key(lk_spz) if lk_spz else ""
                 if lk_spz and p_lat and p_lng and not in_depot_now:
+                    # Kandidát musí jet stejnou linku, stejným směrem a blízko. Pouhá blízkost (nádraží, protijedoucí vůz) nestačí!
+                    # A pokud Arriva vidí uzamčenou SPZ na téže lince poblíž, zámek je správně a nic se nehledá.
                     found_arr = None
-                    for a in arriva_buses:
-                        a_lat = float(a.get("lat") or 0)
-                        a_lng = float(a.get("lng") or 0)
-                        if a_lat and a_lng and haversine_m(p_lat, p_lng, a_lat, a_lng) <= 350.0:
-                            if p_line and a.get("_norm_line") and a.get("_norm_line") == p_line:
-                                found_arr = a
-                                break
-                            if found_arr is None:
-                                found_arr = a
+                    own = arriva_by_norm.get(lk_spz_norm)
+                    own_ok = bool(own and p_line and own["_norm_line"] == p_line and haversine_m(p_lat, p_lng, own["lat"], own["lng"]) <= 4500.0)
+                    if p_line and not own_ok:
+                        best_d = 800.0
+                        for a in arriva_buses:
+                            if a["_norm_line"] != p_line or (p_full and a["_full_line"] and a["_full_line"] != p_full) or (a["_foreign"] and not p_full):
+                                continue
+                            d_a = haversine_m(p_lat, p_lng, a["lat"], a["lng"])
+                            if d_a <= best_d and are_destinations_compatible(p.get("finalStopName"), a["finalStopName"])[0] \
+                                    and is_bearing_compatible(p.get("azm"), a.get("bearing")):
+                                best_d, found_arr = d_a, a
                     if found_arr:
                         a_spz = found_arr.get("spz")
                         a_spz_norm = found_arr.get("_norm_spz") or normalize_spz_key(a_spz)
@@ -7928,13 +8049,13 @@ class BusFusionEngine:
                             if tr["diff_spz"] == a_spz:
                                 tr["count"] += 1
                                 old_spz_absent = bool(lk_spz_norm and lk_spz_norm not in arriva_spz_set)
-                                same_active_line = bool(p_line and found_arr.get("_norm_line") and p_line == found_arr.get("_norm_line"))
                                 not_locked_elsewhere = (a_spz_norm not in admin_locked_spz_map or admin_locked_spz_map[a_spz_norm] == p_id)
 
-                                # Bezpečná automatická výměna SPZ, pokud stará SPZ úplně zmizela z Arrivy a nová jede 5× po sobě přímo na stejném voze a lince
+                                # Výměna SPZ až po 10 minutách souvislé společné jízdy (dřív stačily 3 vteřiny a kdokoli do 350 m)
                                 _do_auto = (
-                                    (bool(AUTO_RESOLVE_SPZ) and not_locked_elsewhere and tr["count"] >= 3)
-                                    or (old_spz_absent and same_active_line and not_locked_elsewhere and tr["count"] >= 5)
+                                    self.spz_evidence(p_id, a_spz_norm, found_arr["lat"], found_arr["lng"], 600, 6)
+                                    and not_locked_elsewhere
+                                    and (bool(AUTO_RESOLVE_SPZ) or old_spz_absent)
                                 )
                                 if _do_auto:
                                     old_lk_spz = lk_spz
@@ -7976,7 +8097,7 @@ class BusFusionEngine:
                                         )
                                     except Exception:
                                         pass
-                                elif tr["count"] >= 3 and not tr.get("alerted"):
+                                elif tr["count"] >= 120 and not tr.get("alerted"):
                                     tr["alerted"] = True
                                     try:
                                         from cloudflare_d1 import get_d1_client as get_d1
@@ -7996,7 +8117,7 @@ class BusFusionEngine:
                                     if not AUTO_RESOLVE_SPZ:
                                         try:
                                             from main import send_log
-                                            send_log("⚠️ Nesoulad SPZ (3× po sobě na Arriva mapě)",
+                                            send_log("⚠️ Nesoulad SPZ (opakovaně na Arriva mapě)",
                                                      f"**Vůz ID:** `{p_id}`\n**Linka:** {p_line or '?'}\n**Adminem uzamčená SPZ:** `{lk_spz}`\n**Arriva detekuje:** `{a_spz}`\nℹ️ *Admin zámek zůstává aktivní, SPZ nebyla automaticky přepsána.*",
                                                      0xf59e0b)
                                         except Exception:
@@ -8018,6 +8139,19 @@ class BusFusionEngine:
             prev_record = self.registry_by_pvvd.get(p_id, {})
             prev_spz = prev_record.get("locked_spz") or prev_record.get("spz")
 
+            # Protidůkaz: Arriva vidí naši SPZ dlouhodobě jezdit na jiné lince daleko odsud -> SPZ je špatně, uvolnit
+            own = arriva_by_norm.get(normalize_spz_key(prev_spz)) if prev_spz else None
+            if own and p_line and own["_norm_line"] and own["_norm_line"] != p_line \
+                    and haversine_m(p_lat, p_lng, own["lat"], own["lng"]) > 5000.0 \
+                    and self.spz_evidence(f"away:{p_id}", own["_norm_spz"], own["lat"], own["lng"], 600, 6):
+                log_automation_action("spz_change", p_id, f"SPZ {prev_spz} uvolněna z vozu #{p_id}",
+                                      f"Arriva ji 10 minut vidí na lince {own['_norm_line']}, vůz jede linku {p_line}", spz=prev_spz)
+                for k_spz in ("spz", "locked_spz", "spz_verified"):
+                    prev_record.pop(k_spz, None)
+                if p_id in GLOBAL_BUS_CACHE:
+                    GLOBAL_BUS_CACHE[p_id].update({"spz": None, "spz_verified": False, "spz_locked": False, "spz_frozen": False})
+                prev_spz = None
+
             for a in arriva_buses:
                 a_spz = a["spz"]
                 a_spz_norm = a.get("_norm_spz")
@@ -8028,16 +8162,25 @@ class BusFusionEngine:
 
                 a_line = a.get("_norm_line", "")
 
-                # Hard filtr 1: Pokud mají oba linku a neshoduje se, přeskočit
-                if p_line and a_line and p_line != a_line:
+                # Hard filtr 1: Linka se musí shodovat (u 6místných celé číslo). Bez linky lze jen udržet dosavadní SPZ.
+                is_sticky = bool(prev_spz and prev_spz == a_spz)
+                same_line = bool(p_line and a_line and p_line == a_line)
+                if (p_line and a_line and not same_line) or (p_full and a["_full_line"] and p_full != a["_full_line"]):
+                    continue
+                if a["_foreign"] and not (p_full and p_full == a["_full_line"]):
+                    continue
+                if not same_line and not is_sticky:
                     continue
 
                 # Hard filtr 2: GPS vzdálenost
                 # Arriva má pomalejší / skokovou aktualizaci GPS oproti PVVD (zpoždění 30-90s).
-                # Pokud se shoduje linka nebo jde o sticky shodu, tolerujeme větší rozestup v pohybu podél trasy.
                 dist = haversine_m(p_lat, p_lng, a["lat"], a["lng"])
-                max_allowed_dist = 4500.0 if (prev_spz and prev_spz == a_spz) else (3500.0 if (p_line and a_line and p_line == a_line) else 1800.0)
-                if dist > max_allowed_dist:
+                if dist > (4500.0 if is_sticky else 2500.0):
+                    continue
+
+                # Hard filtr 3: Nová SPZ nesmí jet do jiného cíle ani v protisměru
+                if not is_sticky and not (are_destinations_compatible(p.get("finalStopName"), a["finalStopName"])[0]
+                                          and is_bearing_compatible(p.get("azm"), a.get("bearing"))):
                     continue
 
                 # Výpočet score (rozšířená škála pro pomalejší Arriva GPS)
@@ -8062,11 +8205,11 @@ class BusFusionEngine:
                         pass
 
                 # Sticky bonus (držení SPZ z minulého cyklu pro stejné pvvd_id)
-                if prev_spz and prev_spz == a_spz:
+                if is_sticky:
                     score += 70.0
 
                 if score >= 65.0:
-                    candidates.append((score, dist, p_id, a_spz, a))
+                    candidates.append((score, dist, p_id, a_spz, a, is_sticky))
 
         # 2. Seřazení podle nejvyššího skóre a unikátní zámek 1:1
         candidates.sort(key=lambda x: x[0], reverse=True)
@@ -8090,9 +8233,22 @@ class BusFusionEngine:
                 if nk:
                     used_spz_norm.add(nk)
 
-        for score, dist, p_id, a_spz, a_bus in candidates:
+        for score, dist, p_id, a_spz, a_bus, is_sticky in candidates:
             a_norm = normalize_spz_key(a_spz)
             if p_id not in assigned_pvvd and a_spz not in used_spz and (not a_norm or a_norm not in used_spz_norm):
+                prev = self.registry_by_pvvd.get(p_id, {})
+                if not is_sticky:
+                    # Dva vozy téže linky u sebe: dokud to není jednoznačné, raději nic než hádat
+                    if any((c[2] == p_id) != (c[3] == a_spz) and c[0] > score - 25.0
+                           and c[2] not in assigned_pvvd and c[3] not in used_spz for c in candidates):
+                        continue
+                    # Vůz už SPZ má: vyměnit ji až po dlouhodobém důkazu
+                    if prev.get("locked_spz") or prev.get("spz"):
+                        need = (600, 6) if prev.get("spz_verified") else (120, 3)
+                        if not self.spz_evidence(p_id, a_norm, a_bus["lat"], a_bus["lng"], *need):
+                            continue
+                        prev.pop("locked_spz", None)
+                        prev["spz_verified"] = False
                 assigned_pvvd[p_id] = {
                     "spz": a_spz,
                     "score": round(score, 1),
@@ -8122,7 +8278,10 @@ class BusFusionEngine:
 
             if matched:
                 spz = matched["spz"]
-                if matched.get("admin") or (matched.get("score", 0) >= 110.0 and not in_depot_now):
+                same_as_prev = bool(prev.get("spz_verified") and (prev.get("locked_spz") or prev.get("spz")) == spz)
+                if matched.get("admin") or same_as_prev or (
+                        matched.get("score", 0) >= 110.0 and not in_depot_now
+                        and self.spz_evidence(p_id, normalize_spz_key(spz), matched["a_bus"]["lat"], matched["a_bus"]["lng"], 60, 3)):
                     spz_verified = True
                     prev["locked_spz"] = spz
                 else:
@@ -8148,27 +8307,7 @@ class BusFusionEngine:
                         used_spz.add(spz)
                         if cand_norm:
                             used_spz_norm.add(cand_norm)
-                        if not prev.get("locked_spz"):
-                            prev["locked_spz"] = spz
                         spz_verified = prev.get("spz_verified", False)
-
-            # Ranní dědění SPZ z místa parkování (pouze těsně do 45m, pokud není SPZ obsazena ani zamčena jinde)
-            if not spz:
-                nearby_parked = [
-                    pk for pk_spz, pk in self.parked_by_spz.items()
-                    if pk_spz not in used_spz
-                    and normalize_spz_key(pk_spz) not in used_spz_norm
-                    and normalize_spz_key(pk_spz) not in admin_locked_spz_map
-                    and str(pk.get("pvvd_id") or "") not in current_pvvd_ids
-                    and haversine_m(p_lat, p_lng, pk["lat"], pk["lng"]) <= 45.0
-                ]
-                if len(nearby_parked) == 1:
-                    spz = nearby_parked[0]["spz"]
-                    spz_inherited = True
-                    used_spz.add(spz)
-                    nk_inh = normalize_spz_key(spz)
-                    if nk_inh:
-                        used_spz_norm.add(nk_inh)
 
             raw_line = str(p.get("text") or p.get("line") or "").strip()
             has_active_line = bool(raw_line and raw_line not in ("0", "-1", "None"))
@@ -8176,7 +8315,7 @@ class BusFusionEngine:
 
             status = "ACTIVE_LINE" if has_active_line else "MANIPULATION"
 
-            locked_spz = spz if (matched and matched.get("score", 0) >= 110.0) else (prev.get("locked_spz") or (spz if (p_id in admin_locks or (p_id in GLOBAL_BUS_CACHE and GLOBAL_BUS_CACHE[p_id].get("spz_locked"))) else None))
+            locked_spz = spz if spz_verified else (prev.get("locked_spz") or (spz if (p_id in admin_locks or (p_id in GLOBAL_BUS_CACHE and GLOBAL_BUS_CACHE[p_id].get("spz_locked"))) else None))
 
             record = {
                 "pvvd_id": p_id,
@@ -8188,7 +8327,7 @@ class BusFusionEngine:
                 "final_stop": p.get("finalStopName", ""),
                 "delay": p.get("delay", 0),
                 "color": p.get("color"),
-                "vehicle_type": sanitize_vehicle_type(prev.get("vehicle_type", "")),
+                "vehicle_type": sanitize_vehicle_type((GLOBAL_BUS_CACHE.get(p_id) or {}).get("vehicle_type") or prev.get("vehicle_type", "")),
                 "status": status,
                 "last_seen": now,
                 "parked_since": None,
@@ -8219,6 +8358,15 @@ class BusFusionEngine:
 
             for p_id, rec in list(self.registry_by_pvvd.items()):
                 if p_id not in current_pvvd_ids:
+                    if p_id.startswith("-"):
+                        continue  # cizí vůz odjel z dosahu PVVD, neparkuje (uklidí ho drop_finished_temporary_ids)
+                    # Vůz odstavený mimo vozovnu držíme na mapě 24 hodin, ve vozovně 14 dní
+                    gone_sec = now - (rec.get("parked_since") or rec.get("last_seen") or now)
+                    if gone_sec > 86400 and (gone_sec > 14 * 86400 or not _check_depot_zones(rec.get("lat"), rec.get("lng"))[0]):
+                        old_p = self.parked_by_pvvd.pop(p_id, None)
+                        if old_p and self.parked_by_spz.get(old_p.get("spz")) is old_p:
+                            self.parked_by_spz.pop(old_p.get("spz"), None)
+                        continue
                     spz_val = rec.get("locked_spz") or rec.get("spz")
                     if not spz_val:
                         if p_id in admin_locks:
@@ -8258,8 +8406,6 @@ class BusFusionEngine:
                     if not rec.get("vehicle_type"):
                         if p_id in GLOBAL_BUS_CACHE and GLOBAL_BUS_CACHE[p_id].get("vehicle_type"):
                             rec["vehicle_type"] = sanitize_vehicle_type(GLOBAL_BUS_CACHE[p_id].get("vehicle_type"))
-                        elif spz_val and spz_val in SPZ_MEMORY and SPZ_MEMORY[spz_val].get("vehicle_type"):
-                            rec["vehicle_type"] = sanitize_vehicle_type(SPZ_MEMORY[spz_val].get("vehicle_type"))
 
                     # Zabezpečení statusu, barvy a poznámek z GLOBAL_BUS_CACHE
                     if p_id in GLOBAL_BUS_CACHE:
@@ -8289,14 +8435,15 @@ class BusFusionEngine:
             active_list = [r for p_id, r in self.registry_by_pvvd.items() if p_id in current_pvvd_ids]
             act_spzs_final = {r.get("spz") for r in active_list if r.get("spz")}
 
-            # Zaparkované / offline vozy (max 7 dní)
-            cutoff_parked = now - (7 * 86400)
-            parked_list = [
-                r for p_id, r in self.parked_by_pvvd.items()
-                if p_id not in current_pvvd_ids
-                and (not r.get("spz") or r.get("spz") not in act_spzs_final)
-                and (r.get("last_seen") or r.get("parked_since") or now) >= cutoff_parked
-            ]
+            # Zaparkované / offline vozy; jedna SPZ smí být na mapě jen jednou (vyhrává naposledy viděný vůz)
+            used_final = {normalize_spz_key(s) for s in act_spzs_final}
+            parked_list = []
+            for p_id, r in sorted(self.parked_by_pvvd.items(), key=lambda kv: kv[1].get("last_seen") or kv[1].get("parked_since") or 0, reverse=True):
+                k_spz = normalize_spz_key(r.get("spz"))
+                if p_id in current_pvvd_ids or (k_spz and k_spz in used_final):
+                    continue
+                used_final.add(k_spz)
+                parked_list.append(r)
             return active_list + parked_list
 
         else:
@@ -8311,7 +8458,7 @@ class BusFusionEngine:
             for a in arriva_buses:
                 a_spz = (a.get("spz") or "").strip()
                 norm_a_spz = a.get("_norm_spz") or normalize_spz_key(a_spz)
-                if not norm_a_spz:
+                if not norm_a_spz or a["_foreign"]:
                     continue
 
                 a_lat = float(a.get("lat") or 0.0)
@@ -8381,6 +8528,8 @@ class BusFusionEngine:
                 and (r.get("last_seen") or r.get("parked_since") or now) >= cutoff_parked
             ]
             return arriva_active_list + parked_list
+
+MANUAL_VEHICLE_TYPES = {}   # pvvd_id -> typ zadaný adminem (na mapě se zobrazuje s hvězdičkou)
 
 FUSION_ENGINE = BusFusionEngine()
 
@@ -8760,60 +8909,118 @@ def _load_depot_zones(db):
         print(f"[DEPOT] Nacteno {len(loaded)} vozoven.", flush=True)
 
 def _load_depot_active_sessions(db):
-    global DEPOT_ACTIVE_SESSIONS
-    loaded = {}
-    # Primarne nacti z Cloudflare D1
+    """Obnoví vozy stojící ve vozovnách: pro každý vůz rozhoduje jen jeho NEJNOVĚJŠÍ záznam (D1 + lokální SQLite)."""
+    since = (get_prague_time() - timedelta(days=14)).isoformat()
+    rows = []
     try:
         from cloudflare_d1 import get_d1_client as get_d1
-        d1 = get_d1()
-        rows_d1 = d1.execute("SELECT * FROM depot_history WHERE left_at IS NULL AND bus_id NOT LIKE 'SYSTEM_%'")
-        for row in rows_d1:
-            spz_val = str(row.get("spz") or "").strip()
-            if spz_val == "BACKUP":
-                continue
-            bid = str(row.get("bus_id") or f"unknown_{row['id']}")
-            sess_data = {
-                "id": row["id"],
-                "depot_name": row["depot_name"],
-                "arrived_at": row["arrived_at"],
-                "is_imprecise": bool(row.get("is_imprecise", False)),
-                "spz": spz_val,
-                "bus_id": bid
-            }
-            loaded[bid] = sess_data
-            if spz_val and not spz_val.startswith("[ID:"):
-                loaded[normalize_spz_key(spz_val)] = sess_data
-        if loaded:
-            DEPOT_ACTIVE_SESSIONS = loaded
-            print(f"[DEPOT] Nacteno {len(loaded)} aktivnich navstev z D1.", flush=True)
-            return
+        rows.extend(get_d1().execute(
+            "SELECT id, spz, bus_id, depot_name, arrived_at, left_at FROM depot_history WHERE arrived_at > ?", [since]) or [])
     except Exception as e_d1:
-        print(f"[DEPOT] D1 load failed, fallback na Turso: {e_d1}", flush=True)
-    # Fallback: nacti z Turso (puvodni logika)
-    if not db:
-        return
+        print(f"[DEPOT] D1 load failed: {e_d1}", flush=True)
     try:
-        res = db.table("depot_history").select("*").is_("left_at", "null").execute()
-        for row in (res.data or []):
-            spz_val = str(row.get("spz") or "").strip()
-            if spz_val == "BACKUP" or str(row.get("bus_id", "")).startswith("SYSTEM_"):
-                continue
-            bid = str(row.get("bus_id") or f"unknown_{row['id']}")
-            sess_data = {
-                "id": row["id"],
-                "depot_name": row["depot_name"],
-                "arrived_at": row["arrived_at"],
-                "is_imprecise": bool(row.get("is_imprecise", False)),
-                "spz": spz_val,
-                "bus_id": bid
-            }
-            loaded[bid] = sess_data
-            if spz_val and not spz_val.startswith("[ID:"):
-                loaded[normalize_spz_key(spz_val)] = sess_data
-        DEPOT_ACTIVE_SESSIONS = loaded
-        print(f"[DEPOT] Nacteno {len(loaded)} aktivnich navstev ve vozovnach (Turso).", flush=True)
-    except Exception as e:
-        print(f"[DEPOT] Tabulka depot_history nedostupna: {e}", flush=True)
+        from local_db import local_depot_history_get
+        # Lokální řádky až za D1: při stejném čase příjezdu vyhraje lokální (odjezd může ještě čekat ve frontě)
+        for r in local_depot_history_get(limit=2000):
+            r["local_id"] = r.pop("id")
+            rows.append(r)
+    except Exception as e_loc:
+        print(f"[DEPOT] Lokální historie nedostupná: {e_loc}", flush=True)
+
+    newest = {}
+    for r in rows:
+        bid, spz_val = str(r.get("bus_id") or ""), str(r.get("spz") or "").strip()
+        # Dočasná ID (záporná) patří jednomu spoji cizího vozu, ne vozidlu
+        if not r.get("arrived_at") or spz_val == "BACKUP" or bid.startswith(("SYSTEM_", "-")):
+            continue
+        key = ("" if spz_val.startswith("[ID:") else normalize_spz_key(spz_val)) or bid
+        if key and (key not in newest or str(r["arrived_at"]) >= str(newest[key]["arrived_at"])):
+            newest[key] = r
+    DEPOT_ACTIVE_SESSIONS.clear()
+    for r in newest.values():
+        if not r.get("left_at"):
+            _depot_set_session({
+                "id": r.get("id"), "local_id": r.get("local_id"),
+                "depot_name": r["depot_name"], "arrived_at": r["arrived_at"], "is_imprecise": False,
+                "spz": str(r.get("spz") or ""), "bus_id": str(r.get("bus_id") or ""),
+                "was_offline": True,
+            })
+    print(f"[DEPOT] Obnoveno {len({id(s) for s in DEPOT_ACTIVE_SESSIONS.values()})} vozů ve vozovnách.", flush=True)
+
+
+def _depot_set_session(sess):
+    """Zařadí pobyt pod ID vozu i pod SPZ (obě cesty vedou na tentýž objekt)."""
+    norm = "" if str(sess.get("spz") or "").startswith("[ID:") else normalize_spz_key(sess.get("spz"))
+    for k in (sess.get("bus_id"), norm):
+        if k:
+            DEPOT_ACTIVE_SESSIONS[k] = sess
+
+def _depot_drop_session(sess):
+    for k in [k for k, v in list(DEPOT_ACTIVE_SESSIONS.items()) if v is sess]:
+        DEPOT_ACTIVE_SESSIONS.pop(k, None)
+
+def _depot_open(depot_name, bid_str, spz, arrived_at, c, is_offline=False):
+    """Zapíše příjezd do vozovny (právě jednou: paměť + SQLite + trvalá fronta do D1)."""
+    sess = {
+        "id": None, "local_id": None, "depot_name": depot_name, "arrived_at": arrived_at,
+        "is_imprecise": False, "spz": spz, "bus_id": bid_str, "was_offline": is_offline,
+    }
+    _depot_set_session(sess)
+    try:
+        from local_db import local_depot_history_upsert
+        sess["local_id"] = local_depot_history_upsert(depot_name, bid_str, spz, arrived_at)
+    except Exception as e_loc:
+        print(f"[DEPOT] Lokální zápis příjezdu {spz}: {e_loc}", flush=True)
+    try:
+        from cloudflare_d1 import get_d1_client as get_d1
+        get_d1().execute_durable(
+            "INSERT INTO depot_history (spz, bus_id, depot_name, arrived_at, pvvd_lost_at, status) "
+            "SELECT ?, ?, ?, ?, ?, 'IN_DEPOT' WHERE NOT EXISTS (SELECT 1 FROM depot_history WHERE bus_id = ? AND arrived_at = ?)",
+            [spz, bid_str, depot_name, arrived_at, arrived_at if is_offline else None, bid_str, arrived_at])
+    except Exception as e_d1:
+        print(f"[D1] Chyba zařazení příjezdu {spz}: {e_d1}", flush=True)
+    DEPOT_DISCORD_QUEUE.put({"type": "update_all"})
+    log_automation_action("depot_in", bid_str, f"Vůz {spz} (bus_id={bid_str}) vjel do vozovny '{depot_name}'",
+                          f"Linka {c.get('line') or '?'}, SPZ: {spz}. Detekováno v areálu vozovny.", spz=spz, line=c.get("line"))
+    print(f"[DEPOT] Vůz {spz} (bus_id={bid_str}) evidován ve vozovně '{depot_name}'", flush=True)
+
+def _depot_close(sess, left_at, c):
+    """Zapíše odjezd z vozovny (právě jednou) a pobyt ukončí."""
+    _depot_drop_session(sess)
+    spz, bid_str = sess.get("spz"), sess.get("bus_id")
+    try:
+        from local_db import local_depot_history_upsert
+        local_depot_history_upsert(sess["depot_name"], bid_str, spz, sess["arrived_at"], left_at=left_at, local_id=sess.get("local_id"))
+    except Exception as e_loc:
+        print(f"[DEPOT] Lokální zápis odjezdu {spz}: {e_loc}", flush=True)
+    try:
+        from cloudflare_d1 import get_d1_client as get_d1
+        get_d1().execute_durable(
+            "UPDATE depot_history SET left_at = ?, spz = ?, status = 'LEFT' WHERE bus_id = ? AND arrived_at = ? AND left_at IS NULL",
+            [left_at, spz, bid_str, sess["arrived_at"]])
+    except Exception as e_d1:
+        print(f"[D1] Chyba zařazení odjezdu {spz}: {e_d1}", flush=True)
+    DEPOT_DISCORD_QUEUE.put({"type": "update_all"})
+    log_automation_action("depot_out", bid_str, f"Vůz {spz} (bus_id={bid_str}) opustil vozovnu '{sess['depot_name']}'",
+                          f"Linka {c.get('line') or '?'}, SPZ: {spz}. Vozidlo vyjelo do provozu.", spz=spz, line=c.get("line"))
+    print(f"[DEPOT] Vůz {spz} opustil vozovnu '{sess['depot_name']}' v {left_at}", flush=True)
+
+def _depot_update_spz(sess, new_spz):
+    """Oprava SPZ u rozjetého pobytu – pobyt se přepíše, nevzniká nový příjezd."""
+    if not normalize_spz_key(new_spz) or normalize_spz_key(new_spz) == normalize_spz_key(sess.get("spz")):
+        return
+    _depot_drop_session(sess)
+    sess["spz"] = new_spz
+    _depot_set_session(sess)
+    try:
+        from local_db import local_depot_history_upsert
+        if sess.get("local_id"):
+            local_depot_history_upsert(sess["depot_name"], sess["bus_id"], new_spz, sess["arrived_at"], local_id=sess["local_id"])
+        from cloudflare_d1 import get_d1_client as get_d1
+        get_d1().execute_durable("UPDATE depot_history SET spz = ? WHERE bus_id = ? AND arrived_at = ?",
+                                 [new_spz, sess["bus_id"], sess["arrived_at"]])
+    except Exception as e_spz:
+        print(f"[DEPOT] Oprava SPZ pobytu {new_spz}: {e_spz}", flush=True)
 
 def _point_in_polygon(lat, lng, polygon):
     """Ray-casting algoritmus: je bod (lat, lng) uvnitr polygonu?
@@ -8886,345 +9093,128 @@ def _check_depot_zones(lat, lng):
     return None, None
 
 
+TRAIN_LAST_MOVE = {}        # id vlaku -> (zaokrouhlená poloha, čas posledního pohybu)
+TRAIN_STUCK_SEC = 20 * 60
+
+def drop_temporary_vehicle(bid):
+    """Vůz s dočasným (záporným) ID zmizel z PVVD: uzavře jízdu a zapomene všechno, co k ID patřilo."""
+    c = GLOBAL_BUS_CACHE.pop(bid, None)
+    if c and c.get("actual_start_time") and not c.get("_trip_closed"):
+        try:
+            close_active_trip(c, end_lat=c.get("lat"), end_lng=c.get("lng"), reason="Odjezd mimo dosah PVVD")
+        except Exception as e_cl:
+            print(f"[HISTORY] Uzavření jízdy {bid}: {e_cl}", flush=True)
+    FUSION_ENGINE.forget_vehicle(str(bid))
+    ADMIN_SPZ_LOCKS.pop(bid, None)
+    MANUAL_VEHICLE_TYPES.pop(str(bid), None)
+
+
 def _process_depot_tracking(bus_id, c, now):
     """
-    Spravuje evidenci vjezdů a výjezdů autobusů do/z vozoven (depot_history).
-    Klíčování primárně podle SPZ vozidla (s fallbackem na bus_id).
-    - Využívá Cloudflare D1 pro trvalé a rychlé ukládání (bez limitů Turso).
-    - Debounce 2 minuty: vjezd se zapíše až po 2 minutách stání v polygonu.
-    - Pokud vůz zmizí z PVVD během pobytu v depu -> zapíše se okamžitě a zůstává v depu!
-    - Status na mapě ukazuje žlutou barvu a text 'Vozovna: {depot} (Zmizel z PVVD {čas})'.
-    - Výjezd se zapíše POUZE tehdy, když vůz aktivně vyjede mimo areál depa s GPS.
+    Evidence vjezdů a výjezdů vozoven. Do databáze se píše jen při skutečné změně stavu:
+    - PŘÍJEZD: živý vůz stojí v zóně 2 minuty, nebo v ní zmizí z PVVD (vypnutý motor). Čas = první chvíle v zóně.
+    - Zmizelý vůz zůstává ve vozovně, dokud se jeho ID (nebo ověřená SPZ) znovu neobjeví na mapě.
+    - ODJEZD: objeví-li se po odmlce mimo zónu (i daleko), zapíše se hned. Jinak po 90 s souvisle mimo zónu,
+      s časem prvního okamžiku mimo ni. Objeví-li se znovu v zóně, čeká se, až ji opustí.
+    - Offline bod nikdy sám nezakládá příjezd, odjezd ani přejezd mezi vozovnami.
     """
-    global DEPOT_ACTIVE_SESSIONS, DEPOT_DISCORD_QUEUE, DEPOT_DEBOUNCE
     if not c or c.get("is_train") or c.get("color_class") == "bg-bug":
         return
-
     bid_str = str(bus_id)
-    lat = c.get("lat")
-    lng = c.get("lng")
-    depot_name, depot_color = _check_depot_zones(lat, lng) if (lat and lng) else (None, None)
+    if bid_str.startswith("-"):
+        return  # dočasné ID cizího spoje
 
     spz_val = c.get("spz")
-    eff_spz = spz_val if (spz_val and spz_val not in ("Neznámá", "Neznama", "?", "", "None", "Aktivní hledání", "Aktivni hledani")) else None
-    
+    norm_spz = normalize_spz_key(spz_val)
     # Ochrana: Ostravské busy (SPZ s 'T' na 2. pozici) do databáze Plzeňska nepatří
-    if eff_spz:
-        clean_check = eff_spz.replace(" ", "").upper()
-        if len(clean_check) >= 3 and clean_check[1] == 'T':
-            return
+    if len(norm_spz) >= 3 and norm_spz[1] == 'T':
+        return
 
-    tracking_key = normalize_spz_key(eff_spz) if eff_spz else f"ID_{bid_str}"
-
-    # Najdeme existující aktivní session pro toto vozidlo
-    active_sess = None
-    active_key = None
-    if eff_spz:
-        norm_spz = normalize_spz_key(eff_spz)
-        if norm_spz in DEPOT_ACTIVE_SESSIONS:
-            active_sess = DEPOT_ACTIVE_SESSIONS[norm_spz]
-            active_key = norm_spz
-    if not active_sess and bid_str in DEPOT_ACTIVE_SESSIONS:
-        active_sess = DEPOT_ACTIVE_SESSIONS[bid_str]
-        active_key = bid_str
-
+    lat, lng = c.get("lat"), c.get("lng")
+    depot_name, depot_color = _check_depot_zones(lat, lng) if (lat and lng) else (None, None)
     is_offline = bool(c.get("is_offline"))
     now_ts = time.time()
+    now_iso = get_prague_iso()
+
+    # Pobyt patří ID vozu; přes SPZ ho smí převzít jen živý vůz s ověřenou SPZ
+    sess = DEPOT_ACTIVE_SESSIONS.get(bid_str)
+    if not sess and norm_spz and not is_offline and c.get("spz_verified"):
+        sess = DEPOT_ACTIVE_SESSIONS.get(norm_spz)
 
     if depot_name:
-        # Vůz JE ve vozovně
-        c["_in_depot"] = True
-        c["_depot_name"] = depot_name
+        c["_in_depot"] = c["in_depot"] = True
+        c["_depot_name"] = c["depot_name"] = depot_name
         c["_depot_color"] = depot_color or "#facc15"
-        c["in_depot"] = True
-        c["depot_name"] = depot_name
-        if not c.get("admin_lock_display") and c.get("color_class") != "bg-bug":
+        if not c.get("admin_lock_display"):
             c["color_class"] = "bg-yellow"
+            c["status"] = f"Vozovna: {depot_name}"
             if is_offline:
-                lost_str = c.get("pvvd_lost_time") or now.strftime('%d.%m. %H:%M')
-                c["pvvd_lost_time"] = lost_str
-                c["status"] = f"Vozovna: {depot_name} (Zmizel z PVVD {lost_str})"
-            else:
-                c["status"] = f"Vozovna: {depot_name}"
+                c["pvvd_lost_time"] = c.get("pvvd_lost_time") or now.strftime('%d.%m. %H:%M')
+                c["status"] += f" (Zmizel z PVVD {c['pvvd_lost_time']})"
+    if not is_offline:
+        c.pop("pvvd_lost_time", None)
 
-        db_spz = eff_spz or f"[ID: {bid_str}]"
-
-        if not active_sess:
-            # Nový příjezd - vyhodnocení debounce
-            deb = DEPOT_DEBOUNCE.get(bid_str)
-            ready_to_record = False
-
-            if is_offline and deb:
-                # Vůz byl v depu a zhasnul motor (zmizel z PVVD) -> potvrdíme okamžitě!
-                ready_to_record = True
-            elif deb is None:
-                DEPOT_DEBOUNCE[bid_str] = {
-                    "depot_name": depot_name,
-                    "first_seen": now_ts,
-                    "spz": db_spz
-                }
-            elif deb.get("depot_name") != depot_name:
-                # Přejel do jiné zóny depa
-                DEPOT_DEBOUNCE[bid_str] = {
-                    "depot_name": depot_name,
-                    "first_seen": now_ts,
-                    "spz": db_spz
-                }
-            elif now_ts - deb.get("first_seen", 0) >= DEPOT_DEBOUNCE_SEC:
-                ready_to_record = True
-
-            if ready_to_record:
-                DEPOT_DEBOUNCE.pop(bid_str, None)
-                if c.get("actual_start_time") and not c.get("_trip_closed"):
-                    try:
-                        close_active_trip(
-                            c,
-                            end_time_str=now.strftime('%H:%M'),
-                            end_lat=lat,
-                            end_lng=lng,
-                            end_stop=f"Vozovna: {depot_name}",
-                            reason=f"Příjezd do vozovny ({depot_name})"
-                        )
-                    except Exception:
-                        pass
-
-                arr_time = get_prague_iso()
-                pvvd_lost_iso = arr_time if is_offline else None
-                if is_offline and not c.get("pvvd_lost_time"):
-                    c["pvvd_lost_time"] = now.strftime('%d.%m. %H:%M')
-                    c["status"] = f"Vozovna: {depot_name} (Zmizel z PVVD {c['pvvd_lost_time']})"
-
-                new_id = None
-                # Zápis do Cloudflare D1 (ochrana proti flappingu 5 min/vůz + úsporný režim Tier 2)
-                try:
-                    from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
-                    if get_d1_protection_tier() < 2:
-                        now_mono = time.time()
-                        flap_map = globals().setdefault("_DEPOT_D1_COOLDOWN", {})
-                        flap_key = normalize_spz_key(eff_spz) or bid_str
-                        last_depot_w = flap_map.get(flap_key, 0.0)
-                        if (now_mono - last_depot_w) >= 300.0:
-                            flap_map[flap_key] = now_mono
-                            _d1 = get_d1()
-                            if eff_spz:
-                                # Nikdy nemuze bus byt ve dvou vozovnach najednou ani 2x v jedne:
-                                _d1.execute("UPDATE depot_history SET left_at = ?, status = 'LEFT' WHERE (bus_id = ? OR spz = ?) AND left_at IS NULL", [arr_time, bid_str, eff_spz or ""])
-                            new_id = _d1.insert("depot_history", {
-                                "spz": db_spz,
-                                "bus_id": bid_str,
-                                "depot_name": depot_name,
-                                "arrived_at": arr_time,
-                                "pvvd_lost_at": pvvd_lost_iso,
-                                "status": "IN_DEPOT"
-                            }, return_id=True)
-                except Exception as e_d1:
-                    print(f"[D1] Chyba zapisu prijezdu pro spz={db_spz}: {e_d1}", flush=True)
-
-                sess_data = {
-                    "id": new_id,
-                    "depot_name": depot_name,
-                    "arrived_at": arr_time,
-                    "is_imprecise": False,
-                    "spz": db_spz,
-                    "bus_id": bid_str,
-                    "pvvd_lost_at": pvvd_lost_iso
-                }
-                for k in list(DEPOT_ACTIVE_SESSIONS.keys()):
-                    sv = DEPOT_ACTIVE_SESSIONS[k]
-                    if sv.get("bus_id") == bid_str or (eff_spz and normalize_spz_key(sv.get("spz")) == normalize_spz_key(eff_spz)):
-                        DEPOT_ACTIVE_SESSIONS.pop(k, None)
-                DEPOT_ACTIVE_SESSIONS[tracking_key] = sess_data
-                if tracking_key != bid_str:
-                    DEPOT_ACTIVE_SESSIONS[bid_str] = sess_data
-                try:
-                    from local_db import local_depot_history_upsert
-                    local_id = local_depot_history_upsert(depot_name, bid_str, db_spz, arr_time, record_id=new_id)
-                    if local_id:
-                        sess_data["local_id"] = local_id
-                except Exception:
-                    pass
-                DEPOT_DISCORD_QUEUE.put({"type": "update_all"})
-                try:
-                    log_automation_action(
-                        "depot_in",
-                        bid_str,
-                        f"Vůz {db_spz} (bus_id={bid_str}) vjel do vozovny '{depot_name}'",
-                        f"Linka {c.get('line') or '?'}, SPZ: {db_spz}. Detekováno v areálu vozovny.",
-                        spz=db_spz,
-                        line=c.get("line")
-                    )
-                except Exception:
-                    pass
-                print(f"[DEPOT] Vůz {db_spz} (bus_id={bid_str}) evidován ve vozovně '{depot_name}'", flush=True)
-        else:
-            # Vůz již je evidován ve vozovně
-            DEPOT_DEBOUNCE.pop(bid_str, None)
-            DEPOT_LEAVE_DEBOUNCE.pop(bid_str, None)
-            if is_offline and not active_sess.get("pvvd_lost_at"):
-                active_sess["pvvd_lost_at"] = get_prague_iso()
-                c["pvvd_lost_time"] = now.strftime('%d.%m. %H:%M')
-                c["status"] = f"Vozovna: {depot_name} (Zmizel z PVVD {c['pvvd_lost_time']})"
-                try:
-                    from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
-                    if active_sess.get("id"):
-                        (get_d1_protection_tier() < 1) and get_d1().update("depot_history", {"pvvd_lost_at": active_sess["pvvd_lost_at"]}, "id", active_sess["id"])
-                except Exception:
-                    pass
-
-            # Pokud neměl SPZ a teď ji má, aktualizujeme
-            if eff_spz and (not active_sess.get("spz") or str(active_sess.get("spz")).startswith("[ID:")):
-                active_sess["spz"] = eff_spz
-                try:
-                    from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
-                    if active_sess.get("id"):
-                        (get_d1_protection_tier() < 1) and get_d1().update("depot_history", {"spz": eff_spz}, "id", active_sess["id"])
-                except Exception:
-                    pass
-                norm_spz = normalize_spz_key(eff_spz)
-                DEPOT_ACTIVE_SESSIONS[norm_spz] = active_sess
-
-            # Pokud přejel do JINÉ vozovny (ochrana proti boundary flappingu přes DEPOT_SWITCH_DEBOUNCE)
-            if depot_name != active_sess.get("depot_name"):
-                now_switch = time.time()
-                sw_deb = DEPOT_SWITCH_DEBOUNCE.get(bid_str)
-                if not sw_deb or sw_deb.get("cand_depot") != depot_name:
-                    DEPOT_SWITCH_DEBOUNCE[bid_str] = {
-                        "cand_depot": depot_name,
-                        "first_seen": now_switch
-                    }
-                elif now_switch - sw_deb.get("first_seen", 0) >= DEPOT_SWITCH_DEBOUNCE_SEC:
-                    DEPOT_SWITCH_DEBOUNCE.pop(bid_str, None)
-                    switch_time = get_prague_iso()
-                    old_id = active_sess.get("id")
-                    old_loc_id = active_sess.get("local_id")
-                    old_depot = active_sess.get("depot_name", "Vozovna")
-                    try:
-                        from local_db import local_depot_history_upsert
-                        local_depot_history_upsert(old_depot, bid_str, active_sess.get("spz") or db_spz, active_sess.get("arrived_at", switch_time), left_at=switch_time, record_id=old_id, local_id=old_loc_id)
-                    except Exception:
-                        pass
-                    try:
-                        from cloudflare_d1 import get_d1_client as get_d1
-                        _d1 = get_d1()
-                        if old_id:
-                            _d1.update("depot_history", {"left_at": switch_time, "status": "LEFT"}, "id", old_id)
-                        else:
-                            _d1.execute("UPDATE depot_history SET left_at = ?, status = 'LEFT' WHERE (bus_id = ? OR spz = ?) AND left_at IS NULL", [switch_time, bid_str, eff_spz or ""])
-                        new_id = _d1.insert("depot_history", {
-                            "spz": active_sess.get("spz") or db_spz,
-                            "bus_id": bid_str,
-                            "depot_name": depot_name,
-                            "arrived_at": switch_time,
-                            "status": "IN_DEPOT"
-                        }, return_id=True)
-                    except Exception:
-                        new_id = None
-                    try:
-                        from local_db import local_depot_history_upsert
-                        new_loc_id = local_depot_history_upsert(depot_name, bid_str, active_sess.get("spz") or db_spz, switch_time, record_id=new_id)
-                    except Exception:
-                        new_loc_id = None
-                    sess_data = {
-                        "id": new_id,
-                        "local_id": new_loc_id,
-                        "depot_name": depot_name,
-                        "arrived_at": switch_time,
-                        "is_imprecise": False,
-                        "spz": active_sess.get("spz") or db_spz,
-                        "bus_id": bid_str
-                    }
-                    for k in list(DEPOT_ACTIVE_SESSIONS.keys()):
-                        sv = DEPOT_ACTIVE_SESSIONS[k]
-                        if sv.get("bus_id") == bid_str or (eff_spz and normalize_spz_key(sv.get("spz")) == normalize_spz_key(eff_spz)):
-                            DEPOT_ACTIVE_SESSIONS.pop(k, None)
-                    DEPOT_ACTIVE_SESSIONS[tracking_key] = sess_data
-                    if tracking_key != bid_str:
-                        DEPOT_ACTIVE_SESSIONS[bid_str] = sess_data
-                    DEPOT_DISCORD_QUEUE.put({"type": "update_all"})
-            else:
-                DEPOT_SWITCH_DEBOUNCE.pop(bid_str, None)
-    else:
-        # Vůz NENÍ ve vozovně (depot_name is None)
-        # Pokud je vůz offline (zhasnutý motor na noc ve vozovně), ZŮSTÁVÁ NADÁLE VE VOZOVNĚ!
-        DEPOT_DEBOUNCE.pop(bid_str, None)
+    if is_offline:
+        deb = DEPOT_DEBOUNCE.pop(bid_str, None)
+        if sess:
+            sess["was_offline"] = True
+        elif depot_name and deb and deb["depot_name"] == depot_name:
+            _depot_arrive(depot_name, bid_str, c, deb, lat, lng, is_offline=True)
+        DEPOT_LEAVE_DEBOUNCE.pop(bid_str, None)
         DEPOT_SWITCH_DEBOUNCE.pop(bid_str, None)
-        
-        # Odjezd se zapíše POUZE tehdy, když se vůz objeví ŽIVĚ s platnou GPS polohou MIMO areál vozovny nepřetržitě 90s!
-        if active_sess and not is_offline and lat and lng:
-            now_leave = time.time()
-            if bid_str not in DEPOT_LEAVE_DEBOUNCE:
-                DEPOT_LEAVE_DEBOUNCE[bid_str] = now_leave
-            elif now_leave - DEPOT_LEAVE_DEBOUNCE[bid_str] >= DEPOT_LEAVE_DEBOUNCE_SEC:
+        return
+
+    # ── Živý vůz ──
+    if sess:
+        _depot_update_spz(sess, spz_val)
+        returned = sess.pop("was_offline", False)
+        if depot_name == sess["depot_name"]:
+            DEPOT_LEAVE_DEBOUNCE.pop(bid_str, None)
+            DEPOT_SWITCH_DEBOUNCE.pop(bid_str, None)
+            return
+        if depot_name:
+            # Jiná vozovna: hranice sousedních zón nesmí přepínat, proto až po souvislých 2 minutách
+            sw = DEPOT_SWITCH_DEBOUNCE.get(bid_str)
+            if not sw or sw["depot_name"] != depot_name:
+                sw = DEPOT_SWITCH_DEBOUNCE[bid_str] = {"depot_name": depot_name, "first_seen": now_ts, "iso": now_iso}
+            if returned or now_ts - sw["first_seen"] >= DEPOT_SWITCH_DEBOUNCE_SEC:
+                DEPOT_SWITCH_DEBOUNCE.pop(bid_str, None)
                 DEPOT_LEAVE_DEBOUNCE.pop(bid_str, None)
-                session_id = active_sess.get("id")
-                local_id = active_sess.get("local_id")
-                old_depot = active_sess.get("depot_name", "Vozovna")
-                left_time = get_prague_iso()
-                sess_spz = active_sess.get("spz") or db_spz
-                try:
-                    from local_db import local_depot_history_upsert
-                    local_depot_history_upsert(old_depot, bid_str, sess_spz, active_sess.get("arrived_at", left_time), left_at=left_time, record_id=session_id, local_id=local_id)
-                except Exception:
-                    pass
-                try:
-                    from cloudflare_d1 import get_d1_client as get_d1
-                    _d1 = get_d1()
-                    if session_id:
-                        _d1.update("depot_history", {"left_at": left_time, "status": "LEFT"}, "id", session_id)
-                    else:
-                        _d1.execute("UPDATE depot_history SET left_at = ?, status = 'LEFT' WHERE (bus_id = ? OR spz = ?) AND left_at IS NULL", [left_time, bid_str, eff_spz or ""])
-                except Exception as e_left:
-                    print(f"[D1] Chyba zapisu odjezdu pro {tracking_key}: {e_left}", flush=True)
-                
-                # Smažeme z aktivních session
-                DEPOT_ACTIVE_SESSIONS.pop(tracking_key, None)
-                DEPOT_ACTIVE_SESSIONS.pop(bid_str, None)
-                if eff_spz:
-                    DEPOT_ACTIVE_SESSIONS.pop(normalize_spz_key(eff_spz), None)
-                if active_key:
-                    DEPOT_ACTIVE_SESSIONS.pop(active_key, None)
-                DEPOT_DISCORD_QUEUE.put({"type": "update_all"})
-                try:
-                    log_automation_action(
-                        "depot_out",
-                        bid_str,
-                        f"Vůz {active_sess.get('spz')} (bus_id={bid_str}) opustil vozovnu '{old_depot}'",
-                        f"Linka {c.get('line') or '?'}, SPZ: {active_sess.get('spz')}. Vozidlo vyjelo do provozu.",
-                        spz=active_sess.get("spz"),
-                        line=c.get("line")
-                    )
-                except Exception:
-                    pass
-                print(f"[DEPOT] Vůz {active_sess.get('spz')} opustil vozovnu '{old_depot}' v {left_time}", flush=True)
-                c["_in_depot"] = False
-                c["in_depot"] = False
-                c.pop("depot_name", None)
-                c.pop("_depot_name", None)
-        elif not is_offline:
-            # Vůz je živý a mimo zónu vozovny -> pokud byl evidován ve vozovně, ukončíme relaci
-            was_in_depot = bool(c.get("_in_depot") or c.get("in_depot") or str(c.get("status", "")).startswith("Vozovna:"))
-            if was_in_depot:
-                try:
-                    from cloudflare_d1 import get_d1_client as _get_d1
-                    _get_d1().execute("UPDATE depot_history SET left_at = ?, status = 'LEFT' WHERE (bus_id = ? OR spz = ?) AND left_at IS NULL", [get_prague_iso(), bid_str, eff_spz or ""])
-                except Exception:
-                    pass
-                for _k in list(DEPOT_ACTIVE_SESSIONS.keys()):
-                    if DEPOT_ACTIVE_SESSIONS[_k].get("bus_id") == bid_str or (eff_spz and normalize_spz_key(DEPOT_ACTIVE_SESSIONS[_k].get("spz")) == normalize_spz_key(eff_spz)):
-                        DEPOT_ACTIVE_SESSIONS.pop(_k, None)
-            c["_in_depot"] = False
-            c["in_depot"] = False
-            c.pop("depot_name", None)
-            c.pop("_depot_name", None)
-            if str(c.get("status", "")).startswith("Vozovna:"):
-                cur_l = c.get("line") or c.get("raw_line")
-                if cur_l and cur_l not in ("0", "-1", "None", "Neznámá", "Neznama"):
-                    del_val = int(c.get("delay") or 0)
-                    c["status"] = f"Jízda (+{del_val} min)" if c.get("is_moving") else f"Stojí (+{del_val} min)"
-                    c["color_class"] = "bg-green" if del_val < 10 else "bg-red"
-                else:
-                    c["status"] = "Manipulační jízda"
-                    c["color_class"] = "bg-blue"
+                _depot_close(sess, sw["iso"], c)
+                _depot_arrive(depot_name, bid_str, c, sw, lat, lng)
+            return
+        DEPOT_SWITCH_DEBOUNCE.pop(bid_str, None)
+        out = DEPOT_LEAVE_DEBOUNCE.setdefault(bid_str, {"first_seen": now_ts, "iso": now_iso})
+        if returned or now_ts - out["first_seen"] >= DEPOT_LEAVE_DEBOUNCE_SEC:
+            DEPOT_LEAVE_DEBOUNCE.pop(bid_str, None)
+            _depot_close(sess, out["iso"], c)
+    elif depot_name:
+        deb = DEPOT_DEBOUNCE.get(bid_str)
+        if not deb or deb["depot_name"] != depot_name:
+            DEPOT_DEBOUNCE[bid_str] = {"depot_name": depot_name, "first_seen": now_ts, "iso": now_iso}
+        elif now_ts - deb["first_seen"] >= DEPOT_DEBOUNCE_SEC:
+            DEPOT_DEBOUNCE.pop(bid_str, None)
+            _depot_arrive(depot_name, bid_str, c, deb, lat, lng)
+    else:
+        DEPOT_DEBOUNCE.pop(bid_str, None)
+
+    if not depot_name:
+        c["_in_depot"] = c["in_depot"] = False
+        c.pop("depot_name", None)
+        c.pop("_depot_name", None)
+
+
+def _depot_arrive(depot_name, bid_str, c, first, lat, lng, is_offline=False):
+    """Potvrzený příjezd: uzavře rozjetou jízdu a založí pobyt s časem první chvíle v zóně."""
+    if c.get("actual_start_time") and not c.get("_trip_closed"):
+        try:
+            close_active_trip(c, end_time_str=first["iso"][11:16], end_lat=lat, end_lng=lng,
+                              end_stop=f"Vozovna: {depot_name}", reason=f"Příjezd do vozovny ({depot_name})")
+        except Exception as e_cl:
+            print(f"[HISTORY] Uzavření jízdy ve vozovně {bid_str}: {e_cl}", flush=True)
+    spz = c.get("spz") if normalize_spz_key(c.get("spz")) else f"[ID: {bid_str}]"
+    _depot_open(depot_name, bid_str, spz, first["iso"], c, is_offline=is_offline)
+
 
 def are_destinations_compatible(dest_local, dest_arriva):
     """
@@ -9739,12 +9729,14 @@ def fetch_tt_bg(bus_id, cached_dict):
                 info_raw = r_info.read().decode('utf-8')
             info_unescaped = html.unescape(info_raw)
 
-            # Typ vozidla: <dt>Vozidlo</dt><dd>Setra S 416 LE Business</dd>
-            mv = re.search(r'<dt>\s*Vozidlo\s*</dt>\s*<dd>\s*(.*?)\s*</dd>', info_unescaped, re.IGNORECASE | re.DOTALL)
+            # Typ vozidla: <dt>Vozidlo</dt><dd>Setra S 416 LE Business</dd> (PVVD ho nově popisuje jako "Číslo vozidla")
+            mv = re.search(r'<dt>\s*(?:Vozidlo|Číslo\s+vozidla)\s*</dt>\s*<dd>\s*(.*?)\s*</dd>', info_unescaped, re.IGNORECASE | re.DOTALL)
             if mv:
                 vt_clean = re.sub(r'<[^>]+>', '', mv.group(1)).strip()
+                if vt_clean.isdigit():
+                    cached_dict["fleet_number"] = vt_clean  # cizí dopravci posílají jen evidenční číslo
                 vt_clean = sanitize_vehicle_type(vt_clean)
-                if vt_clean and len(vt_clean) > 2:
+                if vt_clean and len(vt_clean) > 2 and str(bus_id) not in MANUAL_VEHICLE_TYPES:
                     cached_dict["vehicle_type"] = vt_clean
                     try:
                         b_str = str(bus_id)
@@ -9767,7 +9759,7 @@ def fetch_tt_bg(bus_id, cached_dict):
                 success = True
 
             # Zastavka: <dt>Zastavka</dt><dd>Primda,Velke Dvorce</dd>
-            mz = re.search(r'<dt>\s*Zast[aá]vka\s*</dt>\s*<dd>\s*(.*?)\s*</dd>', info_unescaped, re.IGNORECASE | re.DOTALL)
+            mz = re.search(r'<dt>\s*(?:Posledn[ií]\s+)?zast[aá]vka\s*</dt>\s*<dd>\s*(.*?)\s*</dd>', info_unescaped, re.IGNORECASE | re.DOTALL)
             if mz:
                 z_clean = re.sub(r'<[^>]+>', '', mz.group(1)).strip()
                 if z_clean:
@@ -10180,6 +10172,8 @@ def analyze_spz_anomalies_and_conflicts(auto_resolve=False):
                             "spz": a_spz,
                             "dist": d_cand,
                             "score": score,
+                            "lat": b_a.get("latitude") or 0,
+                            "lng": b_a.get("longitude") or 0,
                             "line": str(b_a.get("linkNumber") or b_a.get("linkNumberAlias") or t_line).strip(),
                             "detail": detail
                         })
@@ -10231,7 +10225,8 @@ def analyze_spz_anomalies_and_conflicts(auto_resolve=False):
                     "created_at": now_str
                 }
 
-                if resolution_found and (auto_resolve or AUTO_RESOLVE_SPZ):
+                if resolution_found and (auto_resolve or AUTO_RESOLVE_SPZ) and FUSION_ENGINE.spz_evidence(
+                        str(thief_bid), normalize_spz_key(best_cand_spz), top["lat"], top["lng"], 600, 6):
                     # Automatické rozluštění v reálném čase pouze pokud byla nalezena jistá alternativa
                     thief_c["spz"] = proposed_spz
                     thief_c["spz_verified"] = bool(is_reliable and best_cand_spz)
@@ -10472,13 +10467,7 @@ def log_spz_change(bus_id, old_spz, new_spz, reason="auto", admin_note=""):
 
     # 2. Propis do modulu vozoven (DEPOT_ACTIVE_SESSIONS a DB)
     if bid_str in DEPOT_ACTIVE_SESSIONS:
-        DEPOT_ACTIVE_SESSIONS[bid_str]["spz"] = new_spz
-        try:
-            db_c = get_db_client()
-            if db_c:
-                db_c.table("depot_history").update({"spz": new_spz}).eq("id", DEPOT_ACTIVE_SESSIONS[bid_str]["id"]).execute()
-        except Exception as e_dep:
-            print(f"[DEPOT SPZ UPDATE] {bid_str}: {e_dep}", flush=True)
+        _depot_update_spz(DEPOT_ACTIVE_SESSIONS[bid_str], new_spz)
 
     # 3. Propis do historie v DB a vázání řidiče / poznámky k SPZ
     c = GLOBAL_BUS_CACHE.get(bid_str) or GLOBAL_BUS_CACHE.get(int(bid_str) if bid_str.isdigit() else None)
@@ -10620,18 +10609,16 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
     c["actual_end_time"] = t_end
     c["_trip_closed"] = True
 
-    # 2. Asynchronní zápis do Cloudflare D1 (bus_trips) — v Tier 1+ šetříme kvótu (vše je v local_db)
+    # 2. Zápis do Cloudflare D1 (bus_trips) přes trvalou frontu – přežije vyčerpaný limit i výpadek
     def _do_cloud_close(tid, t_end_val, lat_val, lng_val, stat_val):
         try:
-            from cloudflare_d1 import get_d1_client as get_d1, get_d1_protection_tier
-            if get_d1_protection_tier() >= 1:
-                return
+            from cloudflare_d1 import get_d1_client as get_d1
             # Denní strop pro historii jízd v D1 (lokální SQLite má vše; D1 je jen kopie)
             _tk = datetime.now(ZoneInfo("Europe/Prague")).strftime("%Y-%m-%d")
             _cnt = globals().setdefault("_BUS_TRIPS_D1_COUNT", {"d": _tk, "n": 0})
             if _cnt["d"] != _tk:
                 _cnt["d"], _cnt["n"] = _tk, 0
-            if _cnt["n"] >= int(os.environ.get("D1_BUS_TRIPS_DAILY_CAP", "2500")):
+            if _cnt["n"] >= int(os.environ.get("D1_BUS_TRIPS_DAILY_CAP", "5000")):
                 return
             _cnt["n"] += 1
             _d1 = get_d1()
@@ -10642,7 +10629,7 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
             b_id = str(c.get("inflow_id") or c.get("bus_id") or "")
             del_m = int(c.get("delay") or 0)
             
-            _d1.insert("bus_trips", {
+            row = {
                 "trip_id": str(tid),
                 "bus_id": b_id,
                 "spz": str(spz),
@@ -10656,7 +10643,9 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
                 "end_lng": float(lng_val) if lng_val is not None else None,
                 "delay_min": del_m,
                 "status": str(stat_val or "COMPLETED")
-            })
+            }
+            _d1.execute_durable(
+                f"INSERT INTO bus_trips ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
         except Exception as e_d1_tr:
             print(f"[D1-TRIP-CLOSE] Chyba zápisu bus_trips: {e_d1_tr}", flush=True)
 
@@ -10790,7 +10779,7 @@ def start_arriva_bg_worker():
     _arriva_worker_started = True
 
     def _arriva_fetch_loop():
-        global LATEST_ARRIVA_DATA
+        global LATEST_ARRIVA_DATA, LATEST_ARRIVA_FOREIGN
         ssl_ctx = ssl.create_default_context()
         ssl_ctx.check_hostname = False
         ssl_ctx.verify_mode = ssl.CERT_NONE
@@ -10820,6 +10809,11 @@ def start_arriva_bg_worker():
                         and str(b.get("type", "")).strip().lower() in ("plzeňsko", "plzensko")
                     ]
                     LATEST_ARRIVA_DATA = list(arr_buses)
+                    LATEST_ARRIVA_FOREIGN = [
+                        b for b in arr
+                        if str(b.get("mainType", "")).upper() != "TRAIN"
+                        and str(b.get("type", "")).strip().lower() not in ("plzeňsko", "plzensko")
+                    ]
                     _arriva_fetch_stats["ok"] += 1
                     _arriva_fetch_stats["last_ok_cnt"] = len(arr_buses)
                     _arriva_fetch_stats["last_ok_time"] = get_prague_time().strftime('%H:%M:%S')
@@ -10834,7 +10828,7 @@ def start_arriva_bg_worker():
 
 
 def background_map_worker():
-    global TRACKED_SPZS, WORKER_START_TIME, LATEST_ARRIVA_DATA, _bg_flush_in_progress, _notif_check_in_progress
+    global TRACKED_SPZS, WORKER_START_TIME, LATEST_ARRIVA_DATA, LIVE_BUSES_DATA, _bg_flush_in_progress, _notif_check_in_progress
     print("[MAPA] Worker startuje...", flush=True)
     WORKER_START_TIME = get_prague_time()
 
@@ -10857,6 +10851,12 @@ def background_map_worker():
         _load_depot_zones(db_client)
         _load_depot_active_sessions(db_client)
         _load_spz_settings(db_client)
+        try:
+            from cloudflare_d1 import get_d1_client as get_d1
+            for r in get_d1().execute("SELECT setting_key, setting_value FROM settings WHERE setting_key LIKE 'manual_type_%'") or []:
+                MANUAL_VEHICLE_TYPES[str(r["setting_key"])[len("manual_type_"):]] = r["setting_value"]
+        except Exception as e_mt:
+            print(f"[MAPA] Ruční typy vozidel se nepodařilo načíst: {e_mt}", flush=True)
 
         # === SPZ CACHE RESTORE: Obnov SPZ z predchoziho behu (zachrani data po restartu/deployi) ===
         try:
@@ -10898,6 +10898,9 @@ def background_map_worker():
                 bid = row.get("bus_id")
                 spz = row.get("spz")
                 
+                if str(bid or "").startswith("-"):
+                    continue  # dočasné ID cizího spoje, po restartu patří jinému vozu
+
                 # Uloz admin verified do pameti natrvalo (POUZE platné SPZ!)
                 if row.get("admin_verified") and bid and spz:
                     spz_str = str(spz).strip()
@@ -11258,7 +11261,7 @@ def background_map_worker():
             # === 2. PÁROVÁNÍ SPZ A ŽIVOTNÍ CYKLUS (BusFusionEngine) ===
             merged_vehicles = FUSION_ENGINE.merge_sources(
                 data_inflow if isinstance(data_inflow, list) else [],
-                data_arriva,
+                data_arriva + list(LATEST_ARRIVA_FOREIGN),
                 admin_locks=ADMIN_SPZ_LOCKS,
                 source_mode=POSITION_SOURCE_MODE
             )
@@ -11319,8 +11322,10 @@ def background_map_worker():
                     c = GLOBAL_BUS_CACHE[bid]
 
                 # Potvrzený živý signál z telemetrie pro tento vůz
-                c["last_seen"] = now
-                c["last_seen_epoch"] = now.timestamp()
+                if status != "PARKED":
+                    c["last_seen"] = now
+                    c["last_seen_epoch"] = now.timestamp()
+                    c["last_inflow_seen"] = now
 
                 # Telemetrie pohybu a azimutu
                 if "last_moved_lat" not in c or "last_moved_lng" not in c or "last_moved_epoch" not in c:
@@ -11364,7 +11369,9 @@ def background_map_worker():
                 c["lng"] = lng
                 c["raw_delay"] = delay
                 c["final_delay_display"] = delay
-                if vehicle_type and is_valid_vehicle_type(vehicle_type):
+                if bid in MANUAL_VEHICLE_TYPES:
+                    c["vehicle_type"] = f"{MANUAL_VEHICLE_TYPES[bid]} *"
+                elif not c.get("vehicle_type") and is_valid_vehicle_type(vehicle_type):
                     c["vehicle_type"] = vehicle_type
 
                 # ── DETEKCE ZMĚNY LINKY, DESTINACE A SPOJE ──
@@ -11910,8 +11917,10 @@ def background_map_worker():
                 if c.get("admin_status_override"):
                     c["status"] = c["admin_status_override"]
 
-                if GTFS_LOADED and "nearest_stop" not in c:
-                    c["nearest_stop"] = _nearest_stop_name(lat, lng, 500)
+                ns_pos = (round(lat, 3), round(lng, 3))
+                if GTFS_LOADED and c.get("_ns_pos") != ns_pos:
+                    c["_ns_pos"] = ns_pos
+                    c["nearest_stop"] = _nearest_stop_name(lat, lng, 250)
 
                 new_live_data.append({
                     "id": bid,
@@ -11955,6 +11964,7 @@ def background_map_worker():
                     "nearest_stop": c.get("nearest_stop"),
                     "last_stop_name": c.get("last_stop_name", ""),
                     "vehicle_type": sanitize_vehicle_type(c.get("vehicle_type")),
+                    "fleet_number": c.get("fleet_number"),
                     "is_withdrawn": bool(c.get("is_withdrawn")),
                     "is_offline": bool(c.get("is_offline")),
                     "offline_since_time": c.get("offline_since_time"),
@@ -11973,8 +11983,24 @@ def background_map_worker():
             # Pojistka: Žádný autobus z GLOBAL_BUS_CACHE nesmí z mapy zmizet!
             # Pokud chybí v merged_vehicles, zachováme ho na poslední známé pozici jako offline bg-lastpos
             merged_ids = {str(v.get("pvvd_id")) for v in merged_vehicles}
+            merged_spz = {normalize_spz_key(v.get("spz")) for v in merged_vehicles}
+            prev_live = {b["id"]: b for b in LIVE_BUSES_DATA if str(b["id"]).startswith("-")}
             for bid_cached, c_cached in list(GLOBAL_BUS_CACHE.items()):
                 if bid_cached in merged_ids:
+                    continue
+                if str(bid_cached).startswith("-"):
+                    # Cizí vůz odjel z dosahu PVVD: minutu podržet (chvilkový výpadek), pak z mapy zmizí beze stopy
+                    if bid_cached in prev_live and (pvvd_feed_degraded or pvvd_outage or now.timestamp() - c_cached.get("last_seen_epoch", 0) < 60):
+                        new_live_data.append(prev_live[bid_cached])
+                    elif not (pvvd_feed_degraded or pvvd_outage):
+                        drop_temporary_vehicle(bid_cached)
+                    continue
+                if POSITION_SOURCE_MODE == "pvvd" and not pvvd_outage and (
+                        normalize_spz_key(c_cached.get("spz")) in merged_spz - {""}
+                        or (now.timestamp() - (c_cached.get("parked_since") or now.timestamp()) > 86400
+                            and not _check_depot_zones(c_cached.get("lat"), c_cached.get("lng"))[0])):
+                    # Stejná SPZ už je na mapě pod jiným ID, nebo vůz >24 h nikdo neviděl mimo vozovnu
+                    GLOBAL_BUS_CACHE.pop(bid_cached, None)
                     continue
                 if is_train_vehicle(bid_cached, c_cached.get("line")) or c_cached.get("is_train"):
                     continue
@@ -12222,8 +12248,17 @@ def background_map_worker():
                 })
 
             # Živé vlaky z PVVD (vlaky NIKDY nemají SPZ ani offline stav)
+            current_train_ids = {str(t.get("id", "0")) for t in train_inflow}
+            for t_old in [k for k in TRAIN_LAST_MOVE if k not in current_train_ids]:
+                TRAIN_LAST_MOVE.pop(t_old, None)
             for t in train_inflow:
                 t_id = str(t.get("id", "0"))
+                # Vlak, který v PVVD zůstal viset na stejném místě (dojel do cíle / opustil kraj), na mapu nepatří
+                t_pos = (round(float(t.get("lat") or 0), 3), round(float(t.get("lng") or 0), 3))
+                if TRAIN_LAST_MOVE.get(t_id, (None,))[0] != t_pos:
+                    TRAIN_LAST_MOVE[t_id] = (t_pos, now.timestamp())
+                elif now.timestamp() - TRAIN_LAST_MOVE[t_id][1] > TRAIN_STUCK_SEC:
+                    continue
                 t_line = str(t.get("text") or t.get("line") or "").strip() or "Vlak"
                 t_dest = str(t.get("finalStopName") or "").strip() or "Vlak"
                 t_lat = float(t.get("lat") or 0)
@@ -12281,7 +12316,7 @@ def background_map_worker():
                     "spz_inherited": False
                 })
 
-            global LIVE_BUSES_DATA, _last_spz_auto_refresh
+            global _last_spz_auto_refresh
             LIVE_BUSES_DATA = new_live_data
 
             # ── Auto-refresh SPZ (kazdych SPZ_AUTO_REFRESH_MIN minut) ─────────
@@ -12392,7 +12427,7 @@ def background_map_worker():
                                 print(f"[SPZ CACHE] Chyba pri zapisu do Supabase (lokální kopie OK): {e_flush}", flush=True)
 
                         try:
-                            FUSION_ENGINE.save_state(db_client=dbc, force_db=True)
+                            FUSION_ENGINE.save_state(db_client=dbc)
                         except Exception:
                             pass
 
@@ -12513,7 +12548,7 @@ def _build_notification_message(rule, trigger_name, bus_data, context_text=""):
         "trip_change": "\U0001f500 Autobus p\u0159epnul linkospoj",
         "started_moving": "\u25b6\ufe0f Autobus se dal do pohybu",
         "delay_threshold": "\u23f3 Zpo\u017ed\u011bn\u00ed p\u0159es\u00e1hlo nastaven\u00fd limit",
-        "delay_change": "\ud83d\udcc8 Do\u0161lo ke skokov\u00e9 zm\u011bn\u011b zpo\u017ed\u011bn\u00ed",
+        "delay_change": "\U0001f4c8 Do\u0161lo ke skokov\u00e9 zm\u011bn\u011b zpo\u017ed\u011bn\u00ed",
         "bug_error": "\u26a0\ufe0f Sledovan\u00fd autobus ztratil spolehlivou polohu (stav BUG).\nPravidlo bylo **automaticky smaz\u00e1no**. Vytvo\u0159te si pros\u00edm nov\u00e9 upozorn\u011bn\u00ed.",
     }
     trigger_title = trigger_labels.get(trigger_key_base, f"🔔 Upozornění: {trigger_name}")
@@ -12583,6 +12618,17 @@ def _build_notification_message(rule, trigger_name, bus_data, context_text=""):
     dm_text += f"\nℹ️ Proč mi chodí upozornění?: {base_url}/proc-notifikace"
     return embed, dm_text
 
+
+_NOTIF_STOP_COORDS = {}  # název zastávky z pravidla -> odpovídající GTFS zastávky
+
+def _stop_names_match(norm_target, target_tokens, cand_norm, cand_tokens):
+    """Stejná zastávka? Společné samotné město nestačí ('Plzeň, CAN' není 'Plzeň, Bory')."""
+    if not norm_target or not cand_norm:
+        return False
+    if norm_target in cand_norm or cand_norm in norm_target:
+        return True
+    return bool(target_tokens and cand_tokens and (
+        target_tokens <= cand_tokens or len(target_tokens & cand_tokens) >= max(2, len(target_tokens) - 1)))
 
 _CACHED_NOTIF_RULES = []
 _CACHED_NOTIF_RULES_TS = 0
@@ -12765,6 +12811,7 @@ def _check_and_fire_notifications(db_client, bus_cache):
                 matched.append(b_item)
 
         if matched:
+            matched.sort(key=lambda b: bool(b.get("is_offline")))  # živý vůz má přednost před poslední známou polohou
             active = [b for b in matched if "BUG" not in str(b.get("status", "")).upper() and "ODSTAVEN" not in str(b.get("status", "")).upper()]
             bus_data = active[0] if active else matched[0]
 
@@ -12903,7 +12950,6 @@ def _check_and_fire_notifications(db_client, bus_cache):
             b_speed = 0.0
 
         now_stopped = (
-            b_speed < 4.0 or
             now_in_depot or
             "stojí" in status_text.lower() or
             "stoji" in status_text.lower() or
@@ -12967,15 +13013,7 @@ def _check_and_fire_notifications(db_client, bus_cache):
                     cand_str = str(s_candidate).strip()
                     cand_norm = _norm_txt(cand_str)
                     cand_tokens = _tokenize(cand_str)
-                    if (norm_target in cand_norm) or (cand_norm in norm_target):
-                        matched_stop_name = cand_str
-                        break
-                    if target_tokens and cand_tokens and (target_tokens.issubset(cand_tokens) or cand_tokens.issubset(target_tokens) or len(target_tokens & cand_tokens) >= max(1, len(target_tokens) - 1)):
-                        matched_stop_name = cand_str
-                        break
-                    s_parts = [p.strip() for p in cand_str.split(",") if len(p.strip()) >= 3]
-                    t_parts = [p.strip() for p in str(stop_name).split(",") if len(p.strip()) >= 3]
-                    if any(_norm_txt(tp) in cand_norm for tp in t_parts if len(_norm_txt(tp)) >= 4):
+                    if _stop_names_match(norm_target, target_tokens, cand_norm, cand_tokens):
                         matched_stop_name = cand_str
                         break
             if matched_stop_name:
@@ -12988,21 +13026,15 @@ def _check_and_fire_notifications(db_client, bus_cache):
                 if b_lat and b_lon and GTFS_LOADED and GTFS_STOPS:
                     min_dist = 999999.0
                     found_stop_label = ""
-                    for st_item in GTFS_STOPS:
-                        try:
-                            st_name, st_lat, st_lon = st_item[0], float(st_item[1]), float(st_item[2])
-                            st_norm = _norm_txt(st_name)
-                            match_ok = (norm_target in st_norm) or (st_norm in norm_target)
-                            if not match_ok and target_tokens:
-                                st_tokens = _tokenize(st_name)
-                                match_ok = target_tokens.issubset(st_tokens) or (len(target_tokens & st_tokens) >= max(1, len(target_tokens) - 1))
-                            if match_ok:
-                                d_m = haversine_m(b_lat, b_lon, st_lat, st_lon)
-                                if d_m < min_dist:
-                                    min_dist = d_m
-                                    found_stop_label = st_name
-                        except Exception:
-                            continue
+                    # Zastávky odpovídající názvu se hledají jen jednou, ne při každé kontrole v celém GTFS
+                    if stop_name not in _NOTIF_STOP_COORDS:
+                        _NOTIF_STOP_COORDS[stop_name] = [
+                            s for s in GTFS_STOPS if _stop_names_match(norm_target, target_tokens, _norm_txt(s[0]), _tokenize(s[0]))]
+                    for st_name, st_lat, st_lon in _NOTIF_STOP_COORDS[stop_name]:
+                        d_m = haversine_m(b_lat, b_lon, float(st_lat), float(st_lon))
+                        if d_m < min_dist:
+                            min_dist = d_m
+                            found_stop_label = st_name
                     if min_dist <= 950.0:
                         now_near_stop = True
                         status_val = f"{status_text} ({found_stop_label or stop_name})"
@@ -13073,11 +13105,23 @@ def _check_and_fire_notifications(db_client, bus_cache):
         state["_delay_change_val"] = delay_val
         if stop_name: state[f"_stop_near:{stop_name}"] = now_near_stop
 
+        held = state.get("_held")
+        if held and not pending_events and (now - state["_lf_rule"]).total_seconds() >= 90:
+            state.pop("_held", None)
+            if (now - held[0]).total_seconds() < 300:
+                pending_events.append(held[1])
+
         # Odpálení s per-rule cooldownem (ochrana proti spamu a 5x notifikaci najednou)
         if pending_events:
+            pending_events.sort(key=lambda x: x[0], reverse=True)
             last_rule_fired = state.get("_lf_rule")
-            if not (last_rule_fired and (now - last_rule_fired).total_seconds() < 90):
-                pending_events.sort(key=lambda x: x[0], reverse=True)
+            if last_rule_fired and (now - last_rule_fired).total_seconds() < 90:
+                # V ochranné pauze událost nezahodit, odešle se po jejím skončení
+                held = state.get("_held")
+                if not held or pending_events[0][0] >= held[1][0]:
+                    state["_held"] = (now, pending_events[0])
+            else:
+                state.pop("_held", None)
                 top_prio, top_trigger, top_state, top_ctx = pending_events[0]
                 if len(pending_events) > 1:
                     extra_details = [e[3].split('|')[-1].strip() for e in pending_events[1:] if e[3]]
@@ -14209,16 +14253,38 @@ def api_admin_map_action():
     if action == "delete":
         ADMIN_DELETED_BUSES[bus_id] = c.get("line", "")
         if bus_id in DEPOT_ACTIVE_SESSIONS:
-            try:
-                get_db_client().table("depot_history").update({"left_at": datetime.now(ZoneInfo("Europe/Prague")).isoformat()}).eq("id", DEPOT_ACTIVE_SESSIONS[bus_id]["id"]).execute()
-            except: pass
-            del DEPOT_ACTIVE_SESSIONS[bus_id]
-            DEPOT_DISCORD_QUEUE.put({"type": "update_all"})
+            _depot_close(DEPOT_ACTIVE_SESSIONS[bus_id], get_prague_iso(), c)
         del GLOBAL_BUS_CACHE[bus_id]
         try:
             from main import send_log
             send_log("🗑️ Skrytí Autobusu z Mapy", f"**Administrátor:** {admin_name}\n**MAP ID:** {bus_id}\n**Linka:** {c.get('line') or '-'}", 0xef4444)
         except Exception: pass
+
+    elif action == "set_type":
+        new_type = re.sub(r'[<>"\'`&\\]', '', str(data.get("vehicle_type") or "")).strip().rstrip("*").strip()[:60]
+        reg = FUSION_ENGINE.registry_by_pvvd.get(bus_id) or {}
+        if new_type:
+            MANUAL_VEHICLE_TYPES[bus_id] = new_type
+            c["vehicle_type"] = reg["vehicle_type"] = f"{new_type} *"
+        else:
+            # Prázdný typ = zrušit ruční úpravu a znovu načíst typ z PVVD
+            MANUAL_VEHICLE_TYPES.pop(bus_id, None)
+            c["vehicle_type"] = reg["vehicle_type"] = ""
+            c["tt_last_fetch"] = None
+            queue_tt_fetch(0, bus_id, c)
+        if not bus_id.startswith("-"):  # dočasné ID cizího spoje nemá smysl ukládat
+            from cloudflare_d1 import get_d1_client as get_d1
+            key = f"manual_type_{bus_id}"
+            if new_type:
+                get_d1().execute_durable("INSERT OR REPLACE INTO settings (setting_key, setting_value) VALUES (?, ?)", [key, new_type])
+            else:
+                get_d1().execute_durable("DELETE FROM settings WHERE setting_key = ?", [key])
+        _persist_bus_admin_state(bus_id, c)
+        try:
+            from main import send_log
+            send_log("🚌 Úprava typu autobusu", f"**Administrátor:** {admin_name}\n**MAP ID:** {bus_id}\n**Typ:** {new_type or 'zpět podle PVVD'}", 0x38bdf8)
+        except Exception: pass
+        return jsonify({"status": "success", "message": f"Typ uložen: {new_type} *" if new_type else "Ruční typ zrušen, načítám z PVVD."})
 
     elif action == "edit_spz":
         new_spz = str(data.get("spz", "")).strip()
@@ -14690,7 +14756,7 @@ def api_admin_map_action():
             pass
 
         if bus_id in DEPOT_ACTIVE_SESSIONS:
-            del DEPOT_ACTIVE_SESSIONS[bus_id]
+            _depot_drop_session(DEPOT_ACTIVE_SESSIONS[bus_id])
 
         msg = f"Vůz #{bus_id}: Hard Refresh proběhl úspěšně. Všechna data byla smazána a vytváří se nový čistý záznam."
         log_automation_action("hard_refresh", bus_id, f"Admin {admin_name} provedl Hard Refresh vozu #{bus_id}", msg)
@@ -16004,12 +16070,18 @@ def api_priority_spoj(bus_id):
     return jsonify({"status": "queued", "message": "Požadavek na zjištění spoje byl zařazen do prioritní fronty"})
 
 
+_LIVE_RESP_CACHE = {}  # is_admin -> (čas, hotové JSON)
+
 @mapa_bp.route('/api/live_buses')
 def api_live_buses():
     now = get_prague_time()
     uptime = (now - WORKER_START_TIME).total_seconds() if WORKER_START_TIME else 9999
     
     is_admin, _ = _check_admin_request('admin')
+    # Stejná data nepočítat pro každého návštěvníka znovu (sekundu stará odpověď stačí)
+    cached = _LIVE_RESP_CACHE.get(is_admin)
+    if cached and time.time() - cached[0] < 1.0:
+        return Response(cached[1], mimetype="application/json", headers={"Cache-Control": "no-store"})
     buses_to_send = []
     now_ts = now.timestamp()
     for b in LIVE_BUSES_DATA:
@@ -16048,7 +16120,8 @@ def api_live_buses():
             b_copy["is_train"] = False
             if not is_admin:
                 b_copy.pop("admin_driver", None)
-        buses_to_send.append(b_copy)
+        # Prázdné hodnoty se neposílají (JS je bere stejně jako chybějící) – menší přenos na mobilu
+        buses_to_send.append({k: v for k, v in b_copy.items() if v is not None and v is not False and v != ""})
             
     resp = jsonify({
         "status": "success",
@@ -16058,6 +16131,7 @@ def api_live_buses():
         "position_source_mode": POSITION_SOURCE_MODE,
         "buses": buses_to_send,
     })
+    _LIVE_RESP_CACHE[is_admin] = (time.time(), resp.get_data())
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp.headers["Pragma"] = "no-cache"
     resp.headers["Expires"] = "0"
@@ -17667,12 +17741,14 @@ def api_depot_history():
         from local_db import local_depot_history_get
         loc_rows = local_depot_history_get(depot_name=None if is_all_depots else (resolved_name or depot_name), spz=search_q if search_q else None, limit=500, sort_desc=is_desc)
         if loc_rows:
-            seen_keys = set((str(r.get('spz')), str(r.get('arrived_at'))[:16]) for r in data)
+            seen_keys = {(str(r.get('spz')), str(r.get('arrived_at'))[:16]): r for r in data}
             for lr in loc_rows:
                 k = (str(lr.get('spz')), str(lr.get('arrived_at'))[:16])
                 if k not in seen_keys:
-                    seen_keys.add(k)
+                    seen_keys[k] = lr
                     data.append(lr)
+                elif lr.get('left_at') and not seen_keys[k].get('left_at'):
+                    seen_keys[k]['left_at'] = lr['left_at']  # odjezd ještě čeká ve frontě do D1
             data.sort(key=lambda x: str(x.get('arrived_at') or ''), reverse=is_desc)
     except Exception:
         pass
@@ -17750,12 +17826,11 @@ def api_admin_delete_depot_history():
                         local_depot_history_delete(rs["local_id"])
                     except Exception:
                         pass
-                if rs.get("id") and str(rs.get("id")).isdigit():
-                    try:
-                        from cloudflare_d1 import get_d1_client as _get_d1
-                        _get_d1().execute("DELETE FROM depot_history WHERE id = ?", [int(rs["id"])])
-                    except Exception:
-                        pass
+                try:
+                    from cloudflare_d1 import get_d1_client as _get_d1
+                    _get_d1().execute_durable("DELETE FROM depot_history WHERE bus_id = ? AND arrived_at = ?", [rs.get("bus_id"), rs.get("arrived_at")])
+                except Exception:
+                    pass
             return jsonify({"status": "success"})
 
         if rid_str.isdigit():
