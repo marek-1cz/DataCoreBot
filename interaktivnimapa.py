@@ -6942,6 +6942,7 @@ CUSTOM_ROUTES = {}
 ROUTE_STOP_OVERRIDES = {}
 DEPOT_ZONES = []  # list dict: {id, name, polygon [[lat,lng],...], color}
 DEPOT_ZONES_INITIAL_LOADED = False
+DEPOT_ZONES_FROM_DB = False  # False = jede se podle záložního souboru, tvary mohou být zastaralé
 
 _BUS_CACHE_LOCK = threading.RLock()
 _FILE_SAVE_LOCK = threading.RLock()
@@ -8362,7 +8363,7 @@ class BusFusionEngine:
                         continue  # cizí vůz odjel z dosahu PVVD, neparkuje (uklidí ho drop_finished_temporary_ids)
                     # Vůz odstavený mimo vozovnu držíme na mapě 24 hodin, ve vozovně 14 dní
                     gone_sec = now - (rec.get("parked_since") or rec.get("last_seen") or now)
-                    if gone_sec > 86400 and (gone_sec > 14 * 86400 or not _check_depot_zones(rec.get("lat"), rec.get("lng"))[0]):
+                    if gone_sec > 86400 and (gone_sec > 14 * 86400 or DEPOT_ZONES_FROM_DB and not _check_depot_zones(rec.get("lat"), rec.get("lng"))[0]):
                         old_p = self.parked_by_pvvd.pop(p_id, None)
                         if old_p and self.parked_by_spz.get(old_p.get("spz")) is old_p:
                             self.parked_by_spz.pop(old_p.get("spz"), None)
@@ -8858,13 +8859,14 @@ def _load_stop_overrides(db):
 
 def _load_depot_zones(db):
     """Nacte vozovny (depot zones) do pameti s odolnym zaloznim fallbackem."""
-    global DEPOT_ZONES, DEPOT_ZONES_INITIAL_LOADED
+    global DEPOT_ZONES, DEPOT_ZONES_INITIAL_LOADED, DEPOT_ZONES_FROM_DB
     loaded = []
     _backup_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "depot_zones_backup.json")
     if db:
         try:
-            res = db.table("depot_zones").select("*").execute()
-            for row in (res.data or []):
+            # Přímo z D1: db.table() při nedostupné D1 potichu vrátí starý záložní soubor
+            from cloudflare_d1 import get_d1_client as get_d1
+            for row in (get_d1().execute("SELECT * FROM depot_zones", essential=True) or []):
                 poly = row.get("polygon")
                 if isinstance(poly, str):
                     try:
@@ -8880,6 +8882,7 @@ def _load_depot_zones(db):
                     "color": row.get("color") or "#facc15",
                 })
             if loaded:
+                DEPOT_ZONES_FROM_DB = True
                 try:
                     with open(_backup_file, "w", encoding="utf-8") as f:
                         json.dump(loaded, f, ensure_ascii=False, indent=2)
@@ -9184,6 +9187,11 @@ def _process_depot_tracking(bus_id, c, now):
                 _depot_arrive(depot_name, bid_str, c, sw, lat, lng)
             return
         DEPOT_SWITCH_DEBOUNCE.pop(bid_str, None)
+        if not DEPOT_ZONES_FROM_DB and any(
+                haversine_m(lat, lng, p[0], p[1]) < 300 for z in DEPOT_ZONES
+                if resolve_depot_name(z["name"]) == sess["depot_name"] for p in z["polygon"]):
+            sess["was_offline"] = returned
+            return  # tvary zón nejsou ověřené z D1, těsně za hranicí odjezd nezapisovat
         out = DEPOT_LEAVE_DEBOUNCE.setdefault(bid_str, {"first_seen": now_ts, "iso": now_iso})
         if returned or now_ts - out["first_seen"] >= DEPOT_LEAVE_DEBOUNCE_SEC:
             DEPOT_LEAVE_DEBOUNCE.pop(bid_str, None)
@@ -11094,6 +11102,7 @@ def background_map_worker():
     last_spz_memory_cleanup = get_prague_time()
     last_spz_cache_flush = get_prague_time()
     last_overrides_poll = get_prague_time()
+    last_zones_try = time.time()
     last_gc_run = get_prague_time()
     last_arriva_fetch_ts = 0.0
     TRIP_COUNTER = int(time.time())
@@ -11115,6 +11124,10 @@ def background_map_worker():
 
             if db_client and ((now - last_db_cleanup).total_seconds() > 86400 or (now - last_db_cleanup).total_seconds() < 0):
                 last_db_cleanup = now
+
+            if not DEPOT_ZONES_FROM_DB and time.time() - last_zones_try > 60:
+                last_zones_try = time.time()
+                _load_depot_zones(db_client)
 
             if db_client and ((now - last_overrides_poll).total_seconds() > 300 or (now - last_overrides_poll).total_seconds() < 0):
                 last_overrides_poll = now
@@ -11985,8 +11998,7 @@ def background_map_worker():
             merged_ids = {str(v.get("pvvd_id")) for v in merged_vehicles}
             merged_spz = {normalize_spz_key(v.get("spz")) for v in merged_vehicles}
             prev_live = {b["id"]: b for b in LIVE_BUSES_DATA if str(b["id"]).startswith("-")}
-            # Od naposledy viděných: při stejné SPZ zůstane na mapě jen nejnovější záznam
-            for bid_cached, c_cached in sorted(GLOBAL_BUS_CACHE.items(), key=lambda kv: kv[1].get("parked_since") or 0, reverse=True):
+            for bid_cached, c_cached in list(GLOBAL_BUS_CACHE.items()):
                 if bid_cached in merged_ids:
                     continue
                 if str(bid_cached).startswith("-"):
@@ -11998,12 +12010,11 @@ def background_map_worker():
                     continue
                 if POSITION_SOURCE_MODE == "pvvd" and not pvvd_outage and (
                         normalize_spz_key(c_cached.get("spz")) in merged_spz - {""}
-                        or (now.timestamp() - (c_cached.get("parked_since") or now.timestamp()) > 86400
+                        or (DEPOT_ZONES_FROM_DB and now.timestamp() - (c_cached.get("parked_since") or now.timestamp()) > 86400
                             and not _check_depot_zones(c_cached.get("lat"), c_cached.get("lng"))[0])):
                     # Stejná SPZ už je na mapě pod jiným ID, nebo vůz >24 h nikdo neviděl mimo vozovnu
                     GLOBAL_BUS_CACHE.pop(bid_cached, None)
                     continue
-                merged_spz.add(normalize_spz_key(c_cached.get("spz")))
                 if is_train_vehicle(bid_cached, c_cached.get("line")) or c_cached.get("is_train"):
                     continue
                 if bid_cached in ADMIN_DELETED_BUSES:
@@ -12317,6 +12328,17 @@ def background_map_worker():
                     "parked_since": None,
                     "spz_inherited": False
                 })
+
+            # Jedna SPZ jen jednou: zmizelý vůz se skryje, když je stejná SPZ živá nebo viděná později
+            used_spz = {normalize_spz_key(b.get("spz")) for b in new_live_data if not b.get("is_offline")} - {""}
+            hidden = set()
+            for b in sorted((b for b in new_live_data if b.get("is_offline")), key=lambda b: b.get("parked_since") or 0, reverse=True):
+                k_spz = normalize_spz_key(b.get("spz"))
+                if k_spz in used_spz:
+                    hidden.add(b["id"])
+                elif k_spz:
+                    used_spz.add(k_spz)
+            new_live_data = [b for b in new_live_data if b["id"] not in hidden]
 
             global _last_spz_auto_refresh
             LIVE_BUSES_DATA = new_live_data
