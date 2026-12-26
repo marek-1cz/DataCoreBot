@@ -16,7 +16,6 @@ daily_metrics.json
 *.bak
 *_backup*
 !summary_backup.json
-!spz_cache_backup.json
 !supporters_backup.json
 !web_visits_backup.json
 !stats_backup.json

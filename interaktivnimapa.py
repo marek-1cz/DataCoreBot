@@ -8625,6 +8625,8 @@ class BusFusionEngine:
                         matched.get("score", 0) >= 110.0 and not in_depot_now
                         and self.spz_evidence(p_id, normalize_spz_key(spz), matched["a_bus"]["lat"], matched["a_bus"]["lng"], 60, 3)):
                     spz_verified = True
+                    if prev.get("locked_spz") != spz and not p_id.startswith("-"):
+                        self.last_db_save = 0  # nově ověřenou SPZ hned ulož, ať ji nevezme restart
                     prev["locked_spz"] = spz
                 else:
                     prev["spz"] = spz
@@ -8702,6 +8704,8 @@ class BusFusionEngine:
                 if p_id not in current_pvvd_ids:
                     if p_id.startswith("-"):
                         continue  # cizí vůz odjel z dosahu PVVD, neparkuje (uklidí ho drop_finished_temporary_ids)
+                    if "pvvd_id" not in rec:
+                        continue  # jen poznámka o SPZ od admina, vůz ještě nemá polohu
                     # Vůz odstavený mimo vozovnu držíme na mapě 24 hodin, ve vozovně 14 dní
                     gone_sec = now - (rec.get("parked_since") or rec.get("last_seen") or now)
                     if gone_sec > 86400 and (gone_sec > 14 * 86400 or DEPOT_ZONES_FROM_DB and not _check_depot_zones(rec.get("lat"), rec.get("lng"))[0]):
@@ -10517,6 +10521,36 @@ def _release_admin_spz(bus_id, c):
     _save_spz_settings()
 
 
+def _repair_lost_spz():
+    """Jednorázová náprava: stará říjnová záloha při každém restartu přepsala admin zámky a tím vozy připravila o SPZ."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spz_oprava.json"), encoding="utf-8") as f:
+        fix = json.load(f)
+    reg = FUSION_ENGINE.registry_by_pvvd
+    for bid, (stale, right) in fix["stare_zamky"].items():
+        if normalize_spz_key((ADMIN_SPZ_LOCKS.get(bid) or {}).get("spz")) != stale:
+            continue
+        if right:
+            meta = get_spz_metadata(right)
+            ADMIN_SPZ_LOCKS[bid] = {"spz": right, "admin_note": meta.get("note", ""), "admin_driver": meta.get("driver", ""), "is_locked_by_admin": True}
+        else:
+            ADMIN_SPZ_LOCKS.pop(bid, None)
+        for rec in (reg.get(bid), FUSION_ENGINE.parked_by_pvvd.get(bid)):
+            if rec and (right or normalize_spz_key(rec.get("spz")) == stale):
+                rec.update(spz=right or None, locked_spz=right or None, spz_verified=bool(right))
+    used = {normalize_spz_key(r.get("locked_spz") or r.get("spz")) for r in reg.values()} | {normalize_spz_key(v.get("spz")) for _, v in safe_admin_locks_items()}
+    filled = 0
+    for bid, spz in fix["doplnit"].items():
+        rec = reg.get(bid)
+        if not rec or rec.get("spz") or rec.get("locked_spz") or bid in ADMIN_SPZ_LOCKS or spz in used:
+            continue
+        for r in (rec, FUSION_ENGINE.parked_by_pvvd.get(bid)):
+            if r:
+                r.update(spz=spz, spz_verified=False)  # z historie jízd, ověří ji až Arriva
+        filled += 1
+    _save_spz_settings()
+    print(f"[SPZ-OPRAVA] Doplněno {filled} SPZ, admin zámků {len({str(k) for k, _ in safe_admin_locks_items()})}.", flush=True)
+
+
 def _release_duplicate_locks(spz, keep_bus_id):
     """Admin právě přiřadil SPZ vozu: starší zámek stejné SPZ u jiného vozu tím přestává platit."""
     key = normalize_spz_key(spz)
@@ -11538,6 +11572,10 @@ def background_map_worker():
             _purge_trains_everywhere(db_client)
             try:
                 FUSION_ENGINE.load_state(db_client=db_client)
+                try:
+                    _repair_lost_spz()
+                except Exception as e_rep:
+                    print(f"[SPZ-OPRAVA] Chyba: {e_rep}", flush=True)
                 restored_parked = 0
                 for p_id, rec in list(FUSION_ENGINE.parked_by_pvvd.items()):
                     p_id_str = str(p_id)
