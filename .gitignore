@@ -14,6 +14,7 @@ __pycache__/
 *.pyc
 daily_metrics.json
 *.bak
+# spz_cache_backup.json do gitu nepatří: stará kopie při restartu přepisovala SPZ zámky
 *_backup*
 !summary_backup.json
 !supporters_backup.json
