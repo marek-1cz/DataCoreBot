@@ -1194,9 +1194,12 @@ def _sync_web_visits_to_cloud(visits):
             if not db:
                 return
             val_json = json.dumps(visits[:1000], ensure_ascii=False)
-            res = db.table("depot_history").select("id").eq("bus_id", "SYSTEM_WEB_VISITS_BACKUP").execute()
+            from cloudflare_d1 import get_d1_client
+            if get_d1_client().is_read_blocked():
+                return  # bez čtení by to vypadalo, že záloha neexistuje, a přidal by se další řádek
+            res = db.table("depot_history").select("id").eq("bus_id", "SYSTEM_WEB_VISITS_BACKUP").limit(1).execute()
             if res.data:
-                db.table("depot_history").update({"depot_name": val_json}).eq("bus_id", "SYSTEM_WEB_VISITS_BACKUP").execute()
+                db.table("depot_history").update({"depot_name": val_json}).eq("id", res.data[0]["id"]).execute()
             else:
                 db.table("depot_history").insert({
                     "bus_id": "SYSTEM_WEB_VISITS_BACKUP",
@@ -1233,9 +1236,12 @@ def _sync_pvvd_disappearances_to_cloud(records):
             if not db:
                 return
             val_json = json.dumps(records[:500], ensure_ascii=False)
-            res = db.table("depot_history").select("id").eq("bus_id", "SYSTEM_PVVD_DISAPPEARANCES_BACKUP").execute()
+            from cloudflare_d1 import get_d1_client
+            if get_d1_client().is_read_blocked():
+                return  # bez čtení by to vypadalo, že záloha neexistuje, a přidal by se další řádek
+            res = db.table("depot_history").select("id").eq("bus_id", "SYSTEM_PVVD_DISAPPEARANCES_BACKUP").limit(1).execute()
             if res.data:
-                db.table("depot_history").update({"depot_name": val_json}).eq("bus_id", "SYSTEM_PVVD_DISAPPEARANCES_BACKUP").execute()
+                db.table("depot_history").update({"depot_name": val_json}).eq("id", res.data[0]["id"]).execute()
             else:
                 db.table("depot_history").insert({
                     "bus_id": "SYSTEM_PVVD_DISAPPEARANCES_BACKUP",

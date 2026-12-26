@@ -17564,22 +17564,41 @@ def _gtfs_trip_ends(linka, spoj, start_time):
     start = _hm_to_min(start_time)
     if not line or not spoj.isdigit() or start is None or not os.path.exists(GTFS_DB_PATH):
         return None
-    conn = None
     try:
-        conn = _gtfs_conn()
-        trips = conn.execute("SELECT t.trip_id FROM trips t JOIN routes r ON r.route_id = t.route_id "
-                             "WHERE r.route_short_name = ? AND t.spoj_cislo = ?", (line, int(spoj))).fetchall()
-        for tr in trips:
-            st = conn.execute("SELECT s.name, st.departure_time FROM stop_times st JOIN stops s ON s.stop_id = st.stop_id "
-                              "WHERE st.trip_id = ? ORDER BY st.stop_sequence", (tr["trip_id"],)).fetchall()
-            if len(st) > 1 and (_hm_to_min(st[0]["departure_time"]) or 0) - 25 <= start <= (_hm_to_min(st[-1]["departure_time"]) or 0) + 25:
-                return st[0]["name"], st[-1]["name"]
+        for first, last, dep, arr in _gtfs_ends_index().get((line, int(spoj)), ()):
+            if (_hm_to_min(dep) or 0) - 25 <= start <= (_hm_to_min(arr) or 0) + 25:
+                return first, last
     except Exception as e:
         print(f"[HISTORIE] Jízdní řád spoje {linka}/{spoj} nejde přečíst: {e}", flush=True)
-    finally:
-        if conn:
-            conn.close()
     return None
+
+
+_GTFS_ENDS = {"key": None, "map": {}}
+
+def _gtfs_ends_index():
+    """(linka, spoj) -> [(první zastávka, poslední, čas odjezdu, čas příjezdu)], načtené jednou pro celý jízdní řád."""
+    key = os.path.getmtime(GTFS_DB_PATH)
+    if _GTFS_ENDS["key"] != key:
+        conn = _gtfs_conn()
+        try:
+            names = dict(conn.execute("SELECT stop_id, name FROM stops").fetchall())
+            lines = dict(conn.execute("SELECT route_id, route_short_name FROM routes").fetchall())
+            ends = {}
+            for trip_id, stop_id, dep in conn.execute(
+                    "SELECT trip_id, stop_id, departure_time FROM stop_times ORDER BY trip_id, stop_sequence"):
+                if trip_id in ends:
+                    ends[trip_id][1] = (stop_id, dep)
+                else:
+                    ends[trip_id] = [(stop_id, dep), None]
+            out = {}
+            for trip_id, route_id, spoj in conn.execute("SELECT trip_id, route_id, spoj_cislo FROM trips"):
+                first, last = ends.get(trip_id) or (None, None)
+                if first and last:
+                    out.setdefault((lines.get(route_id), spoj), []).append((names.get(first[0]), names.get(last[0]), first[1], last[1]))
+        finally:
+            conn.close()
+        _GTFS_ENDS["map"], _GTFS_ENDS["key"] = out, key
+    return _GTFS_ENDS["map"]
 
 
 def _active_services(conn, day):
