@@ -1463,6 +1463,8 @@ function resetAllFilters() {
   filterTrips();
 }
 
+const IMPR_PILL = '<span class="status-pill delay-low" title="Starší nebo neúplný záznam"><i class="fas fa-triangle-exclamation"></i> Nepřesné</span>';
+
 function renderTrips(trips) {
   const tbody = document.getElementById('tripsTableBody');
   if (!trips || trips.length === 0) {
@@ -1491,7 +1493,9 @@ function renderTrips(trips) {
     // Status / Zpoždění
     let statusPill = '';
     let statRaw = String(t.status || '');
-    if (statRaw.includes('+') || statRaw.toLowerCase().includes('zpožd')) {
+    if (t.is_imprecise) {
+      statusPill = IMPR_PILL;
+    } else if (statRaw.includes('+') || statRaw.toLowerCase().includes('zpožd')) {
       statusPill = `<span class="status-pill delay-low"><i class="fas fa-clock"></i> ${esc(statRaw)}</span>`;
     } else if (t.end_actual) {
       statusPill = `<span class="status-pill ontime"><i class="fas fa-check-circle"></i> Na čas</span>`;
@@ -1581,7 +1585,8 @@ function renderDepots(depots) {
       dur = h > 0 ? `${h}h ${m}m (stále trvá)` : `${m} min (stále trvá)`;
     }
 
-    let statusHtml = isCurrent
+    if (d.is_imprecise) dur = '---';
+    let statusHtml = d.is_imprecise ? IMPR_PILL : isCurrent
       ? '<span class="status-pill parked"><i class="fas fa-circle" style="font-size:8px;"></i> Nyní parkuje</span>'
       : '<span class="status-pill done">Odjel</span>';
 
@@ -1590,7 +1595,7 @@ function renderDepots(depots) {
     html += `<tr>
       <td><b style="color:#ffffff;"><i class="fas fa-warehouse" style="color:var(--amber);margin-right:8px;"></i>${esc(name)}</b></td>
       <td>${arr}</td>
-      <td>${lft || '<b style="color:#34d399;">🟢 Stále ve vozovně</b>'}</td>
+      <td>${lft || (d.is_imprecise ? 'neznámo' : '<b style="color:#34d399;">🟢 Stále ve vozovně</b>')}</td>
       <td style="color:var(--cyan);font-weight:700;">${dur}</td>
       <td>${statusHtml}</td>
       <td style="text-align:right;">${mapBtn}</td>

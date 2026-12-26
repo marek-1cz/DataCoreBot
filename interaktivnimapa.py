@@ -140,6 +140,8 @@ DEPOT_CHECK_INTERVAL_SEC = 20  # jak casto kontrolovat vjezd busu do vozovny
 DEPOT_ACTIVE_SESSIONS = {}  # {spz: {"id": uuid, "depot_name": str, "arrived_at": str, "is_imprecise": bool}}
 # Debounce slovník: bus_id -> {"depot_name": ..., "first_seen": float (time.time()), "spz": ...}
 # Vůz se zapíše do depot_history AŽ tehdy, když je v polygonu nepřetržitě 2+ minuty
+DEPOT_NO_SPZ = set()  # bus_id vozů, které mají v posledních 2 dnech pobyt zapsaný bez SPZ
+TRIPS_NO_SPZ = {}  # bus_id -> [(čas, řádek bus_trips)]: jízdy čekající na zjištění SPZ
 DEPOT_DEBOUNCE: dict = {}
 DEPOT_DEBOUNCE_SEC: int = 120  # 2 minuty
 DEPOT_SWITCH_DEBOUNCE: dict = {}
@@ -7021,9 +7023,9 @@ window.updateActiveDepotPopup = function() {
                         let relArr = h.arrived_at ? getStandingTime(h.arrived_at) : '';
                         let lTime = h.left_at 
                             ? `${fmtT(h.left_at)} <span style="color:#94a3b8;font-size:10px;">(${relLeft})</span>` 
-                            : `<span style="color:#10b981;font-weight:bold;">Nyní parkuje</span> <span style="color:#38bdf8;font-size:10px;">(${relArr})</span>`;
+                            : h.is_imprecise ? '<span style="color:#94a3b8;">Neznámý</span>' : `<span style="color:#10b981;font-weight:bold;">Nyní parkuje</span> <span style="color:#38bdf8;font-size:10px;">(${relArr})</span>`;
                         let aTime = h.arrived_at ? fmtT(h.arrived_at) : 'Neznámý';
-                        let impr = h.is_imprecise ? ' <span title="Nepřesný čas (Reset mapy)" style="color:#facc15;font-size:10px;">⚠️</span>' : '';
+                        let impr = h.is_imprecise ? ' <span title="Nepřesný záznam (starší evidence)" style="color:#facc15;font-size:10px;">⚠️</span>' : '';
                         let adminDel = IS_ADMIN ? `<button onclick="deleteDepotRecord('${h.id}','${z.name}')" style="background:transparent;border:none;color:#ef4444;cursor:pointer;font-size:10px;padding:2px 4px;" title="Smazat ze záznamu">❌</button>` : '';
                         return `<tr style="border-bottom:1px solid #1e293b;">
                             <td style="padding:4px;color:#f59e0b;font-weight:bold;white-space:nowrap;">${h.spz}</td>
@@ -9428,6 +9430,22 @@ def _load_depot_zones(db):
         DEPOT_ZONES_INITIAL_LOADED = True
         print(f"[DEPOT] Nacteno {len(loaded)} vozoven.", flush=True)
 
+# Dřívější evidence vozoven a jízd byla nespolehlivá (pobyty „100 dní“, ztracené odjezdy). Starší záznamy se
+# nemažou, jen se ukazují jako nepřesné.
+HISTORY_PRECISE_SINCE = "2026-12-24T17"
+
+def is_imprecise_record(since):
+    return str(since or "").replace(" ", "T") < HISTORY_PRECISE_SINCE
+
+
+def _trip_started_iso(t):
+    """Kdy jízda začala: čas je na konci trip_id. Sloupec created_at to říct neumí (dříve čas prvního spatření vozu)."""
+    last = str(t.get("trip_id") or "").rsplit("-", 1)[-1]
+    if last.isdigit() and len(last) == 10:
+        return datetime.fromtimestamp(int(last), tz=ZoneInfo("Europe/Prague")).isoformat()
+    return str(t.get("created_at") or "")
+
+
 def _load_depot_active_sessions(db):
     """Obnoví vozy stojící ve vozovnách: pro každý vůz rozhoduje jen jeho NEJNOVĚJŠÍ záznam (D1 + lokální SQLite)."""
     since = (get_prague_time() - timedelta(days=14)).isoformat()
@@ -9435,21 +9453,26 @@ def _load_depot_active_sessions(db):
     try:
         from cloudflare_d1 import get_d1_client as get_d1
         rows.extend(get_d1().execute(
-            "SELECT id, spz, bus_id, depot_name, arrived_at, left_at FROM depot_history WHERE arrived_at > ?", [since]) or [])
+            "SELECT id, spz, bus_id, depot_name, arrived_at, left_at FROM depot_history WHERE arrived_at > ?", [since], essential=True) or [])
     except Exception as e_d1:
         print(f"[DEPOT] D1 load failed: {e_d1}", flush=True)
     try:
         from local_db import local_depot_history_get
         # Lokální řádky až za D1: při stejném čase příjezdu vyhraje lokální (odjezd může ještě čekat ve frontě)
         for r in local_depot_history_get(limit=2000):
+            if str(r.get("arrived_at") or "") <= since:
+                continue  # záloha v repozitáři má neukončené pobyty z října, ty by se „ukončily“ po 60 dnech
             r["local_id"] = r.pop("id")
             rows.append(r)
     except Exception as e_loc:
         print(f"[DEPOT] Lokální historie nedostupná: {e_loc}", flush=True)
 
     newest = {}
+    recent = (get_prague_time() - timedelta(days=2)).isoformat()
     for r in rows:
         bid, spz_val = str(r.get("bus_id") or ""), str(r.get("spz") or "").strip()
+        if spz_val == f"[ID: {bid}]" and str(r.get("arrived_at") or "") > recent:
+            DEPOT_NO_SPZ.add(bid)
         # Dočasná ID (záporná) patří jednomu spoji cizího vozu, ne vozidlu
         if not r.get("arrived_at") or spz_val == "BACKUP" or bid.startswith(("SYSTEM_", "-")):
             continue
@@ -9461,7 +9484,7 @@ def _load_depot_active_sessions(db):
         if not r.get("left_at"):
             _depot_set_session({
                 "id": r.get("id"), "local_id": r.get("local_id"),
-                "depot_name": r["depot_name"], "arrived_at": r["arrived_at"], "is_imprecise": False,
+                "depot_name": r["depot_name"], "arrived_at": r["arrived_at"], "is_imprecise": is_imprecise_record(r["arrived_at"]),
                 "spz": str(r.get("spz") or ""), "bus_id": str(r.get("bus_id") or ""),
                 "was_offline": True,
             })
@@ -9486,6 +9509,8 @@ def _depot_open(depot_name, bid_str, spz, arrived_at, c, is_offline=False):
         "is_imprecise": False, "spz": spz, "bus_id": bid_str, "was_offline": is_offline,
     }
     _depot_set_session(sess)
+    if spz == f"[ID: {bid_str}]":
+        DEPOT_NO_SPZ.add(bid_str)
     try:
         from local_db import local_depot_history_upsert
         sess["local_id"] = local_depot_history_upsert(depot_name, bid_str, spz, arrived_at)
@@ -9530,17 +9555,37 @@ def _depot_update_spz(sess, new_spz):
     if not normalize_spz_key(new_spz) or normalize_spz_key(new_spz) == normalize_spz_key(sess.get("spz")):
         return
     _depot_drop_session(sess)
+    had_spz = not str(sess.get("spz") or "").startswith("[ID:")
     sess["spz"] = new_spz
     _depot_set_session(sess)
     try:
         from local_db import local_depot_history_upsert
         if sess.get("local_id"):
             local_depot_history_upsert(sess["depot_name"], sess["bus_id"], new_spz, sess["arrived_at"], local_id=sess["local_id"])
+        if had_spz:
+            return  # střídající se SPZ by zapisovala pořád dokola; do D1 se opraví při odjezdu
         from cloudflare_d1 import get_d1_client as get_d1
         get_d1().execute_durable("UPDATE depot_history SET spz = ? WHERE bus_id = ? AND arrived_at = ?",
                                  [new_spz, sess["bus_id"], sess["arrived_at"]])
     except Exception as e_spz:
         print(f"[DEPOT] Oprava SPZ pobytu {new_spz}: {e_spz}", flush=True)
+
+def _fill_missing_spz(bid_str, spz):
+    """SPZ vozu se právě ověřila: doplní ji i k jeho pobytům a jízdám z doby, kdy ještě nebyla známá."""
+    if bid_str in DEPOT_NO_SPZ:
+        DEPOT_NO_SPZ.discard(bid_str)
+        params = [spz, bid_str, f"[ID: {bid_str}]", (get_prague_time() - timedelta(days=2)).isoformat()]
+        try:
+            from local_db import _get_local_conn
+            with _get_local_conn() as conn:
+                conn.execute("UPDATE depot_history_local SET spz = ? WHERE bus_id = ? AND spz = ? AND arrived_at > ?", params)
+                conn.commit()
+            from cloudflare_d1 import get_d1_client as get_d1
+            get_d1().execute_durable("UPDATE depot_history SET spz = ? WHERE bus_id = ? AND spz = ? AND arrived_at > ?", params)
+        except Exception as e_fill:
+            print(f"[DEPOT] Doplnění SPZ {spz}: {e_fill}", flush=True)
+    for _, row in TRIPS_NO_SPZ.pop(bid_str, []):
+        _save_trip_to_d1({**row, "spz": spz})
 
 def _point_in_polygon(lat, lng, polygon):
     """Ray-casting algoritmus: je bod (lat, lng) uvnitr polygonu?
@@ -9655,6 +9700,9 @@ def _process_depot_tracking(bus_id, c, now):
     is_offline = bool(c.get("is_offline"))
     now_ts = time.time()
     now_iso = get_prague_iso()
+
+    if norm_spz and not is_offline and c.get("spz_verified") and (bid_str in DEPOT_NO_SPZ or bid_str in TRIPS_NO_SPZ):
+        _fill_missing_spz(bid_str, spz_val)
 
     # Pobyt patří ID vozu; přes SPZ ho smí převzít jen živý vůz s ověřenou SPZ
     sess = DEPOT_ACTIVE_SESSIONS.get(bid_str)
@@ -11076,7 +11124,10 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
         return
     trip_id = c.get("trip_id")
     spz = c.get("spz")
-    if not trip_id or not spz or spz in ("Neznámá", "Neznama", "?", "", "None"):
+    b_id = str(c.get("inflow_id") or c.get("bus_id") or "")
+    no_spz = not spz or spz in ("Neznámá", "Neznama", "?", "", "None", "Aktivní hledání", "Aktivni hledani")
+    if not trip_id or (no_spz and (c.get("is_train") or not b_id or b_id.startswith("-")
+                                   or not _is_tracked_line(c.get("real_linka_spoj") or c.get("line")))):
         return
     if not c.get("actual_start_time") and not c.get("_history_written"):
         return
@@ -11118,40 +11169,48 @@ def close_active_trip(c, end_time_str=None, end_lat=None, end_lng=None, end_stop
     del_m = int(c.get("delay") or 0)
 
     # 2. Zápis do Cloudflare D1 (bus_trips) přes trvalou frontu – přežije vyčerpaný limit i výpadek
-    def _do_cloud_close(tid, t_end_val, lat_val, lng_val, stat_val):
-        try:
-            from cloudflare_d1 import get_d1_client as get_d1
-            # Denní strop pro historii jízd v D1 (lokální SQLite má vše; D1 je jen kopie)
-            _tk = datetime.now(ZoneInfo("Europe/Prague")).strftime("%Y-%m-%d")
-            _cnt = globals().setdefault("_BUS_TRIPS_D1_COUNT", {"d": _tk, "n": 0})
-            if _cnt["d"] != _tk:
-                _cnt["d"], _cnt["n"] = _tk, 0
-            if _cnt["n"] >= int(os.environ.get("D1_BUS_TRIPS_DAILY_CAP", "5000")):
-                return
-            _cnt["n"] += 1
-            _d1 = get_d1()
-            b_id = str(c.get("inflow_id") or c.get("bus_id") or "")
-            row = {
-                "trip_id": str(tid),
-                "bus_id": b_id,
-                "spz": str(spz),
-                "linka": str(f_linka),
-                "spoj": spoj_v,
-                "first_stop": str(first_s),
-                "first_stop_time": str(first_t),
-                "last_stop": str(t_stop or ""),
-                "last_stop_time": str(t_end_val or ""),
-                "end_lat": float(lat_val) if lat_val is not None else None,
-                "end_lng": float(lng_val) if lng_val is not None else None,
-                "delay_min": del_m,
-                "status": str(stat_val or "COMPLETED")
-            }
-            _d1.execute_durable(
-                f"INSERT INTO bus_trips ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
-        except Exception as e_d1_tr:
-            print(f"[D1-TRIP-CLOSE] Chyba zápisu bus_trips: {e_d1_tr}", flush=True)
+    row = {
+        "trip_id": str(trip_id),
+        "bus_id": b_id,
+        "spz": f"[ID: {b_id}]" if no_spz else str(spz),
+        "linka": str(f_linka),
+        "spoj": spoj_v,
+        "first_stop": str(first_s),
+        "first_stop_time": str(first_t),
+        "last_stop": str(t_stop or ""),
+        "last_stop_time": str(t_end or ""),
+        "end_lat": float(t_lat) if t_lat is not None else None,
+        "end_lng": float(t_lng) if t_lng is not None else None,
+        "delay_min": del_m,
+        "status": status_msg or "COMPLETED"
+    }
+    if no_spz:
+        if not re.search(r"-\d{10}$", row["trip_id"]):
+            row["trip_id"] = f"TRIP-{b_id}-L-1-{int(c.get('_trip_started_epoch') or time.time())}"
+        TRIPS_NO_SPZ.setdefault(b_id, []).append((time.time(), row))  # zapíše se, až bude SPZ známá
+    else:
+        threading.Thread(target=_save_trip_to_d1, args=(row,), daemon=True).start()
+    # Když se SPZ nezjistí ani za 3 hodiny, uloží se jízda aspoň pod ID vozu
+    for bid in [k for k, v in list(TRIPS_NO_SPZ.items()) if v and time.time() - v[0][0] > 3 * 3600]:
+        for _, old in TRIPS_NO_SPZ.pop(bid, []):
+            _save_trip_to_d1(old)
 
-    threading.Thread(target=_do_cloud_close, args=(trip_id, t_end, t_lat, t_lng, status_msg), daemon=True).start()
+
+def _save_trip_to_d1(row):
+    try:
+        from cloudflare_d1 import get_d1_client as get_d1
+        # Denní strop pro historii jízd v D1 (lokální SQLite má vše; D1 je jen kopie)
+        _tk = datetime.now(ZoneInfo("Europe/Prague")).strftime("%Y-%m-%d")
+        _cnt = globals().setdefault("_BUS_TRIPS_D1_COUNT", {"d": _tk, "n": 0})
+        if _cnt["d"] != _tk:
+            _cnt["d"], _cnt["n"] = _tk, 0
+        if _cnt["n"] >= int(os.environ.get("D1_BUS_TRIPS_DAILY_CAP", "8000")):
+            return
+        _cnt["n"] += 1
+        get_d1().execute_durable(
+            f"INSERT INTO bus_trips ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
+    except Exception as e_d1_tr:
+        print(f"[D1-TRIP-CLOSE] Chyba zápisu bus_trips: {e_d1_tr}", flush=True)
 
 
 def close_trip_on_disappear(db, c, end_time_str, end_lat=None, end_lng=None, reason="Zmizel z PVVD"):
@@ -11246,7 +11305,7 @@ def upsert_to_history(db, c):
         "last_lat": c.get("lat"),
         "last_lng": c.get("lng"),
         "status": status_to_save,
-        "created_at": c.get("created_at", now_prague).isoformat() if hasattr(c.get("created_at"), 'isoformat') else str(c.get("created_at") or now_prague.isoformat()),
+        "created_at": now_prague.isoformat(),  # platí první zápis jízdy, další ho nepřepisují
         "updated_at": now_prague.isoformat(),
     }
 
@@ -16347,6 +16406,7 @@ def api_historie_records():
 
     for r in records_out:
         r.pop("_clean_spz", None)
+        r["is_imprecise"] = is_imprecise_record(r.get("arrived_at"))
 
     _HISTORIE_RECORDS_CACHE["ts"] = now_t
     _HISTORIE_RECORDS_CACHE["data"] = records_out
@@ -16427,7 +16487,7 @@ def api_historie_vehicles():
         from cloudflare_d1 import get_d1_client as _get_d1
         _d1 = _get_d1()
         if not _d1.is_read_blocked():
-            d1_trips_raw = _d1.execute("SELECT * FROM bus_trips ORDER BY created_at DESC LIMIT 500")
+            d1_trips_raw = _d1.execute("SELECT * FROM bus_trips ORDER BY rowid DESC LIMIT 500")
             for t in (d1_trips_raw or []):
                 all_recent_trips.append({
                     "trip_id": t.get("trip_id"),
@@ -16450,8 +16510,15 @@ def api_historie_vehicles():
         except Exception as e_h:
             print(f"[API HISTORIE VEHICLES ERROR] {e_h}", flush=True)
 
+    all_recent_trips.sort(key=_trip_started_iso, reverse=True)
     seen_v_trips = set()
     for row in all_recent_trips:
+        # Časy jízdy jsou jen HH:MM, bez data by se zobrazily jako dnešní
+        started = _trip_started_iso(row)
+        start_t, end_t = ((started[:11] + str(row[k])[:5] + ":00") if started and ":" in str(row.get(k) or "") else None
+                          for k in ("start_actual", "end_actual"))
+        if start_t and end_t and end_t < start_t:  # jízda přes půlnoc
+            end_t = (datetime.fromisoformat(end_t) + timedelta(days=1)).isoformat()
         s = str(row.get("spz") or "").strip()
         if not s or s in _skip_spz or s.startswith("[ID:"):
             continue
@@ -16465,7 +16532,7 @@ def api_historie_vehicles():
                 "operator": "Arriva",
                 "line": str(row.get("linka") or ""),
                 "dest": "",
-                "last_seen": row.get("end_actual") or row.get("start_actual") or row.get("created_at"),
+                "last_seen": end_t or start_t or started,
                 "status": "off",
                 "depot": "",
                 "trips": []
@@ -16492,8 +16559,8 @@ def api_historie_vehicles():
                 "spoj": str(row.get("spoj_num") or (row.get("linka").split("/")[1].strip() if "/" in str(row.get("linka") or "") else "")),
                 "origin": ends[0] if ends else row.get("origin") or "",
                 "dest": ends[1] if ends else dest or stat,
-                "from": row.get("start_actual") or row.get("created_at"),
-                "to": row.get("end_actual") or None,
+                "from": start_t or started,
+                "to": end_t,
                 "end_lat": row.get("end_lat") or row.get("last_lat"),
                 "end_lng": row.get("end_lng") or row.get("last_lng"),
                 "end_stop": row.get("end_stop") or dest,
@@ -17686,7 +17753,7 @@ def api_history_spz(spz):
                 q_where += " OR bus_id = ?"
                 q_params.append(str(bid_cand))
 
-            d1_trips_raw = _d1.execute(f"SELECT * FROM bus_trips WHERE {q_where} ORDER BY created_at DESC LIMIT 1000", q_params)
+            d1_trips_raw = _d1.vehicle_trips(clean_no_space)
             for t in (d1_trips_raw or []):
                 d1_trips.append({
                     "trip_id": t.get("trip_id"),
@@ -17825,6 +17892,9 @@ def api_history_spz(spz):
                 return val
         return 0.0
 
+    for t in raw_candidates:
+        t["created_at"] = _trip_started_iso(t)
+
     # Smart collapsing: odstraní duplicity a spojí identické/přečíslované jízdy
     merged_trips = []
     for t in raw_candidates:
@@ -17937,6 +18007,8 @@ def api_history_spz(spz):
             break
 
     merged_depots.sort(key=lambda x: str(x.get("arrived_at") or ""), reverse=True)
+    for d in merged_depots:
+        d["is_imprecise"] = is_imprecise_record(d.get("arrived_at"))
 
     # Metadata vozidla
     mem_obj = {}
@@ -17961,6 +18033,10 @@ def api_history_spz(spz):
         ends = _gtfs_trip_ends(t.get("linka"), t.get("spoj_num"), t.get("start_scheduled") or t.get("start_actual"))
         if ends:
             t["origin"], t["destination"] = ends
+        # Nedokončená (starší než 6 h) nebo minutová jízda je pozůstatek restartu či krátkého výpadku signálu
+        age_h = (time.time() - _get_trip_epoch(t)) / 3600
+        t["is_imprecise"] = bool(is_imprecise_record(t.get("created_at")) or (not t.get("end_actual") and age_h > 6)
+                                 or (t.get("end_actual") and t.get("end_actual") == t.get("start_actual")))
         for k in ("origin", "destination", "end_stop"):
             t[k] = re.sub(r"\s*,[\s,]*", ", ", clean_stop_name(str(t.get(k) or "").split(" (konec:")[0]))
 
@@ -18399,6 +18475,8 @@ def api_depot_history():
             if not row.get("left_at") and r_canon:
                 seen_active_keys.add(r_canon)
             merged.append(row)
+    for row in merged:
+        row["is_imprecise"] = is_imprecise_record(row.get("arrived_at"))
 
     return jsonify({"status": "success", "data": merged})
 

@@ -45,7 +45,7 @@ import logging
 import io
 from werkzeug.exceptions import HTTPException
 
-from interaktivnimapa import mapa_bp, start_map_background_task, reload_gtfs, DEPOT_DISCORD_QUEUE, DEPOT_ZONES
+from interaktivnimapa import mapa_bp, start_map_background_task, reload_gtfs, is_imprecise_record, DEPOT_DISCORD_QUEUE, DEPOT_ZONES
 
 try:
     from html_templates import *
@@ -2850,53 +2850,8 @@ def _send_admin_quota_email(subject: str, body_text: str):
         return False
 
 
-def _send_status_limited_notice(stats: dict = None):
-    """Odešle do Discord kanálu 🛜・status oznámení o dočasném omezeném režimu."""
-    async def _post():
-        if not bot.is_ready():
-            return
-        ch = discord.utils.get(bot.get_all_channels(), name="🛜・status")
-        if not ch:
-            ch = discord.utils.get(bot.get_all_channels(), name="status")
-        if not ch:
-            for g in bot.guilds:
-                for tc in g.text_channels:
-                    if "status" in tc.name.lower():
-                        ch = tc
-                        break
-                if ch:
-                    break
-        if not ch:
-            return
-        desc = (
-            "Databáze Cloudflare D1 se přiblížila k dennímu limitu a systém dočasně přešel do "
-            "**úsporného nouzového režimu**, aby nedošlo k výpadku přihlášení ani mapy.\n\n"
-            "**Co funguje normálně:**\n"
-            "• Přihlašování, účty, Launcher a ověřování\n"
-            "• Základní živá mapa vozidel\n\n"
-            "**Dočasně pozastaveno do půlnoci UTC (00:00 UTC):**\n"
-            "• Statistiky linek a zastávek, logy stahování, doplňková historie vozoven/spojů a návštěvy\n\n"
-            "Jakmile se denní kvóta o půlnoci UTC obnoví, vše se automaticky vrátí do plného provozu."
-        )
-        embed = discord.Embed(
-            title="⚠️ Systém dočasně v omezeném režimu",
-            description=desc,
-            color=0xdc2626,
-            timestamp=get_prague_time(),
-        )
-        embed.set_footer(text="Ochrana kvóty databáze • Automatické hlášení")
-        await ch.send(embed=embed)
-
-    try:
-        b_loop = get_bot_loop()
-        if bot.is_ready() and b_loop and b_loop.is_running():
-            asyncio.run_coroutine_threadsafe(_post(), b_loop)
-    except Exception as e_st:
-        print(f"[D1 STATUS NOTICE ERR] {e_st}", flush=True)
-
-
 def send_d1_quota_alert(tier: int, title: str, description: str, stats: dict = None):
-    """Vícekanálový alert při blížícím se vyčerpání Cloudflare D1 kvóty (Tier 1 = log + DM, Tier 2 = log + status + DM + email)."""
+    """Vícekanálový alert při blížícím se vyčerpání Cloudflare D1 kvóty (Tier 1 = log + DM, Tier 2 = log + DM + email). Do veřejného kanálu status se neposílá."""
     color = 0xf59e0b if tier == 1 else 0xdc2626
     print(f"[D1 QUOTA ALERT tier={tier}] {title} | {description}", flush=True)
 
@@ -2910,13 +2865,12 @@ def send_d1_quota_alert(tier: int, title: str, description: str, stats: dict = N
             b_loop = get_bot_loop()
             if bot.is_ready() and b_loop and b_loop.is_running():
                 if tier >= 2:
-                    _send_status_limited_notice(stats=stats)
                     dm_title = "🚨 LIMIT D1 — ÚSPORNÝ NOUZOVÝ REŽIM"
                     dm_desc = (
                         f"⚠️ **OKAMŽITÁ POZORNOST:** Cloudflare D1 kvóta dosáhla ochranného limitu a zapnul se **úsporný nouzový režim**!\n\n"
                         f"{description}\n\n"
                         f"Systém automaticky zastavil nekritické zápisy (`bus_trips`, `depot_history`, statistiky, logy) a nechal běžet jen **základní účty a mapu**. "
-                        f"Byl také informován kanál `#🛜・status` a odeslán záložní e-mail."
+                        f"Byl také odeslán záložní e-mail."
                     )
                 else:
                     dm_title = "⚠️ LIMIT D1 (60 %+) — ZPOMALENÍ PROVOZU"
@@ -2949,8 +2903,7 @@ def send_d1_quota_alert(tier: int, title: str, description: str, stats: dict = N
             f"POZOR — DataCoreBot přepnul databázi Cloudflare D1 do ÚSPORNÉHO NOUZOVÉHO REŽIMU.\n\n"
             f"{description}\n\n"
             f"Co zůstalo zapnuté: pouze základní účty/přihlašování a základní mapa.\n"
-            f"Dočasně vypnuto do 00:00 UTC: statistiky, logy stahování, historie vozoven/spojů a doplňkové zápisy.\n"
-            f"Status byl oznámen i na Discordu v kanálu 🛜・status."
+            f"Dočasně vypnuto do 00:00 UTC: statistiky, logy stahování, historie vozoven/spojů a doplňkové zápisy."
         )
         _send_admin_quota_email("[KRITICKÉ] DataCoreBot D1 — zapnut úsporný režim", email_body)
 
@@ -13840,7 +13793,7 @@ async def update_depot_discord_messages():
         loc_rows = local_depot_history_get(limit=300)
         for r in (loc_rows or []):
             dname = r.get("depot_name")
-            if dname:
+            if dname and not is_imprecise_record(r.get("arrived_at")):
                 existing_list = batch_records_by_depot.setdefault(dname, [])
                 if len(existing_list) < 50:
                     existing_list.append(r)

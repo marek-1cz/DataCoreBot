@@ -343,6 +343,7 @@ html.lite .acard,html.lite .dcard,html.lite .tile,html.lite .rows>*,html.lite .a
   .tile .num{font-size:1.5rem}
   .tile small{font-size:0.75rem}
 }
+.badge-sp.impr{background:rgba(255,201,51,.15);color:#ffc933;font-size:.72rem;white-space:nowrap}
 .badge-sp{padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.1);color:#e2e8f0;font-weight:600;font-size:.8rem}
 .trip-times{font-size:.88rem;color:#cbd5e1}
 .trip-times b{color:#fff}
@@ -845,6 +846,7 @@ const EU=(()=>{
   for(let i=0;i<12;i++){const a=i*Math.PI/6;s+=star(12+8.4*Math.sin(a),12-8.4*Math.cos(a),2.2,.95)}
   return s+'</svg>';
 })();
+const IMPR='<span class="badge-sp impr" title="Starší záznam z doby, kdy evidence nebyla spolehlivá">⚠️ nepřesné</span>';
 const plate=(spz,lg)=>{
   const clean=String(spz||'').trim().replace(/\s+/g,'').toUpperCase();
   let inner='';
@@ -893,7 +895,7 @@ function build(raw){
   const now=Date.now();
   const recs=(raw.records||[]).filter(x=>x&&x.spz&&String(x.spz).toUpperCase()!=='BACKUP').map(x=>{
     const arr=parseT(x.arrived_at),left=parseT(x.left_at);
-    return{spz:String(x.spz).trim(),depot:x.depot_name||x.depot||'–',arr,left,active:!left,dur:arr==null?null:(left||now)-arr,vzor:!!x.vzor};
+    return{spz:String(x.spz).trim(),depot:x.depot_name||x.depot||'–',arr,left,active:!left&&!x.is_imprecise,dur:arr==null||x.is_imprecise?null:(left||now)-arr,impr:!!x.is_imprecise,vzor:!!x.vzor};
   }).filter(x=>x.arr!=null);
   const act=new Map();recs.forEach(x=>{if(x.active&&(!act.has(x.spz)||act.get(x.spz).arr<x.arr))act.set(x.spz,x)});
   const map=new Map();
@@ -1075,8 +1077,8 @@ function renderE(){
     '<div class="cell c-spz" role="cell">'+plate(x.spz)+vz(x)+'</div>'+
     '<div class="cell c-dep" role="cell"><button class="xl" type="button" data-depot-go="'+esc(x.depot)+'" title="Filtrovat evidenci na tuto vozovnu"><span class="dot" style="background:'+dc+';color:'+dc+'"></span>'+esc(x.depot)+'</button></div>'+
     '<div class="cell c-arr" role="cell" data-l="Přijel"><span class="t">'+dt(x.arr)+'</span></div>'+
-    '<div class="cell c-left" role="cell" data-l="Odjel">'+(x.active?'<span class="st depot">Parkuje</span>':'<span class="t">'+dt(x.left)+'</span>')+'</div>'+
-    '<div class="cell c-dur" role="cell" data-l="Doba stání"><span class="t">'+dur(x.dur)+'</span>'+(x.active?'<small>zatím</small>':'')+'</div></div>'}).join('');
+    '<div class="cell c-left" role="cell" data-l="Odjel">'+(x.active?'<span class="st depot">Parkuje</span>':'<span class="t">'+(x.left?dt(x.left):'neznámo')+'</span>')+'</div>'+
+    '<div class="cell c-dur" role="cell" data-l="Doba stání">'+(x.impr?IMPR:'<span class="t">'+dur(x.dur)+'</span>'+(x.active?'<small>zatím</small>':''))+'</div></div>'}).join('');
   $('#eMore').hidden=a.length<=shown.length;
   $('#eMore').textContent='Zobrazit dalších '+Math.min(CONFIG.pageSize,a.length-shown.length)+' z '+(a.length-shown.length);
 }
@@ -1095,9 +1097,9 @@ function renderD(){
     '<div class="dnum">'+total+'<small>'+(d.cap?'z '+d.cap+' míst':'parkuje')+'</small></div></div>'+
     (d.cap?'<div class="bar" aria-label="Obsazenost '+pct+' %"><i style="width:'+pct+'%"></i></div>':'<div style="height:14px"></div>')+
     '<h4>Aktuálně parkuje ('+park.length+')</h4>'+
-    (park.length?park.slice(0,8).map(x=>'<div class="li" data-spz="'+esc(x.spz)+'" tabindex="0"><span>'+plate(x.spz)+vz(x)+'</span><div class="meta"><b>od '+dt(x.arr)+'</b>stojí '+dur(x.dur)+'</div></div>').join('')+(park.length>8?'<div class="emp">… a dalších '+(park.length-8)+'</div>':''):'<div class="emp">Právě nikdo.</div>')+
+    (park.length?park.slice(0,8).map(x=>'<div class="li" data-spz="'+esc(x.spz)+'" tabindex="0"><span>'+plate(x.spz)+vz(x)+'</span><div class="meta"><b>od '+dt(x.arr)+'</b>'+(x.impr?IMPR:'stojí '+dur(x.dur))+'</div></div>').join('')+(park.length>8?'<div class="emp">… a dalších '+(park.length-8)+'</div>':''):'<div class="emp">Právě nikdo.</div>')+
     '<h4 class="r">Nedávné odjezdy</h4>'+
-    (gone.length?gone.map(x=>'<div class="li" data-spz="'+esc(x.spz)+'" tabindex="0"><span>'+plate(x.spz)+vz(x)+'</span><div class="meta"><b>odjel '+dt(x.left)+'</b>stál '+dur(x.dur)+'</div></div>').join(''):'<div class="emp">Žádné nedávné odjezdy.</div>')+
+    (gone.length?gone.map(x=>'<div class="li" data-spz="'+esc(x.spz)+'" tabindex="0"><span>'+plate(x.spz)+vz(x)+'</span><div class="meta"><b>odjel '+(x.left?dt(x.left):'neznámo')+'</b>'+(x.impr?IMPR:'stál '+dur(x.dur))+'</div></div>').join(''):'<div class="emp">Žádné nedávné odjezdy.</div>')+
     '<div class="dact"><button class="btnx'+(S.eDepot===d.name?' on':'')+'" type="button" data-depot="'+esc(d.name)+'">Evidence ↓</button><button class="btnx" type="button" data-vdepot="'+esc(d.name)+'">Vozidla →</button></div></article>'}).join('');
 }
 
@@ -1192,7 +1194,7 @@ let _dlgData = null;
 function renderDetailModal(v, fullData, activeTab){
   const spz = v.spz;
   const rs = S.records.filter(x=>x.spz===spz).sort((a,b)=>b.arr-a.arr);
-  const lim = Date.now()-30*864e5, r30 = rs.filter(x=>x.arr>=lim), closed = r30.filter(x=>!x.active);
+  const lim = Date.now()-30*864e5, r30 = rs.filter(x=>x.arr>=lim), closed = r30.filter(x=>!x.active&&!x.impr);
   const avg = closed.length ? closed.reduce((s,x)=>s+x.dur,0)/closed.length : null;
   const cnt = new Map(); r30.forEach(x=>cnt.set(x.depot,(cnt.get(x.depot)||0)+1));
   const fav = [...cnt].sort((a,b)=>b[1]-a[1])[0];
@@ -1274,7 +1276,7 @@ function renderDetailModal(v, fullData, activeTab){
         '</div>' +
         '<div class="trip-route"><span style="color:var(--muted);font-weight:600;">Směr linky dle JŘ:</span> <b style="color:#ffffff;">' + tDest + '</b></div>' +
         '<div class="trip-loc">📍 <b>Kde dojel:</b> <span>' + tStop + '</span> ' + mapBtn + '</div>' +
-        (t.status ? '<div style="margin-top:6px;"><span class="trip-stat">Stav: ' + esc(t.status) + '</span></div>' : '') +
+        (t.status ? '<div style="margin-top:6px;"><span class="trip-stat">Stav: ' + esc(t.status) + '</span> ' + (t.is_imprecise ? IMPR : '') + '</div>' : '') +
       '</div>';
     }).join('');
   }
@@ -1286,11 +1288,11 @@ function renderDetailModal(v, fullData, activeTab){
     depotsHtml = depots.map(d => {
       const dName = esc(d.depot_name || d.depot || 'Vozovna');
       const arrT = dt(d.arr || parseT(d.arrived_at));
-      const isAct = d.active || (!d.left && !d.left_at);
-      const leftT = isAct ? '<span class="st depot" style="display:inline-block;">🟢 Aktuálně zde stojí</span>' : ('📤 Odjezd: <b>' + dt(d.left || parseT(d.left_at)) + '</b>');
+      const isAct = d.active || (!d.left && !d.left_at && !d.is_imprecise && !d.impr);
+      const leftT = isAct ? '<span class="st depot" style="display:inline-block;">🟢 Aktuálně zde stojí</span>' : ('📤 Odjezd: <b>' + (d.left || d.left_at ? dt(d.left || parseT(d.left_at)) : 'neznámo') + '</b>');
       const durMs = d.dur || (d.arrived_at && d.left_at ? (parseT(d.left_at) - parseT(d.arrived_at)) : (d.arrived_at ? (Date.now() - parseT(d.arrived_at)) : null));
       return '<div class="trip-card">' +
-        '<div class="trip-card-head"><b style="font-size:1.05rem;color:#f8fafc;">' + dName + '</b><span>' + (isAct ? '<small style="color:var(--green)">Ve vozovně</small>' : '⏱️ Stál: <b>' + dur(durMs) + '</b>') + '</span></div>' +
+        '<div class="trip-card-head"><b style="font-size:1.05rem;color:#f8fafc;">' + dName + '</b><span>' + (d.is_imprecise || d.impr ? IMPR : isAct ? '<small style="color:var(--green)">Ve vozovně</small>' : '⏱️ Stál: <b>' + dur(durMs) + '</b>') + '</span></div>' +
         '<div style="font-size:.88rem;color:#cbd5e1;display:flex;gap:16px;flex-wrap:wrap;margin-top:4px;"><span>📥 Příjezd: <b>' + arrT + '</b></span><span>' + leftT + '</span></div>' +
       '</div>';
     }).join('');
@@ -1511,7 +1513,7 @@ function exportCSV(){
   const a=eList();if(!a.length){toast('Není co exportovat');return}
   const cell=s=>{s=String(s==null?'':s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
   const f=ms=>ms==null?'':new Intl.DateTimeFormat('cs-CZ',{timeZone:TZ,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(ms);
-  const rows=[['SPZ','Vozovna','Přijel','Odjel','Doba stání (min)']].concat(a.map(x=>[x.spz,x.depot,f(x.arr),x.active?'parkuje':f(x.left),x.dur==null?'':Math.round(x.dur/6e4)]));
+  const rows=[['SPZ','Vozovna','Přijel','Odjel','Doba stání (min)','Poznámka']].concat(a.map(x=>[x.spz,x.depot,f(x.arr),x.active?'parkuje':x.left?f(x.left):'neznámo',x.dur==null?'':Math.round(x.dur/6e4),x.impr?'nepřesné':'']));
   const blob=new Blob(['﻿'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
   const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='evidence-vozoven.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
   toast('Export připraven ('+a.length+' záznamů)');

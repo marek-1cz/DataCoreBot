@@ -130,7 +130,7 @@ def is_heavy_defer_d1_sql(sql: str) -> bool:
 
 
 def _send_budget_alert(level: str, title: str, description: str, color=0xf59e0b, tier: int = 0, stats: dict = None):
-    """Zaznamená alert o budgetu do systémového logu i na Discord (asynchronně, v Tier 2 také status + DM + email)."""
+    """Zaznamená alert o budgetu do systémového logu i na Discord (asynchronně, v Tier 2 také DM + email)."""
     import sys
     try:
         im = sys.modules.get("interaktivnimapa")
@@ -618,6 +618,7 @@ class D1Client:
     def __init__(self):
         self._lock = threading.Lock()
         self.budget = D1BudgetTracker()
+        self._trip_index = None  # (lo, hi) viz _index_bus_trips
         self._cache = {}
         self._cache_lock = threading.Lock()
         self._last_read_block_log = 0.0
@@ -1045,14 +1046,14 @@ class D1Client:
 
     def ensure_history_indexes(self):
         """Doplní chybějící indexy historie, aby čtení neprocházelo celou tabulku. Vytvoření indexu
-        stojí 1 zápis na řádek, proto jen v Tier 0 a jen když se vejde do denní rezervy."""
+        stojí 1 zápis na řádek, proto jen v Tier 0 a jen když se vejde do denní rezervy.
+        Tabulka bus_trips je na to moc velká, tu řeší _index_bus_trips."""
         wanted = {
-            "bus_trips": ("created_at", "spz", "bus_id"),
             "depot_history": ("arrived_at", "spz", "bus_id"),
         }
         self._tls.status = "failed"
         rows = self.execute(
-            "SELECT tbl_name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('bus_trips', 'depot_history')",
+            "SELECT tbl_name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'depot_history'",
             essential=True)
         if self._tls.status != "ok":
             return
@@ -1074,6 +1075,58 @@ class D1Client:
                 with self._lock:
                     self._request({"sql": f"CREATE INDEX IF NOT EXISTS idx_{tbl}_{col} ON {tbl}({col})", "params": []}, is_write=True)
                 print(f"[D1] Index {tbl}({col}): {self._tls.status}", flush=True)
+
+    def _index_bus_trips(self):
+        """Rejstřík jízd podle SPZ. Skutečný index by stál najednou víc zápisů, než je denní limit, proto se malá
+        tabulka bus_trips_spz plní po dávkách: nové jízdy hned, starší postupně z nevyužitých zápisů.
+        Hotový je úsek (lo, hi] čísel řádků, uložený v settings."""
+        def run(sql, params=(), is_write=False):
+            self._tls.status = "failed"
+            with self._lock:
+                rows = self._request({"sql": sql, "params": list(params)}, is_write=is_write)
+            if self._tls.status != "ok":
+                raise RuntimeError(f"rejstřík jízd: {sql[:50]}")
+            return rows
+
+        def add(after, upto):
+            run("INSERT OR IGNORE INTO bus_trips_spz (spz, trip_row) SELECT REPLACE(UPPER(spz), ' ', ''), rowid "
+                "FROM bus_trips WHERE rowid > ? AND rowid <= ? AND spz IS NOT NULL", (after, upto), True)
+
+        if self._trip_index is None:
+            run("CREATE TABLE IF NOT EXISTS bus_trips_spz (spz TEXT NOT NULL, trip_row INTEGER NOT NULL, "
+                "PRIMARY KEY (spz, trip_row)) WITHOUT ROWID", is_write=True)
+            saved = run("SELECT setting_value FROM settings WHERE setting_key = 'bus_trips_index'")
+            state = tuple(int(x) for x in saved[0]["setting_value"].split(",")) if saved else None
+        else:
+            state = self._trip_index
+        top = int(run("SELECT MAX(rowid) AS m FROM bus_trips")[0]["m"] or 0)
+        lo, hi = state or (top, top)
+        if top > hi:
+            add(hi, top)
+            hi = top
+        hour = datetime.now(timezone.utc).hour
+        for _ in range(5):
+            used = self.budget.get_stats().get("rows_written", 0)
+            if lo <= 0 or self.budget.get_protection_tier() > 0 or used + 2000 > 40_000 * (hour + 1) / 24:
+                break
+            add(max(lo - 2000, 0), lo)
+            lo = max(lo - 2000, 0)
+        if (lo, hi) != state:
+            run("INSERT OR REPLACE INTO settings (setting_key, setting_value) VALUES ('bus_trips_index', ?)", (f"{lo},{hi}",), True)
+            print(f"[D1] Rejstřík jízd: hotovo od řádku {lo} do {hi}.", flush=True)
+        self._trip_index = (lo, hi)
+
+    def vehicle_trips(self, spz: str) -> list:
+        """Jízdy jednoho vozu od nejnovějších, bez procházení celé tabulky."""
+        key = str(spz or "").replace(" ", "").upper()
+        same = "REPLACE(UPPER(spz), ' ', '') = ?"
+        if self._trip_index is None:  # chvíli po startu serveru
+            return self.execute(f"SELECT * FROM bus_trips WHERE rowid > (SELECT MAX(rowid) FROM bus_trips) - 3000 AND {same} "
+                                "ORDER BY rowid DESC", [key])
+        fresh = self.execute(f"SELECT * FROM bus_trips WHERE rowid > ? AND {same} ORDER BY rowid DESC", [self._trip_index[1], key])
+        return fresh + self.execute(
+            "SELECT * FROM bus_trips WHERE rowid IN (SELECT trip_row FROM bus_trips_spz WHERE spz = ? "
+            "ORDER BY trip_row DESC LIMIT 1000) ORDER BY rowid DESC", [key])
 
     def _should_drop_nonessential_write(self, table: str, is_ess: bool) -> bool:
         if is_ess:
@@ -1225,7 +1278,7 @@ class D1Client:
     def _queue_worker_loop(self):
         """Asynchronní proces na pozadí, který postupně a bezpečně odesílá dávky z d1_sync_queue do D1."""
         time.sleep(10)
-        last_index_check = 0.0
+        last_index_check = last_trip_index = 0.0
         while True:
             try:
                 tier_q = self.budget.get_protection_tier()
@@ -1233,6 +1286,12 @@ class D1Client:
                 if tier_q == 0 and time.time() - last_index_check > 86400:
                     last_index_check = time.time()
                     self.ensure_history_indexes()
+                if tier_q < 2 and time.time() - last_trip_index > 600:
+                    last_trip_index = time.time()
+                    try:
+                        self._index_bus_trips()
+                    except Exception as e_ti:
+                        print(f"[D1] {e_ti}", flush=True)
                 # Ve frontě jsou hlavně „essential“ zápisy (statistiky linek/zastávek, relace). I v Tier 2 je odesíláme,
                 # dokud není tvrdá blokace Cloudflare a nepřekročena nouzová rezerva – dřív zůstaly ve frontě navždy.
                 if not self.budget.can_write(essential=(tier_q >= 2)):
