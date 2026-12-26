@@ -1163,6 +1163,16 @@ def _save_to_gist(web_visits=None, pvvd_disappearances=None):
             print(f"[LOCAL DB] Chyba zápisu do GitHub Gist: {e}", flush=True)
         return False
 
+def _delete_backup_copies(key, keep_id):
+    """Jednorázový úklid: smaže staré kopie zálohy v D1. Řádek keep_id (právě uložená záloha) zůstává."""
+    from cloudflare_d1 import get_d1_client
+    d1 = get_d1_client()
+    cond, args = "bus_id = ? AND spz = 'BACKUP' AND id != ?", [key, keep_id]
+    info = d1.execute(f"SELECT COUNT(*) AS n, COUNT(DISTINCT depot_name) AS d FROM depot_history WHERE {cond}", args)
+    print(f"[LOCAL DB] Kopie zálohy {key}: {info}", flush=True)
+    if info and info[0]["n"] and info[0]["d"] == 1:
+        d1.execute(f"DELETE FROM depot_history WHERE {cond}", args)
+
 _last_web_visits_sync = 0.0
 
 def _sync_web_visits_to_cloud(visits):
@@ -1200,6 +1210,7 @@ def _sync_web_visits_to_cloud(visits):
             res = db.table("depot_history").select("id").eq("bus_id", "SYSTEM_WEB_VISITS_BACKUP").limit(1).execute()
             if res.data:
                 db.table("depot_history").update({"depot_name": val_json}).eq("id", res.data[0]["id"]).execute()
+                _delete_backup_copies("SYSTEM_WEB_VISITS_BACKUP", res.data[0]["id"])
             else:
                 db.table("depot_history").insert({
                     "bus_id": "SYSTEM_WEB_VISITS_BACKUP",
@@ -1242,6 +1253,7 @@ def _sync_pvvd_disappearances_to_cloud(records):
             res = db.table("depot_history").select("id").eq("bus_id", "SYSTEM_PVVD_DISAPPEARANCES_BACKUP").limit(1).execute()
             if res.data:
                 db.table("depot_history").update({"depot_name": val_json}).eq("id", res.data[0]["id"]).execute()
+                _delete_backup_copies("SYSTEM_PVVD_DISAPPEARANCES_BACKUP", res.data[0]["id"])
             else:
                 db.table("depot_history").insert({
                     "bus_id": "SYSTEM_PVVD_DISAPPEARANCES_BACKUP",
