@@ -8175,9 +8175,9 @@ class BusFusionEngine:
                 except Exception as e:
                     print(f"[WARN] Nepodařilo se načíst stav: {e}", flush=True)
 
-        # Dočasná (záporná) ID cizích spojů po restartu nic neznamenají
-        self.registry_by_pvvd = {k: v for k, v in self.registry_by_pvvd.items() if not str(k).startswith("-")}
-        self.parked_by_pvvd = {k: v for k, v in self.parked_by_pvvd.items() if not str(k).startswith("-")}
+        # Dočasná (záporná) ID cizích spojů po restartu nic neznamenají, záznam bez pvvd_id by shodil smyčku mapy
+        self.registry_by_pvvd = {k: v for k, v in self.registry_by_pvvd.items() if not str(k).startswith("-") and "pvvd_id" in v}
+        self.parked_by_pvvd = {k: v for k, v in self.parked_by_pvvd.items() if not str(k).startswith("-") and "pvvd_id" in v}
         self.parked_by_spz = {k: v for k, v in self.parked_by_spz.items() if not str((v or {}).get("pvvd_id") or "").startswith("-")}
 
         # Sanitizuj načtené typy vozidel a ujisti se, že mají offline_since_time a parked_since
