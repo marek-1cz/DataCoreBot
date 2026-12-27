@@ -11478,15 +11478,7 @@ def background_map_worker():
                     except Exception as e_jf:
                         print(f"[SPZ RESTORE] JSON záloha čtení: {e_jf}", flush=True)
 
-            # 3. Supabase fallback (pokud lokálně nic nebylo)
-            if not rows_to_restore and db_client:
-                try:
-                    cache_res = db_client.table("spz_cache").select("*").execute()
-                    rows_to_restore = cache_res.data or []
-                    print(f"[SPZ RESTORE] Obnoveno {len(rows_to_restore)} SPZ ze Supabase!", flush=True)
-                except Exception as e_sb:
-                    print(f"[SPZ RESTORE] Supabase RESTORE selhalo: {e_sb}", flush=True)
-
+            # Tabulka spz_cache se od října neplní; po restartu platí stav a zámky z D1 (FUSION_ENGINE, spz_registry)
             restored = 0
             for row in rows_to_restore:
                 bid = row.get("bus_id")
