@@ -1603,20 +1603,47 @@ body.nt-add-active #map{cursor:crosshair !important;}
 .stop-name-tip{background:rgba(8,16,30,.88);border:0;color:#fff;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;box-shadow:none;}.stop-name-tip::before{display:none;}
 #stop-info-pop .sip-line{background:#1e293b;color:#e2e8f0;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;}
 #stop-info-pop .sip-line:hover{background:var(--sc);color:#04121f;}
-#log-errors-body{max-height:160px;overflow-y:auto;padding:6px 12px;font-family:monospace;font-size:10px;color:#f87171;}
-#nt-edit-pop{position:fixed;bottom:18px;left:18px;z-index:4500;background:#1e293b;border:2px solid #f59e0b;border-radius:10px;padding:12px 14px;width:240px;box-shadow:0 8px 24px rgba(0,0,0,.7);display:none;}
-#nt-edit-pop .ntp-t{color:#f59e0b;font-weight:bold;font-size:13px;margin-bottom:8px;}
-#nt-edit-pop label{display:flex;align-items:center;gap:7px;color:#cbd5e1;font-size:12px;margin-bottom:7px;cursor:pointer;}
-#nt-edit-pop input[type=checkbox]{width:15px;height:15px;cursor:pointer;}
-#nt-edit-pop button{width:100%;padding:6px;border:none;border-radius:5px;font-size:12px;font-weight:bold;cursor:pointer;margin-top:3px;}
-#log-panel{position:fixed;bottom:18px;right:18px;z-index:4500;background:#0f172a;border:2px solid #475569;border-radius:10px;width:380px;max-width:90vw;display:none;box-shadow:0 8px 24px rgba(0,0,0,.7);}
-#log-panel .lp-h{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #334155;}
-#log-panel .lp-h span{color:#94a3b8;font-size:12px;font-weight:bold;}
-#log-panel .lp-h button{background:none;border:1px solid #475569;color:#94a3b8;border-radius:4px;font-size:10px;padding:3px 7px;cursor:pointer;margin-left:5px;}
-#log-body{max-height:240px;overflow-y:auto;padding:8px 12px;font-family:monospace;font-size:10.5px;color:#94a3b8;line-height:1.5;user-select:text !important;-webkit-user-select:text !important;}
-#log-body .lg-err{color:#f87171;}
-#log-body .lg-warn{color:#fbbf24;}
-#log-body .lg-ok{color:#34d399;}
+/* Panely nástrojů: na počítači vpravo nahoře, na mobilu list nad spodní lištou */
+.adm-panel{display:none;flex-direction:column;position:fixed;top:72px;right:70px;z-index:4600;width:320px;max-height:calc(100vh - 100px);font-family:'Segoe UI',system-ui,sans-serif;box-sizing:border-box;background:#0b1526;border:1px solid #2b4570;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.65);color:#e2e8f0;font-size:13px;overflow:hidden;}
+.adm-panel.open{display:flex;}
+.adm-panel :is(button,input,select){font-family:inherit;}
+#log-panel{width:420px;}
+.ap-h{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 14px;border-bottom:1px solid #1e3352;flex:none;}
+.ap-h i{color:#38bdf8;}
+.ap-h b{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;}
+.ap-x{width:34px;height:34px;flex:none;background:none;border:0;border-radius:50%;color:#94a3b8;font-size:15px;cursor:pointer;}
+.ap-x:hover{background:#1e293b;color:#fff;}
+.ap-b{padding:12px 14px;overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto;min-height:0;}
+.ap-f{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #1e3352;flex:none;}
+.ap-row{display:flex;gap:8px;margin-bottom:10px;}
+.ap-note{color:#94a3b8;font-size:12px;line-height:1.45;margin-bottom:10px;}
+.ap-note:empty{display:none;}
+.ap-in{width:100%;min-width:0;box-sizing:border-box;height:36px;padding:0 10px;background:#0f1f38;color:#fff;border:1px solid #2b4570;border-radius:9px;font-size:13px;}
+.ap-in:focus{outline:2px solid #38bdf8;outline-offset:-1px;}
+.ap-btn{min-height:36px;padding:0 14px;flex:1 1 auto;background:#1e3352;color:#e2e8f0;border:0;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.ap-btn:hover{background:#29456e;}
+.ap-btn.main{background:#38bdf8;color:#04121f;}
+.ap-btn.bad{background:#3b1420;color:#fda4af;}
+.ap-btn:disabled{opacity:.45;cursor:default;}
+.ap-item{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:40px;padding:6px 8px;background:none;border:0;border-bottom:1px solid #16263f;color:#e2e8f0;font-size:13px;text-align:left;cursor:pointer;}
+.ap-item:hover,.ap-item.on{background:#12233f;}
+.ap-item>span{flex:1;min-width:0;}
+.ap-item small{display:block;color:#94a3b8;font-size:11.5px;margin-top:1px;}
+.ap-item .ap-btn{flex:none;min-height:32px;padding:0 12px;font-size:12px;}
+.ap-dot{flex:none;width:22px;height:5px;border-radius:3px;}
+.ap-item>.ap-num{flex:none;width:20px;text-align:right;color:#64748b;font-size:12px;}
+#nt-edit-pop label{display:flex;align-items:center;gap:9px;min-height:32px;color:#cbd5e1;cursor:pointer;}
+#nt-edit-pop label.top{display:block;min-height:0;margin:8px 0 4px;color:#94a3b8;font-size:12px;cursor:default;}
+#nt-edit-pop input[type=checkbox]{width:18px;height:18px;flex:none;cursor:pointer;}
+.lp-tabs{display:flex;gap:6px;padding:8px 14px;overflow-x:auto;flex:none;scrollbar-width:none;border-bottom:1px solid #16263f;}
+.lp-tabs::-webkit-scrollbar{display:none;}
+.lp-tabs button{flex:none;min-height:32px;padding:0 12px;background:#12233f;color:#94a3b8;border:0;border-radius:16px;font-size:12px;font-weight:600;cursor:pointer;}
+.lp-tabs button.on{background:#38bdf8;color:#04121f;}
+.lp-tabs button.new::after{content:'';display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:#f87171;}
+.lp-text{font-family:Consolas,monospace;font-size:11.5px;color:#94a3b8;line-height:1.5;overflow-wrap:anywhere;user-select:text !important;-webkit-user-select:text !important;}
+.lp-text .lg-err{color:#f87171;}
+.lp-text .lg-warn{color:#fbbf24;}
+.lp-text .lg-ok{color:#34d399;}
 @media(max-width:768px){
   .n-title,.n-warn,.n-clock{display:none !important;}
   #top-nav .n-logo{display:none;}
@@ -1653,7 +1680,7 @@ body.nt-add-active #map{cursor:crosshair !important;}
   #hf{width:220px; padding: 10px;}
   
   /* Log and main popups - bottom sheet style */
-  #log-panel, #nt-edit-pop, #bus-detail-pop {
+  #bus-detail-pop {
     top: auto !important;
     bottom: 10px !important;
     left: 10px !important;
@@ -1666,24 +1693,6 @@ body.nt-add-active #map{cursor:crosshair !important;}
     z-index: 4600 !important;
     box-shadow: 0 -4px 20px rgba(0,0,0,0.8) !important;
   }
-  #log-body,#log-errors-body,#log-spz-body,#log-missing-body,#log-report-body,#log-approx-body{max-height:35vh;user-select:text !important;-webkit-user-select:text !important;}
-  
-  /* Top panels (lines, editors) */
-  #lines-overlay-panel, #line-editor-panel, #depot-admin-panel {
-    top: 90px !important;
-    left: 10px !important;
-    right: 10px !important;
-    width: auto !important;
-    max-height: calc(100vh - 100px) !important;
-    overflow-y: auto !important;
-    z-index: 4600 !important;
-  }
-
-  .lp-h div{gap:2px;flex-wrap:wrap;}
-  .lp-h div button{font-size:10px;padding:2px 5px;}
-  
-  #nt-add-bar{left:10px;right:10px;transform:none;flex-wrap:wrap;gap:5px;top:90px;}
-  
   /* HUD floating higher up to not collide with bottom popups */
   
 
@@ -1849,7 +1858,15 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
   .leaflet-control-zoom { display: none; }
   .leaflet-bottom { bottom: var(--bar); }
   #sw { top: 64px; left: 10px; right: 10px; width: auto; max-width: none; transform: none; animation: none; font-size: 12px; }
-  #lines-overlay-panel, #line-editor-panel, #depot-admin-panel { top: 64px !important; max-height: calc(100vh - 140px) !important; }
+  .adm-panel, #log-panel { top: auto; left: 0; right: 0; bottom: var(--bar); width: auto; max-height: 46vh; border-width: 1px 0 0; border-radius: 18px 18px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.4); font-size: 14px; }
+  .adm-panel.open { animation: sheetIn .28s cubic-bezier(.2,.8,.3,1); }
+  .ap-h { padding: 6px 6px 6px 16px; } .ap-x { width: 42px; height: 42px; } .ap-b, .ap-f, .lp-tabs { padding-left: 16px; padding-right: 16px; }
+  .ap-in { height: 44px; font-size: 16px; } .ap-btn { min-height: 44px; font-size: 14px; } .ap-item { min-height: 48px; font-size: 14px; } .ap-item .ap-btn { min-height: 38px; }
+  .lp-tabs button { min-height: 36px; font-size: 13px; } #nt-edit-pop label { min-height: 40px; }
+  body:has(.adm-panel.open) :is(#admin-screen-freeze-btn, #close-route-btn, #edit-route-btn, #hud) { display: none !important; }
+  body:has(:is(.leaflet-popup.sheet, #stop-info-pop[style*="flex"])) #admin-screen-freeze-btn { display: none !important; }
+  body #admin-toast { white-space: normal !important; width: max-content; max-width: 86vw; box-sizing: border-box; text-align: center; }
+  body:has(.adm-panel.open) #admin-toast { bottom: auto !important; top: 64px; }
   #hud { top: auto; bottom: calc(var(--bar) + 12px); left: 10px; right: auto; z-index: 4500; }
   #close-route-btn, #edit-route-btn, #save-route-btn { top: auto; bottom: calc(var(--bar) + 14px); padding: 10px 20px; font-size: 13px; z-index: 4700; }
   #close-route-btn { left: 30%; } #edit-route-btn, #save-route-btn { left: 72%; }
@@ -1895,18 +1912,18 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
   /* Jemné animace; na nízké grafice a při omezení pohybu v telefonu se vypnou */
   #stop-info-pop, #ttb, #settings-panel, .sheet .leaflet-popup-content-wrapper { animation: sheetIn .28s cubic-bezier(.2,.8,.3,1); }
   #ttm, #settings-overlay { animation: softIn .2s ease-out; }
-  #tools-wrap.open #tools-menu, #lines-overlay-panel, #hud, #spz-results:not(:empty) { animation: popIn .2s ease-out; }
+  #tools-wrap.open #tools-menu, #hud, #spz-results:not(:empty) { animation: popIn .2s ease-out; }
   .dep.in { animation: popIn .25s ease-out backwards; }
   .n-btn i, .n-btn img, .pa, .dep, .dep-jr, .dep-f, #settings-toggle-btn { transition: transform .15s ease-out, color .15s, background-color .15s; }
   .n-btn:active i, .n-btn:active img { transform: scale(.82); }
   .pa:active, .dep:active, .dep-jr:active, .dep-f:active, #settings-toggle-btn:active { transform: scale(.96); }
-  body.low-graphics :is(#stop-info-pop, #ttb, #ttm, #settings-panel, #settings-overlay, .leaflet-popup-content-wrapper, #tools-menu, #lines-overlay-panel, #hud, #spz-results, .dep) { animation: none !important; }
+  body.low-graphics :is(#stop-info-pop, #ttb, #ttm, #settings-panel, #settings-overlay, .leaflet-popup-content-wrapper, #tools-menu, .adm-panel, #hud, #spz-results, .dep) { animation: none !important; }
 }
 @keyframes sheetIn { from { transform: translateY(100%); } }
 @keyframes softIn { from { opacity: 0; } }
 @keyframes popIn { from { opacity: 0; transform: translateY(10px); } }
 @media(max-width:768px) and (prefers-reduced-motion:reduce){
-  :is(#stop-info-pop, #ttb, #ttm, #settings-panel, #settings-overlay, .leaflet-popup-content-wrapper, #tools-menu, #lines-overlay-panel, #hud, #spz-results, .dep) { animation: none !important; }
+  :is(#stop-info-pop, #ttb, #ttm, #settings-panel, #settings-overlay, .leaflet-popup-content-wrapper, #tools-menu, .adm-panel, #hud, #spz-results, .dep) { animation: none !important; }
 }
 </style>
 
@@ -1935,9 +1952,10 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
       <button class="n-btn" onclick="this.parentNode.classList.toggle('open')" title="Nástroje pro adminy"><i class="fas fa-tools"></i> <span>Nástroje</span></button>
       <div id="tools-menu">
         <button id="nt-toggle-btn" class="n-btn" onclick="toggleNT()"><i class="fas fa-map-pin"></i> Úprava zastávek (NT)</button>
-        <button id="nt-add-btn" class="n-btn" onclick="startNtAdd()"><i class="fas fa-plus"></i> Přidat zastávku</button>
+        <button class="n-btn" onclick="openStopFix({name:'',state:'new'})"><i class="fas fa-plus"></i> Přidat zastávku</button>
+        <button class="n-btn" onclick="admOpen('log-panel');setLogTab('missing')"><i class="fas fa-question-circle"></i> Neznámé zastávky</button>
         <button id="le-toggle-btn" class="n-btn" onclick="toggleLineEditor()"><i class="fas fa-edit"></i> Editor linek</button>
-        <button id="depot-toggle-btn" class="n-btn" onclick="document.getElementById('depot-admin-panel').style.display=document.getElementById('depot-admin-panel').style.display==='none'?'block':'none'"><i class="fas fa-parking"></i> Vozovny</button>
+        <button id="depot-toggle-btn" class="n-btn" onclick="admToggle('depot-admin-panel')"><i class="fas fa-parking"></i> Vozovny</button>
         <button id="log-toggle-btn" class="n-btn" onclick="toggleLogPanel()"><i class="fas fa-clipboard-list"></i> Log</button>
         <a id="notif-admin-btn" class="n-btn" href="/sprava-notifikaci" target="_blank"><i class="fas fa-bell"></i> Notifikace</a>
         <a id="dash-spz-btn" class="n-btn" href="/dashboard/interaktivni-mapa" target="_blank"><i class="fas fa-sliders-h"></i> Dashboard</a>
@@ -2211,29 +2229,28 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
       <button onclick="stopFollow()" style="color:#ef4444;">X</button>
     </div>
   </div>
-  <div id="nt-edit-pop">
-    <div class="ntp-t"><span id="ntp-mode-icon">🚏</span> <span id="ntp-name">-</span></div>
-    <div style="font-size:10px;color:#64748b;margin-bottom:8px;">Systémový název (pro vyhledávání v JŘ)</div>
-    <label style="display:block;margin-bottom:4px;font-size:11px;color:#94a3b8;">Zobrazovaný název (prázdné = použij systémový):</label>
-    <input id="ntp-dispname" type="text" placeholder="Zobrazovaný název..." style="width:100%;box-sizing:border-box;background:#0f172a;color:white;border:1px solid #334155;border-radius:4px;padding:5px 8px;font-size:12px;margin-bottom:8px;">
-    <label style="display:block;margin-bottom:4px;font-size:11px;color:#94a3b8;">Mód zastávky (Doprava):</label>
-    <select id="ntp-mode-select" style="width:100%;box-sizing:border-box;background:#0f172a;color:white;border:1px solid #334155;border-radius:4px;padding:5px 8px;font-size:12px;margin-bottom:8px;">
-      <option value="bus">🚌 Autobus</option>
-      <option value="train">🚂 Vlak</option>
-      <option value="mixed">🚌🚂 Smíšená (Bus + Vlak)</option>
-    </select>
-    <label style="margin-bottom:6px;"><input type="checkbox" id="ntp-approx"> ⚠️ Přibližná poloha</label>
-    <label style="margin-bottom:8px;"><input type="checkbox" id="ntp-substitute"> 🔀 Náhradní zastávka</label>
-    <label style="margin-bottom:8px;"><input type="checkbox" id="ntp-notfound"> ❌ Nenalezeno (error)</label>
-    <div style="margin-bottom:4px;font-size:11px;color:#94a3b8;">Linky přes zastávku:</div>
-    <div id="ntp-lines-chips" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;min-height:22px;"></div>
-    <div style="display:flex;gap:4px;margin-bottom:8px;">
-      <input id="ntp-line-add" type="text" placeholder="Přidat linku (760 nebo 490760)" style="flex:1;background:#0f172a;color:white;border:1px solid #334155;border-radius:4px;padding:5px 8px;font-size:12px;" onkeydown="if(event.key==='Enter')addLineToNtStop()">
-      <button onclick="addLineToNtStop()" style="background:#334155;color:#38bdf8;border:none;border-radius:4px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:bold;">＋</button>
+  <div id="nt-edit-pop" class="adm-panel">
+    <div class="ap-h"><span id="ntp-mode-icon">🚏</span><b id="ntp-name">-</b><button class="ap-x" onclick="admClose()" aria-label="Zavřít">✕</button></div>
+    <div class="ap-b">
+      <label class="top" for="ntp-dispname">Zobrazovaný název (prázdné = podle jízdního řádu)</label>
+      <input id="ntp-dispname" type="text" class="ap-in" placeholder="Zobrazovaný název…">
+      <label class="top" for="ntp-mode-select">Druh zastávky</label>
+      <select id="ntp-mode-select" class="ap-in">
+        <option value="bus">🚌 Autobus</option>
+        <option value="train">🚂 Vlak</option>
+        <option value="mixed">🚌🚂 Autobus i vlak</option>
+      </select>
+      <label style="margin-top:8px;"><input type="checkbox" id="ntp-approx"> Přibližná poloha</label>
+      <label><input type="checkbox" id="ntp-substitute"> Náhradní zastávka</label>
+      <label><input type="checkbox" id="ntp-notfound"> Poloha je špatně (dát mezi neznámé)</label>
+      <label class="top">Linky přes zastávku</label>
+      <div id="ntp-lines-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+      <div class="ap-row">
+        <input id="ntp-line-add" type="text" inputmode="numeric" class="ap-in" placeholder="Přidat linku, třeba 760" onkeydown="if(event.key==='Enter')addLineToNtStop()">
+        <button class="ap-btn" style="flex:none;" onclick="addLineToNtStop()">Přidat</button>
+      </div>
     </div>
-    <button onclick="saveNtFlags()" style="width:100%;background:#10b981;color:white;border:none;border-radius:5px;padding:7px;font-weight:bold;cursor:pointer;font-size:12px;margin-bottom:4px;">💾 Uložit vše</button>
-    <button onclick="deleteNtStop()" style="width:100%;background:#7f1d1d;color:#fca5a5;border:none;border-radius:5px;padding:5px;font-size:11px;cursor:pointer;margin-bottom:4px;">🗑️ Odebrat zastávku</button>
-    <button onclick="document.getElementById('nt-edit-pop').style.display='none'" style="width:100%;background:transparent;border:1px solid #334155;color:#64748b;border-radius:5px;padding:4px;font-size:11px;cursor:pointer;">Zavřít</button>
+    <div class="ap-f"><button class="ap-btn bad" onclick="deleteNtStop()">Vrátit na GTFS</button><button class="ap-btn main" onclick="saveNtFlags()">Uložit</button></div>
   </div>
   <div id="stop-info-pop">
     <div class="sip-head">
@@ -2246,73 +2263,65 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
     <div id="sip-board"></div>
     <div class="sip-foot"><span id="sip-foot-txt"></span> <span id="sip-spojenka" style="display:none">Odjezdy poskytuje <a href="https://www.spojenka.cz/" target="_blank" rel="noopener">Spojenka</a>. </span><a id="sip-idos" target="_blank" rel="noopener">Otevřít v IDOS ↗</a></div>
   </div>
-  <div id="lines-overlay-panel" style="display:none;position:fixed;top:64px;right:10px;z-index:4600;background:#0f172a;border:2px solid #38bdf8;border-radius:10px;width:290px;max-width:95vw;box-shadow:0 8px 28px rgba(0,0,0,.8);">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #1e293b;">
-      <span style="color:#38bdf8;font-weight:bold;font-size:13px;">🗺️ Zobrazit linky</span>
-      <button onclick="toggleLinesPanel()" style="background:none;border:none;color:#64748b;font-size:16px;cursor:pointer;">✕</button>
-    </div>
-    <div style="padding:10px 14px;">
-      <div style="font-size:11px;color:#64748b;margin-bottom:8px;">Zadej prefix nebo číslo linky. Prázdné = vše (pomalé!)</div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <input id="lines-filter-inp" type="text" placeholder="490, 760, 490735..." style="flex:1;background:#1e293b;color:white;border:1px solid #334155;border-radius:5px;padding:6px 9px;font-size:12px;" onkeydown="if(event.key==='Enter')loadLinesOverlay()">
-        <button onclick="loadLinesOverlay()" style="background:#38bdf8;color:#0f172a;border:none;border-radius:5px;padding:6px 12px;font-weight:bold;font-size:12px;cursor:pointer;">Zobrazit</button>
+  <div id="lines-overlay-panel" class="adm-panel">
+    <div class="ap-h"><i class="fas fa-route"></i><b>Trasa linky</b><button class="ap-x" onclick="admClose()" aria-label="Zavřít">✕</button></div>
+    <div class="ap-b">
+      <div class="ap-row">
+        <input id="lines-filter-inp" type="search" inputmode="numeric" class="ap-in" placeholder="Číslo linky, třeba 537" aria-label="Číslo linky" onkeydown="if(event.key==='Enter')loadLinesOverlay()">
+        <button class="ap-btn main" style="flex:none;" onclick="loadLinesOverlay()">Zobrazit</button>
       </div>
-      <button onclick="clearLinesOverlay()" style="width:100%;background:#334155;color:#94a3b8;border:none;border-radius:5px;padding:5px;font-size:11px;cursor:pointer;margin-bottom:8px;">Skrýt linky</button>
-      <div id="lines-status" style="font-size:11px;color:#64748b;margin-bottom:6px;"></div>
-      <div id="lines-legend" style="max-height:200px;overflow-y:auto;"></div>
+      <div id="lines-status" class="ap-note">Zadej číslo linky. Na „490“ se ukážou všechny linky, které tak začínají.</div>
+      <div id="lines-legend"></div>
+      <button id="lines-clear" class="ap-btn" style="display:none;width:100%;margin-top:10px;" onclick="clearLinesOverlay()">Smazat z mapy</button>
     </div>
   </div>
-  <div id="line-editor-panel" style="display:none;position:fixed;top:64px;right:10px;z-index:4700;background:#0f172a;border:2px solid #a855f7;border-radius:10px;width:300px;max-width:95vw;box-shadow:0 8px 28px rgba(168,85,247,.25);">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #1e293b;">
-      <span style="color:#a855f7;font-weight:bold;font-size:13px;"><i class="fas fa-edit"></i> Editor linky</span>
-      <button onclick="document.getElementById('line-editor-panel').style.display='none';lineEditorOff()" style="background:none;border:none;color:#64748b;font-size:16px;cursor:pointer;">✕</button>
-    </div>
-    <div style="padding:10px 14px;">
-      <div style="font-size:11px;color:#64748b;margin-bottom:8px;">Zadej číslo linky:</div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <input id="le-line-inp" type="text" placeholder="735, 490735..." style="flex:1;background:#1e293b;color:white;border:1px solid #334155;border-radius:5px;padding:6px 9px;font-size:12px;" onkeydown="if(event.key==='Enter')leLoadLine()">
-        <button onclick="leLoadLine()" style="background:#a855f7;color:white;border:none;border-radius:5px;padding:6px 12px;font-weight:bold;font-size:12px;cursor:pointer;">Načíst</button>
+  <div id="line-editor-panel" class="adm-panel">
+    <div class="ap-h"><i class="fas fa-edit"></i><b>Editor linky</b><button class="ap-x" onclick="admClose()" aria-label="Zavřít">✕</button></div>
+    <div class="ap-b">
+      <div class="ap-row">
+        <input id="le-line-inp" type="search" inputmode="numeric" class="ap-in" placeholder="Číslo linky, třeba 735" aria-label="Číslo linky" onkeydown="if(event.key==='Enter')leLoadLine()">
+        <button class="ap-btn main" style="flex:none;" onclick="leLoadLine()">Načíst</button>
       </div>
-      <div style="font-size:11px;color:#64748b;margin-bottom:6px;"><i class="fas fa-mouse-pointer"></i> Táhni bod · Klikni pro přidání</div>
-      <div id="le-status" style="font-size:11px;color:#64748b;margin-bottom:6px;"></div>
-      <div id="le-stops" style="max-height:260px;overflow-y:auto;"></div>
-      <div style="display:flex;gap:4px;margin-top:8px;">
-        <button onclick="leAddMode()" id="le-add-btn" style="flex:1;background:#334155;color:#a855f7;border:1px solid #a855f7;border-radius:5px;padding:5px;font-size:11px;cursor:pointer;"><i class="fas fa-plus"></i> Přidat</button>
-        <button onclick="leSave()" style="flex:1;background:#a855f7;color:white;border:none;border-radius:5px;padding:5px;font-size:11px;font-weight:bold;cursor:pointer;"><i class="fas fa-save"></i> Uložit</button>
-      </div>
+      <div id="le-status" class="ap-note">Body na mapě jde přetáhnout na správné místo.</div>
+      <div id="le-stops"></div>
     </div>
+    <div class="ap-f"><button class="ap-btn" onclick="leAddStop()">Přidat zastávku</button><button class="ap-btn main" onclick="leSave()">Uložit</button></div>
   </div>
-  <div id="log-panel">
-    <div class="lp-h">
-      <span>📋 LOG</span>
-      <div style="display:flex;gap:3px;flex-wrap:wrap;">
-        <button onclick="setLogTab('all')" id="log-tab-all" style="background:#334155;color:white;">Vše</button>
-        <button onclick="setLogTab('err')" id="log-tab-err">⚠️ Chyby</button>
-        <button onclick="setLogTab('spz')" id="log-tab-spz">🚌 SPZ</button>
-        <button onclick="setLogTab('missing')" id="log-tab-missing">📍 Chybí</button>
-        <button onclick="setLogTab('conflict')" id="log-tab-conflict">⚔️ Konflikt</button>
-        <button onclick="setLogTab('report')" id="log-tab-report">🔴 REPORT</button>
-        <button onclick="setLogTab('approx')" id="log-tab-approx">⚠️ Přibliž.</button>
-        <button onclick="setLogTab('system')" id="log-tab-system">🛠️ Systém</button>
-        <button onclick="copyLog()">Kopír.</button>
-        <button onclick="clearLog()">Smaž</button>
-        <button onclick="document.getElementById('log-panel').style.display='none'">X</button>
+  <div id="fix-panel" class="adm-panel">
+    <div class="ap-h"><i class="fas fa-map-marker-alt"></i><b id="fix-title"></b><button class="ap-x" onclick="closeStopFix()" aria-label="Zavřít">✕</button></div>
+    <div class="ap-b">
+      <div id="fix-new" class="ap-row">
+        <input id="fix-name" type="text" class="ap-in" placeholder="Název zastávky" aria-label="Název zastávky" oninput="fixButton()">
+        <select id="fix-mode" class="ap-in" style="width:130px;flex:none;" aria-label="Druh zastávky"><option value="bus">🚌 Autobus</option><option value="train">🚂 Vlak</option><option value="mixed">Obojí</option></select>
+      </div>
+      <div id="fix-info" class="ap-note"></div>
+      <div id="fix-pick">
+        <input id="fix-search" type="search" class="ap-in" placeholder="Najít zastávku podle názvu…" aria-label="Najít zastávku" oninput="fixSearch(this.value)">
+        <div id="fix-tips" style="margin-top:6px;"></div>
       </div>
     </div>
-    <div id="log-body"></div>
-    <div id="log-errors-body" style="display:none;"></div>
-    <div id="log-spz-body" style="display:none;max-height:200px;overflow-y:auto;padding:6px 12px;font-family:monospace;font-size:10.5px;color:#94a3b8;"></div>
-    <div id="log-missing-body" style="display:none;max-height:200px;overflow-y:auto;padding:6px 12px;font-size:11px;"></div>
-    <div id="log-conflict-body" style="display:none;max-height:200px;overflow-y:auto;padding:6px 12px;font-size:11px;"></div>
-    <div id="log-report-body" style="display:none;max-height:240px;overflow-y:auto;padding:6px 12px;"></div>
-    <div id="log-approx-body" style="display:none;max-height:200px;overflow-y:auto;padding:6px 12px;font-size:11px;"></div>
-    <div id="log-system-body" style="display:none;max-height:240px;overflow-y:auto;padding:6px 12px;font-family:monospace;font-size:11px;color:#94a3b8;white-space:pre-wrap;"></div>
+    <div class="ap-f"><button class="ap-btn" onclick="closeStopFix()">Zpět</button><button id="fix-save" class="ap-btn main" onclick="saveStopFix()">Uložit</button></div>
   </div>
-  <div id="nt-add-bar" style="display:none;position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:5000;background:#1e293b;border:2px solid #f59e0b;border-radius:8px;padding:8px 14px;display:none;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,.7);">
-    <span style="color:#f59e0b;font-size:12px;font-weight:bold;">🚏 Klikni na mapu kde je zastávka</span>
-    <input id="nt-add-name" type="text" placeholder="Název zastávky" style="background:#0f172a;color:white;border:1px solid #475569;border-radius:4px;padding:4px 8px;font-size:12px;width:160px;">
-    <button onclick="confirmNtAdd()" style="background:#10b981;color:white;border:none;border-radius:4px;padding:5px 10px;font-size:12px;cursor:pointer;">Přidat</button>
-    <button onclick="cancelNtAdd()" style="background:#334155;color:#94a3b8;border:none;border-radius:4px;padding:5px 10px;font-size:12px;cursor:pointer;">Zrušit</button>
+  <div id="log-panel" class="adm-panel">
+    <div class="ap-h"><i class="fas fa-clipboard-list"></i><b>Log</b><button class="ap-x" onclick="copyLog()" title="Zkopírovat tuhle záložku" aria-label="Zkopírovat"><i class="fas fa-copy"></i></button><button class="ap-x" onclick="clearLog()" title="Vymazat log" aria-label="Vymazat log"><i class="fas fa-trash"></i></button><button class="ap-x" onclick="admClose()" aria-label="Zavřít">✕</button></div>
+    <div class="lp-tabs">
+      <button onclick="setLogTab('all')" id="log-tab-all" class="on">Vše</button>
+      <button onclick="setLogTab('missing')" id="log-tab-missing">Zastávky</button>
+      <button onclick="setLogTab('spz')" id="log-tab-spz">SPZ</button>
+      <button onclick="setLogTab('conflict')" id="log-tab-conflict">Konflikty</button>
+      <button onclick="setLogTab('err')" id="log-tab-err">Chyby</button>
+      <button onclick="setLogTab('report')" id="log-tab-report">Hlášení</button>
+      <button onclick="setLogTab('system')" id="log-tab-system">Systém</button>
+    </div>
+    <div class="ap-b">
+      <div id="log-body" class="lp-text"></div>
+      <div id="log-errors-body" class="lp-text" style="display:none;"></div>
+      <div id="log-spz-body" class="lp-text" style="display:none;"></div>
+      <div id="log-missing-body" style="display:none;"></div>
+      <div id="log-conflict-body" style="display:none;"></div>
+      <div id="log-report-body" class="lp-text" style="display:none;"></div>
+      <div id="log-system-body" class="lp-text" style="display:none;"></div>
+    </div>
   </div>
 </div>
 
@@ -3505,37 +3514,62 @@ let activeRouteId=null;
 let isRefreshing=false;
 
 // === LOG ===
-let logEntries=[],logErrEntries=[],logSpzEntries=[],logMissingStops={};
+let logEntries=[],logErrEntries=[],logSpzEntries=[];
 let logCurrentTab='all';
 function _isRealSpz(s){return !!(s&&!['Neznama','Neznámá','Aktivní hledání','Aktivni hledani','?','None',''].includes(String(s).trim()));}
+// === PANELY NÁSTROJŮ === (otevřený je vždy jen jeden)
+function admClose(){
+  let p=document.querySelector('.adm-panel.open');
+  if(!p)return;
+  p.classList.remove('open');
+  if(p.id==='line-editor-panel'&&leLayer)leLayer.clearLayers();
+  if(p.id==='fix-panel')fixOff();
+  if(p.id==='depot-admin-panel'&&depotDrawMode)depotCancelDraw();
+}
+function admOpen(id){
+  let p=document.getElementById(id);
+  if(p.classList.contains('open'))return;
+  admClose();
+  if(MOBILE_MAP.matches){map.closePopup();closeStopInfo();}
+  p.classList.add('open');
+}
+function admToggle(id){document.getElementById(id).classList.contains('open')?admClose():admOpen(id);}
+// Kolik místa z mapy panel zakrývá, ať se trasa vejde do volné části
+function admPad(){
+  let p=document.querySelector('.adm-panel.open'),h=p?p.offsetHeight:0;
+  return MOBILE_MAP.matches?{paddingTopLeft:[25,70],paddingBottomRight:[25,h+85]}:{paddingTopLeft:[40,80],paddingBottomRight:[p?p.offsetWidth+100:40,40]};
+}
+function admItem(title,sub){
+  let b=document.createElement('button'),t=document.createElement('span');
+  b.className='ap-item';b.appendChild(t);t.textContent=title;
+  if(sub){let s=document.createElement('small');s.textContent=sub;t.appendChild(s);}
+  return b;
+}
+function admNote(el,txt){el.innerHTML='<div class="ap-note"></div>';el.firstChild.textContent=txt;}
+const shortLine=l=>/^[0-9]{6}$/.test(l)?String(+l.slice(3)):l;
+
 function renderConflictLog(){
   let body=document.getElementById('log-conflict-body');
   if(!body)return;
   body.innerHTML='';
   let conflicts=(lastArr||[]).filter(b=>b&&(b.spz_conflict_warn||b.admin_spz_conflict));
-  if(!conflicts.length){body.innerHTML='<div style="color:#64748b;padding:8px;">Žádné aktivní konflikty SPZ</div>';return;}
+  if(!conflicts.length){admNote(body,'Žádné konflikty SPZ.');return;}
   conflicts.forEach(b=>{
-    let div=document.createElement('div');
-    div.style.cssText='padding:6px 0;border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;gap:6px;';
-    let spzTxt=_isRealSpz(b.spz)?b.spz:'Bez SPZ';
-    div.innerHTML=`<div><b style="color:#f87171;">⚔️ ${spzTxt}</b> <span style="color:#94a3b8;">#${b.id} · L${b.line||'?'}</span><br><span style="color:#64748b;font-size:10px;">${b.destination||''}</span></div>`;
-    let btn=document.createElement('button');
-    btn.style.cssText='background:#334155;color:#38bdf8;border:none;border-radius:4px;padding:4px 8px;font-size:10px;cursor:pointer;';
-    btn.textContent='Najít';
-    btn.onclick=()=>{if(b.lat&&b.lng)zoomToSpz(b.lat,b.lng,String(b.id));};
-    div.appendChild(btn);
+    let div=admItem((_isRealSpz(b.spz)?b.spz:'Bez SPZ')+' · vůz #'+b.id,'Linka '+(b.line||'?')+(b.destination?' → '+b.destination:''));
+    div.onclick=()=>{if(b.lat&&b.lng){admClose();zoomToSpz(b.lat,b.lng,String(b.id));}};
     body.appendChild(div);
   });
 }
 function appLog(msg,level){
   level=level||'info';
+  if(logEntries.length&&logEntries[logEntries.length-1].msg===msg)return;  // stejná zpráva pořád dokola
   let t=new Date().toLocaleTimeString('cs-CZ');
   let entry={t,msg,level};
   logEntries.push(entry);if(logEntries.length>500)logEntries.shift();
   if(level==='error'||level==='warn'){
     logErrEntries.push(entry);if(logErrEntries.length>200)logErrEntries.shift();
     let btn=document.getElementById('log-tab-report');
-    if(btn&&logCurrentTab!=='report')btn.style.color='#f87171';
+    if(btn&&logCurrentTab!=='report')btn.classList.add('new');
   }
   if(logCurrentTab==='all'){
     let body=document.getElementById('log-body');
@@ -3547,14 +3581,6 @@ function appLogSpz(busId,spz,status,detail){
   let entry={t,busId,spz,status,detail};
   logSpzEntries.push(entry);if(logSpzEntries.length>200)logSpzEntries.shift();
   if(logCurrentTab==='spz')renderSpzLog();
-}
-function logMissingStop(name,mode){
-  if(!logMissingStops[name])logMissingStops[name]={count:0,last:'',mode};
-  logMissingStops[name].count++;
-  logMissingStops[name].last=new Date().toLocaleTimeString('cs-CZ');
-  let btn=document.getElementById('log-tab-missing');
-  if(btn&&logCurrentTab!=='missing')btn.style.color='#fbbf24';
-  if(logCurrentTab==='missing')renderMissingLog();
 }
 function renderSpzLog(){
   let body=document.getElementById('log-spz-body');
@@ -3568,106 +3594,119 @@ function renderSpzLog(){
     body.appendChild(line);
   });
 }
-function renderMissingLog(){
-  let body=document.getElementById('log-missing-body');
-  if(!body)return;
-  body.innerHTML='';
-  let sorted=Object.entries(logMissingStops).sort((a,b)=>b[1].count-a[1].count);
-  if(!sorted.length){body.innerHTML='<div style="color:#64748b;padding:8px;">Žádné chybějící zastávky</div>';return;}
-  sorted.forEach(([name,info])=>{
-    let div=document.createElement('div');
-    div.style.cssText='padding:6px 0;border-bottom:1px solid #1e293b;';
-    div.innerHTML=`
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-        <span style="color:#f59e0b;font-size:12px;">📍 ${name}</span>
-        <span style="color:#64748b;font-size:10px;">${info.count}× posl. ${info.last}</span>
-      </div>
-      <div style="display:flex;gap:4px;">
-        <button style="flex:1;background:#10b981;color:white;border:none;border-radius:4px;padding:3px 6px;font-size:10px;cursor:pointer;">🆕 Vytvořit novou</button>
-        <button style="flex:1;background:#334155;color:#94a3b8;border:none;border-radius:4px;padding:3px 6px;font-size:10px;cursor:pointer;">🔗 Použít existující</button>
-      </div>`;
-    let [createBtn,useBtn]=div.querySelectorAll('button');
-    createBtn.onclick=()=>{
-      // Vytvořit novou: přijmi název z JŘ přímo (bez promptu), jen klikni kde to leží
-      document.getElementById('log-panel').style.display='none';
-      _startMissingFix(name,'new');
-    };
-    useBtn.onclick=()=>{
-      document.getElementById('log-panel').style.display='none';
-      _startMissingFix(name,'existing');
-    };
-    body.appendChild(div);
+async function renderMissingLog(){
+  let body=document.getElementById('log-missing-body'),data;
+  if(!body.childElementCount)admNote(body,'Procházím jízdní řády vozů…');
+  try{data=await(await fetch('/api/admin/unknown_stops')).json();}catch(e){data={message:'Spojení se serverem se nepovedlo.'};}
+  if(data.status!=='success'){admNote(body,data.message||'Seznam se nepodařilo načíst.');return;}
+  admNote(body,data.stops.length?'U těchto zastávek systém nezná polohu, nebo ji jen odhaduje. Klepni na zastávku a ukaž, kde leží.':'Systém zná polohu všech zastávek z jízdních řádů.');
+  data.stops.forEach(s=>{
+    let where=s.lines.length?'Linka '+s.lines.map(shortLine).join(', '):'';
+    let b=admItem(_stopTxt(s.name),[{missing:'Poloha chybí',approx:'Jen odhad',wrong:'Označená jako špatná'}[s.state],where].filter(Boolean).join(' · '));
+    b.insertAdjacentHTML('afterbegin',`<i class="fas fa-map-marker-alt" style="color:${s.state==='approx'?'#fbbf24':'#f87171'};"></i>`);
+    b.insertAdjacentHTML('beforeend','<i class="fas fa-chevron-right" style="color:#475569;"></i>');
+    b.onclick=()=>openStopFix(s);
+    body.appendChild(b);
   });
 }
 
-// Vizuální režim opravy chybějící zastávky - žádné prompty, vše klikáním
-let _missingFixName='', _missingFixMode='', _missingPickLayer=null;
-function _startMissingFix(name, mode){
-  _missingFixName=name; _missingFixMode=mode;
-  if(_missingPickLayer){_missingPickLayer.clearLayers();}
-  _missingPickLayer=_missingPickLayer||L.layerGroup().addTo(map);
-  if(mode==='existing'){
-    // Zobraz GTFS zastávky v okolí jako žluté kroužky pro výběr
-    let b=map.getBounds();
-    let pad=0.25;
-    fetch(`/api/stops_near?lat=${b.getCenter().lat}&lng=${b.getCenter().lng}&radius_m=5000`)
-      .then(r=>r.json()).then(data=>{
-        if(data.status!=='success'){showAdminToast(data.message||'Přibliž mapu k oblasti linky',false);return;}
-        _missingPickLayer.clearLayers();
-        data.stops.forEach(s=>{
-          let m=L.circleMarker([s.lat,s.lng],{radius:9,color:'#f59e0b',fillColor:'#fbbf24',fillOpacity:0.7,weight:2});
-          m.bindTooltip(`<b>${s.name}</b><br><span style="color:#38bdf8;font-size:10px;">Klikni pro napojení</span>`,{direction:'top',className:'dark-popup'});
-          m.on('click',async()=>{
-            _missingPickLayer.clearLayers();
-            await _saveMissingFix(_missingFixName, s.lat, s.lng, s.name);
-          });
-          _missingPickLayer.addLayer(m);
-        });
-        showAdminToast(`🟡 Klikni na správnou zastávku pro "${name}"`,true);
-      }).catch(()=>showAdminToast('Chyba načítání zastávek',false));
-  } else {
-    // Nová zastávka: kříž kurzor, klikni kam patří
-    ntAddMode=true; ntPendingPrefill=name;
-    document.body.classList.add('nt-add-active');
-    showAdminToast(`🚏 Klikni kam patří "${name}"`,true);
-  }
+// === PŘIŘAZENÍ ZASTÁVKY === poloha se vybere z návrhů, hledáním, nebo klepnutím do mapy; uloží se až tlačítkem
+let _fix=null,_fixLayer=null,_fixMarker=null,_fixTimer=null;
+function openStopFix(s,done){
+  admOpen('fix-panel');
+  _fixLayer=_fixLayer||L.layerGroup().addTo(map);_fixLayer.clearLayers();_fixMarker=null;
+  _fix={stop:s,pos:null,done};
+  let fresh=s.state==='new';
+  document.getElementById('fix-title').textContent=fresh?'Nová zastávka':_stopTxt(s.name);
+  document.getElementById('fix-new').style.display=fresh?'':'none';
+  document.getElementById('fix-pick').style.display=fresh?'none':'';
+  document.getElementById('fix-name').value='';document.getElementById('fix-mode').value=s.mode||'bus';
+  document.getElementById('fix-search').value='';
+  document.getElementById('fix-info').textContent=fresh?'Klepni do mapy, kde zastávka leží. Bod pak jde ještě přetáhnout.':
+    [s.lines&&s.lines.length?'Linka '+s.lines.map(shortLine).join(', '):'',s.prev||s.next?'leží '+(s.prev&&s.next?`mezi „${_stopTxt(s.prev.name)}“ a „${_stopTxt(s.next.name)}“`:s.prev?`za „${_stopTxt(s.prev.name)}“`:`před „${_stopTxt(s.next.name)}“`):'']
+      .filter(Boolean).join(', ')+'. Vyber zastávku ze seznamu, nebo klepni do mapy.';
+  document.body.classList.add('nt-add-active');
+  let around=[s.prev,s.next].filter(Boolean);
+  around.forEach(p=>L.circleMarker([p.lat,p.lng],{radius:7,color:'#fff',weight:2,fillColor:'#64748b',fillOpacity:1,interactive:false})
+    .bindTooltip(_stopTxt(p.name),{permanent:true,direction:'top',className:'stop-name-tip'}).addTo(_fixLayer));
+  fixTips(s.tips||[]);
+  if(s.lat)setFixPos(s.lat,s.lng);
+  fixButton();
+  let pts=around.concat(s.tips||[],s.lat?[s]:[]).map(p=>[p.lat,p.lng]);
+  if(pts.length)map.fitBounds(L.latLngBounds(pts),{...admPad(),maxZoom:16});
 }
-async function _saveMissingFix(missingName, lat, lng, sourceName){
+function fixTips(list){
+  let box=document.getElementById('fix-tips');box.innerHTML='';
+  list.forEach(t=>{
+    let b=admItem(_stopTxt(t.name));
+    b.insertAdjacentHTML('afterbegin','<i class="fas fa-bus" style="color:#38bdf8;"></i>');
+    b.onclick=()=>{box.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');setFixPos(t.lat,t.lng,true);};
+    box.appendChild(b);
+  });
+}
+function fixSearch(q){
+  clearTimeout(_fixTimer);
+  let fix=_fix;
+  if(q.trim().length<2){fixTips(fix.stop.tips||[]);return;}
+  _fixTimer=setTimeout(async()=>{
+    try{let d=await(await fetch('/api/stops_search?q='+encodeURIComponent(q))).json();if(_fix===fix)fixTips(d.stops||[]);}
+    catch(e){showAdminToast('Hledání se nepovedlo',false);}
+  },250);
+}
+function setFixPos(lat,lng,show){
+  _fix.pos=[lat,lng];
+  if(!_fixMarker){
+    _fixMarker=L.marker([lat,lng],{draggable:true,zIndexOffset:2000,icon:L.divIcon({className:'',iconSize:[36,36],iconAnchor:[18,34],html:'<i class="fas fa-map-marker-alt" style="font-size:36px;color:#f59e0b;filter:drop-shadow(0 0 1px #000) drop-shadow(0 2px 3px rgba(0,0,0,.6));"></i>'})}).addTo(_fixLayer);
+    _fixMarker.on('dragend',()=>{let p=_fixMarker.getLatLng();_fix.pos=[p.lat,p.lng];});
+  }else _fixMarker.setLatLng([lat,lng]);
+  if(show)map.fitBounds(L.latLngBounds([[lat,lng]]),{...admPad(),maxZoom:Math.max(16,map.getZoom())});
+  fixButton();
+}
+function fixButton(){
+  document.getElementById('fix-save').disabled=!_fix||!_fix.pos||(_fix.stop.state==='new'&&!document.getElementById('fix-name').value.trim());
+}
+function fixOff(){
+  _fix=null;_fixMarker=null;clearTimeout(_fixTimer);
+  if(_fixLayer)_fixLayer.clearLayers();
+  document.body.classList.remove('nt-add-active');
+}
+function closeStopFix(){
+  let fix=_fix;
+  if(fix&&fix.done)fix.done();
+  else if(fix&&fix.stop.state!=='new'){admOpen('log-panel');setLogTab('missing');}
+  else admClose();
+}
+async function saveStopFix(){
+  let {stop:s,pos}=_fix,fresh=s.state==='new',btn=document.getElementById('fix-save');
+  let name=fresh?document.getElementById('fix-name').value.trim():s.name;
+  let body={name,lat:pos[0],lng:pos[1],mode:document.getElementById('fix-mode').value,approx:false,notfound:false};
+  if(s.lines&&s.lines.length&&s.state!=='approx')body.custom_lines=s.lines;
+  btn.disabled=true;
   try{
-    let res=await fetch('/api/admin/save_stop_override',{method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:missingName, lat, lng, approx:false, mode:(logMissingStops[missingName]||logApproxStops[missingName]||{}).mode||'bus'})});
-    let rd=await res.json();
-    if(rd.status==='success'){
-      showAdminToast(`✅ "${missingName}" -> "${sourceName||'nová poloha'}"`,true);
-      appLog(`Opravena zastávka: "${missingName}" @ ${lat.toFixed(5)},${lng.toFixed(5)} (${sourceName||'nový bod'})`,'ok');
-      delete logMissingStops[missingName];
-      delete logApproxStops[missingName];
-      if(logCurrentTab==='missing')renderMissingLog();
-      if(logCurrentTab==='approx')renderApproxLog();
-      if(_missingPickLayer){_missingPickLayer.clearLayers();}
-      // Obnov trasu - tohle je klíčové!
-      setTimeout(refreshActiveRoute, 300);
-    }else showAdminToast('Chyba: '+(rd.message||'?'),false);
-  }catch(e){showAdminToast('Chyba spojení',false);}
+    let rd=await(await fetch('/api/admin/save_stop_override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+    if(rd.status!=='success')throw new Error(rd.message||'neznámá chyba');
+    showAdminToast('Uloženo: '+_stopTxt(name),true);
+    appLog('Zastávka „'+name+'“ uložena na '+pos[0].toFixed(5)+', '+pos[1].toFixed(5),'ok');
+    if(ntMode)loadNTStops();
+    refreshActiveRoute();
+    closeStopFix();
+  }catch(e){showAdminToast('Neuloženo: '+e.message,false);fixButton();}
 }
 
 function setLogTab(tab){
   logCurrentTab=tab;
-  let tabIds=['all','err','spz','missing','conflict','report','approx','system'];
-  const tabBodyMap={'all':'log-body','err':'log-errors-body','spz':'log-spz-body','missing':'log-missing-body','conflict':'log-conflict-body','report':'log-report-body','approx':'log-approx-body','system':'log-system-body'};
-  tabIds.forEach(id=>{
-    let body=document.getElementById(tabBodyMap[id]);
-    if(body)body.style.display=(tab===id?'':'none');
-    let btn=document.getElementById(`log-tab-${id}`);
-    if(btn){btn.style.background=(tab===id?'#334155':'transparent');btn.style.color='';}
+  const tabBodyMap={'all':'log-body','err':'log-errors-body','spz':'log-spz-body','missing':'log-missing-body','conflict':'log-conflict-body','report':'log-report-body','system':'log-system-body'};
+  Object.keys(tabBodyMap).forEach(id=>{
+    document.getElementById(tabBodyMap[id]).style.display=tab===id?'':'none';
+    let btn=document.getElementById('log-tab-'+id);
+    btn.classList.toggle('on',tab===id);
+    if(tab===id){btn.classList.remove('new');btn.scrollIntoView({block:'nearest',inline:'center'});}
   });
   if(tab==='err'){let b=document.getElementById('log-errors-body');b.innerHTML='';logErrEntries.forEach(e=>{let l=document.createElement('div');l.className='lg-err';l.textContent=`[${e.t}] ${e.msg}`;b.appendChild(l);});b.scrollTop=b.scrollHeight;}
   if(tab==='spz')renderSpzLog();
   if(tab==='missing')renderMissingLog();
   if(tab==='conflict')renderConflictLog();
   if(tab==='report')loadReportSituace();
-  if(tab==='approx')renderApproxLog();
   if(tab==='system')loadSystemLogs();
 }
 async function loadSystemLogs(){
@@ -3681,58 +3720,10 @@ async function loadSystemLogs(){
     b.scrollTop=b.scrollHeight;
   }catch(e){b.innerHTML='Chyba načítání systémových logů.';}
 }
-function toggleLogPanel(){let p=document.getElementById('log-panel');if(p)p.style.display=p.style.display==='block'?'none':'block';}
+function toggleLogPanel(){admToggle('log-panel');if(document.getElementById('log-panel').classList.contains('open'))setLogTab(logCurrentTab);}
 function copyLog(){
-  let txt=logEntries.map(e=>`[${e.t}][${e.level}] ${e.msg}`).join('\\n');
-  navigator.clipboard.writeText(txt).then(()=>showAdminToast('📋 Zkopírováno',true)).catch(()=>showAdminToast('Chyba kopírování',false));
-}
-// === Přibližné polohy log ===
-let logApproxStops = {};  // name -> {confidence, lat, lng}
-function logApproxStop(name, lat, lng, confidence, mode){
-  logApproxStops[name] = {name, lat, lng, confidence, mode, ts: new Date().toLocaleTimeString('cs-CZ')};
-  let btn = document.getElementById('log-tab-approx');
-  if(btn && logCurrentTab !== 'approx') btn.style.color = '#f59e0b';
-  if(logCurrentTab === 'approx') renderApproxLog();
-}
-function renderApproxLog(){
-  let body = document.getElementById('log-approx-body');
-  if(!body) return;
-  body.innerHTML = '';
-  let entries = Object.values(logApproxStops).sort((a,b) => a.name.localeCompare(b.name));
-  if(!entries.length){body.innerHTML='<div style="color:#64748b;padding:8px;">Žádné přibližné polohy</div>';return;}
-  entries.forEach(s=>{
-    let div = document.createElement('div');
-    div.style.cssText = 'padding:5px 0;border-bottom:1px solid #1e293b;';
-    let confLabel = s.confidence==='geocoded'?'Nominatim':'Fuzzy GTFS';
-    div.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-        <span style="color:#f59e0b;font-size:12px;">⚠️ ${s.name}</span>
-        <span style="color:#64748b;font-size:10px;">${confLabel} · ${s.ts}</span>
-      </div>
-      <div style="display:flex;gap:4px;">
-        <button style="flex:1;background:#10b981;color:white;border:none;border-radius:4px;padding:3px 6px;font-size:10px;cursor:pointer;">✅ Poloha sedí</button>
-        <button style="flex:1;background:#334155;color:#94a3b8;border:none;border-radius:4px;padding:3px 6px;font-size:10px;cursor:pointer;">📍 Přesunout</button>
-      </div>`;
-    let [okBtn, moveBtn] = div.querySelectorAll('button');
-    okBtn.onclick = async () => {
-      // Oznac jako overeno - ulozi approx=false a se spravnym mode
-      let res = await fetch('/api/admin/save_stop_override', {method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({name: s.name, lat: s.lat, lng: s.lng, approx: false, mode: s.mode || 'bus'})});
-      let rd = await res.json();
-      if(rd.status==='success'){
-        delete logApproxStops[s.name];
-        showAdminToast(`✅ Poloha potvrzena: ${s.name}`, true);
-        renderApproxLog();
-        setTimeout(refreshActiveRoute, 300);
-      }
-    };
-    moveBtn.onclick = () => {
-      document.getElementById('log-panel').style.display = 'none';
-      _startMissingFix(s.name, 'new');  // reuse the NT add flow
-    };
-    body.appendChild(div);
-  });
+  let txt=[...document.querySelectorAll('#log-panel .ap-b>div')].find(d=>d.style.display!=='none').innerText;
+  navigator.clipboard.writeText(txt).then(()=>showAdminToast('Zkopírováno',true)).catch(()=>showAdminToast('Zkopírovat se nepovedlo',false));
 }
 
 async function loadReportSituace(){
@@ -3776,8 +3767,8 @@ async function loadReportSituace(){
   }catch(err){body.innerHTML='<div style="color:#f87171;padding:6px;">Chyba načítání: '+err+'</div>';}
 }
 function clearLog(){
-  logEntries=[];logErrEntries=[];logSpzEntries=[];logMissingStops={};
-  ['log-body','log-errors-body','log-spz-body','log-missing-body','log-conflict-body','log-report-body','log-approx-body'].forEach(id=>{let el=document.getElementById(id);if(el)el.innerHTML='';});
+  logEntries=[];logErrEntries=[];logSpzEntries=[];
+  ['log-body','log-errors-body','log-spz-body','log-report-body'].forEach(id=>{let el=document.getElementById(id);if(el)el.innerHTML='';});
 }
 window.addEventListener('error',e=>{appLog('JS chyba: '+(e.message||e)+(e.filename?` (${e.filename}:${e.lineno})`:''),'error');});
 window.addEventListener('unhandledrejection',e=>{appLog('Promise chyba: '+(e.reason&&(e.reason.message||e.reason)),'error');});
@@ -5193,8 +5184,10 @@ function _renderRoute(busId,data,btn){
   let found=data.stops.filter(s=>s.lat).length;
   let uncertain=data.stops.filter(s=>s.lat&&(s.confidence==='fuzzy'||s.confidence==='geocoded')).length;
   let missing=data.stops.filter(s=>!s.lat);
-  missing.forEach(s=>{appLog('Zastávka nenalezena: "'+s.name+'" přidej v NT','warn');logMissingStop(s.name,s.mode);fetch('/api/admin/report_missing_stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stop_name:s.name,bus_id:busId})}).catch(()=>{});});
-  if(IS_ADMIN){data.stops.filter(s=>s.lat&&(s.confidence==='fuzzy'||s.confidence==='geocoded')&&!s.substitute).forEach(s=>logApproxStop(s.name,s.lat,s.lng,s.confidence, s.mode || 'bus'));}
+  if(IS_ADMIN&&missing.length){
+    appLog('Trasa '+busId+': systém nezná '+missing.map(s=>'„'+s.name+'“').join(', '),'warn');
+    document.getElementById('log-tab-missing').classList.add('new');
+  }
   appLog('Trasa '+busId+': '+found+'/'+data.stops.length+' (nejisté:'+uncertain+' chybí:'+missing.length+')','info');
   let label='🗺️ Zavřít trasu ('+found+'/'+data.stops.length+' zast.)'+(uncertain?' ⚠️'+uncertain:'')+(missing.length?' ❓'+missing.length:'');
   if(btn){btn.textContent=label;btn.style.background='#1e40af';}
@@ -5238,69 +5231,54 @@ function _roadRouter(){
 }
 
 // === LINKA EDITOR ===
-let leLayer=null,leStops=[],leLineName='',leAddActive=false;
-function leInit(){if(!leLayer)leLayer=L.layerGroup().addTo(map);}
-function lineEditorOff(){if(leLayer)leLayer.clearLayers();leAddActive=false;document.body.classList.remove('nt-add-active');let b=document.getElementById('le-add-btn');if(b){b.style.background='#334155';b.style.color='#a855f7';}}
-function toggleLineEditor(){leInit();let p=document.getElementById('line-editor-panel');if(!p)return;p.style.display=p.style.display==='block'?'none':'block';if(p.style.display==='none')lineEditorOff();}
+let leLayer=null,leStops=[],lePaths=[],leLine='';
+function toggleLineEditor(){admToggle('line-editor-panel');if(document.getElementById('line-editor-panel').classList.contains('open')&&leLine)leRender();}
 async function leLoadLine(){
-  leInit();leLayer.clearLayers();leStops=[];
-  let inp=document.getElementById('le-line-inp');
-  let line=(inp&&inp.value||'').trim();if(!line)return;
-  leLineName=line;
-  let st=document.getElementById('le-status');if(st)st.textContent='Načítám…';
+  let line=document.getElementById('le-line-inp').value.trim(),st=document.getElementById('le-status');
+  if(!line)return;
+  leStops=[];lePaths=[];leLine='';leRender();
+  st.textContent='Načítám…';
   try{
-    let r=await fetch('/api/admin/line_stops?line='+encodeURIComponent(line));
-    let data=await r.json();
-    if(data.status!=='success'){if(st)st.textContent=data.message||'Chyba';return;}
-    leStops=data.stops.map((s,i)=>({...s,_idx:i,_moved:false}));
-    if(st)st.textContent=leStops.length+' zastávek pro '+line;
+    let data=await(await fetch('/api/admin/line_stops?line='+encodeURIComponent(line))).json();
+    if(data.status!=='success'){st.textContent=data.message||'Linku se nepodařilo načíst.';return;}
+    leLine=data.line;leStops=data.stops;lePaths=data.paths;
+    st.textContent=`Linka ${data.short}: ${data.name}, ${leStops.length} zastávek. Bod jde na mapě přetáhnout na správné místo.`+(data.unknown.length?' Bez polohy: '+data.unknown.join(', ')+'.':'');
     leRender();
-  }catch(e){if(st)st.textContent='Chyba: '+e;}
+    if(leStops.length)map.fitBounds(L.latLngBounds(leStops.map(s=>[s.lat,s.lng])),admPad());
+  }catch(e){st.textContent='Spojení se serverem se nepovedlo.';}
 }
 function leRender(){
-  leLayer.clearLayers();
-  let listEl=document.getElementById('le-stops');if(listEl)listEl.innerHTML='';
-  if(leStops.length>=2){
-    let coords=leStops.map(s=>[s.lat,s.lng]);
-    leLayer.addLayer(L.polyline(coords,{color:'#a855f7',weight:6,opacity:0.85,dashArray:'8,4',lineCap:'round',lineJoin:'round'}));
-  }
+  leLayer=leLayer||L.layerGroup().addTo(map);leLayer.clearLayers();
+  let list=document.getElementById('le-stops');list.innerHTML='';
+  lePaths.forEach(p=>leLayer.addLayer(L.polyline(p.stops.map(i=>[leStops[i].lat,leStops[i].lng]),{color:'#a855f7',weight:4,opacity:.7,dashArray:'8,6',interactive:false})));
   leStops.forEach((s,i)=>{
-    let col=s._moved?'#f59e0b':'#a855f7';
-    let ic=L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:'<div style="width:16px;height:16px;border-radius:50%;background:'+col+';border:2px solid white;box-shadow:0 0 8px '+col+';display:flex;align-items:center;justify-content:center;font-size:9px;color:white;font-weight:bold;cursor:grab;">'+(i+1)+'</div>'});
-    let m=L.marker([s.lat,s.lng],{icon:ic,draggable:true,zIndexOffset:600});
-    m.bindTooltip('<b>'+(s.display_name||s.name)+'</b>',{direction:'top',className:'dark-popup'});
-    m.on('dragend',()=>{let pos=m.getLatLng();leStops[i].lat=pos.lat;leStops[i].lng=pos.lng;leStops[i]._moved=true;leRender();});
+    let col=s._moved?'#f59e0b':s.extra?'#0ea5e9':'#a855f7';
+    let m=L.marker([s.lat,s.lng],{draggable:true,zIndexOffset:600,icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div style="width:24px;height:24px;box-sizing:border-box;border-radius:50%;background:${col};border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:bold;cursor:grab;">${i+1}</div>`})});
+    m.bindTooltip(stopDisplayName(s),{direction:'top',className:'stop-name-tip'});
+    m.on('dragend',()=>{let p=m.getLatLng();s.lat=p.lat;s.lng=p.lng;s._moved=true;leRender();});
     leLayer.addLayer(m);
-    if(listEl){
-      let div=document.createElement('div');
-      div.style.cssText='display:flex;align-items:center;gap:6px;padding:4px 2px;border-bottom:1px solid #1e293b;font-size:11px;cursor:pointer;border-radius:4px;';
-      div.innerHTML='<span style="color:#64748b;width:18px;text-align:right;">'+(i+1)+'</span><span style="flex:1;color:'+(s._moved?'#f59e0b':'#cbd5e1')+';">'+(s.display_name||s.name)+'</span><button style="background:#3f0000;color:#fca5a5;border:none;border-radius:3px;padding:1px 5px;font-size:10px;cursor:pointer;">✕</button>';
-      div.querySelector('button').onclick=e=>{e.stopPropagation();leStops.splice(i,1);leRender();};
-      div.onclick=()=>map.setView([s.lat,s.lng],17);
-      listEl.appendChild(div);
-    }
+    let b=admItem(stopDisplayName(s),s._moved?'Posunutá, ještě neuložená':s.extra?'Přidaná ručně':'');
+    b.insertAdjacentHTML('afterbegin',`<span class="ap-num">${i+1}</span>`);
+    b.onclick=()=>map.fitBounds(L.latLngBounds([[s.lat,s.lng]]),{...admPad(),maxZoom:17});
+    list.appendChild(b);
   });
 }
-function leAddMode(){
-  leAddActive=!leAddActive;
-  let btn=document.getElementById('le-add-btn');
-  if(leAddActive){document.body.classList.add('nt-add-active');if(btn){btn.style.background='#a855f7';btn.style.color='#fff';}showAdminToast('Klikni na mapu pro přidání zastávky',true);}
-  else{document.body.classList.remove('nt-add-active');if(btn){btn.style.background='#334155';btn.style.color='#a855f7';}}
+function leAddStop(){
+  if(!leLine){showAdminToast('Nejdřív načti linku',false);return;}
+  openStopFix({name:'',state:'new',lines:[leLine]},()=>{admOpen('line-editor-panel');leLoadLine();});
 }
 async function leSave(){
-  if(!leStops.length||!leLineName){showAdminToast('Načti nejprve linku',false);return;}
-  let moved=leStops.filter(s=>s._moved);
-  if(!moved.length){showAdminToast('Žádné změny k uložení',false);return;}
-  let ok=0;
+  let moved=leStops.filter(s=>s._moved),ok=0;
+  if(!moved.length){showAdminToast('Nic se nezměnilo',false);return;}
   for(let s of moved){
-    try{let res=await fetch('/api/admin/save_stop_override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:s.name,lat:s.lat,lng:s.lng})});let rd=await res.json();if(rd.status==='success')ok++;}catch(e){}
+    try{let rd=await(await fetch('/api/admin/save_stop_override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:s.name,lat:s.lat,lng:s.lng,notfound:false})})).json();if(rd.status==='success'){ok++;s._moved=false;}}catch(e){}
   }
-  showAdminToast('Uloženo '+ok+'/'+moved.length+' bodů',true);
-  leStops.forEach(s=>s._moved=false);leRender();
+  showAdminToast(`Uloženo ${ok} z ${moved.length} zastávek`,ok===moved.length);
+  leRender();
 }
 
 // === NT (Nastaveni tras) - rucni kalibrace poloh zastavek ===
-let ntMode=false,ntMoveTimer=null,currentNtEdit=null,ntAddMode=false,ntAddName='';
+let ntMode=false,ntMoveTimer=null,currentNtEdit=null;
 function stopDisplayName(s){
   // Zobrazovany nazev ma prednost pred systemovym (pouzitym jen pro vyhledavani v JŘ)
   return (s.display_name&&s.display_name.trim())?s.display_name.trim():s.name;
@@ -5317,7 +5295,7 @@ function ntLabel(s){
   let parts=[];
   if(s.manual)parts.push('✅ ručně opraveno');else if(s.flagged)parts.push('⚠️ nejisté');
   if(s.substitute)parts.push('🔀 náhradní');else if(s.approx)parts.push('⚠️ přibl.');
-  if(s.lines&&s.lines.length)parts.push('Linky: '+s.lines.join(', '));
+  if(s.lines&&s.lines.length)parts.push(s.lines.length>6?s.lines.length+' linek':'Linky: '+s.lines.map(shortLine).join(', '));
   return dn+(parts.length?'<br>'+parts.join(' · '):'');
 }
 function toggleNT(){
@@ -5325,7 +5303,7 @@ function toggleNT(){
   let btn=document.getElementById('nt-toggle-btn');
   btn.classList.toggle('on',ntMode);document.querySelector('#tools-wrap>.n-btn').classList.toggle('on',ntMode);
   if(ntMode){showAdminToast('🛠️ NT zapnut – táhni body, klikni pro editaci',true);loadNTStops();}
-  else{ntLayer.clearLayers();document.getElementById('nt-edit-pop').style.display='none';cancelNtAdd();}
+  else{ntLayer.clearLayers();if(document.getElementById('nt-edit-pop').classList.contains('open'))admClose();}
 }
 async function loadNTStops(){
   if(!ntMode)return;
@@ -5357,11 +5335,11 @@ function renderNtLineChips(lines){
   wrap.innerHTML='';
   (lines||[]).forEach(l=>{
     let chip=document.createElement('span');
-    chip.style.cssText='background:#334155;color:#cbd5e1;padding:2px 6px 2px 8px;border-radius:10px;font-size:11px;font-weight:bold;display:inline-flex;align-items:center;gap:4px;';
-    chip.innerHTML=`${l}<button onclick="removeNtLine('${l}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:13px;padding:0;line-height:1;">×</button>`;
+    chip.style.cssText='background:#1e3352;padding:2px 2px 2px 10px;border-radius:14px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;';
+    chip.innerHTML=`${shortLine(l)}<button onclick="removeNtLine('${l}')" aria-label="Odebrat linku ${l}" style="width:28px;height:28px;background:none;border:0;color:#fda4af;font-size:16px;cursor:pointer;">×</button>`;
     wrap.appendChild(chip);
   });
-  if(!lines||!lines.length)wrap.innerHTML='<span style="color:#475469;font-size:10px;">Žádné linky (použije se GTFS)</span>';
+  if(!lines||!lines.length)wrap.innerHTML='<span style="color:#64748b;font-size:12px;">Zatím žádná</span>';
 }
 async function addLineToNtStop(){
   if(!currentNtEdit)return;
@@ -5406,7 +5384,7 @@ function openNtEdit(s,m){
   document.getElementById('ntp-substitute').checked=!!s.substitute;
   let nf=document.getElementById('ntp-notfound');if(nf)nf.checked=!!s.notfound;
   renderNtLineChips(s.lines);
-  document.getElementById('nt-edit-pop').style.display='block';
+  admOpen('nt-edit-pop');
 }
 async function saveNtFlags(){
   if(!currentNtEdit)return;
@@ -5426,12 +5404,12 @@ async function saveNtFlags(){
     let rd=await res.json();
     if(rd.status==='success'){
       if(mode!==(s.mode||'bus'))loadNTStops();  // starý záznam jiného typu zmizel, linky se mohly změnit
-      Object.assign(s,{approx,substitute,display_name,mode,manual:true});
+      Object.assign(s,{approx,substitute,notfound,display_name,mode,manual:true});
       m.setIcon(ntDotIcon(ntDotClass(s)));
       let icon=s.mode==='train'?'🚂':'🚏';
       m.setTooltipContent(`<b>${icon} ${s.name}</b>${ntLabel(s)}`);
       showAdminToast(`💾 Uloženo: ${s.name}`,true);
-      document.getElementById('nt-edit-pop').style.display='none';
+      admClose();
     }else showAdminToast('Chyba: '+(rd.message||'?'),false);
   }catch(e){showAdminToast('Chyba spojení',false);}
 }
@@ -5442,64 +5420,11 @@ async function deleteNtStop(){
   try{
     let res=await fetch('/api/admin/delete_stop_override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:s.name, mode:s.mode})});
     let rd=await res.json();
-    if(rd.status==='success'){showAdminToast(`🗑️ Odebráno: ${s.name}`,true);document.getElementById('nt-edit-pop').style.display='none';loadNTStops();}
+    if(rd.status==='success'){showAdminToast(`🗑️ Odebráno: ${s.name}`,true);admClose();loadNTStops();}
     else showAdminToast('Chyba: '+(rd.message||'?'),false);
   }catch(e){showAdminToast('Chyba spojení',false);}
 }
-// NT add mode: + button -> enter name in topbar -> click on map -> saves
-// NT add mode: klik + -> kříž -> klik mapu -> prompt pro název -> uloží
-let ntPendingPrefill='';
-function startNtAdd(prefillName){
-  ntAddMode=true;
-  ntPendingPrefill=prefillName||'';
-  document.body.classList.add('nt-add-active');
-  let btn=document.getElementById('nt-add-btn');
-  if(btn)btn.classList.add('on');
-  showAdminToast('🚏 Klikni na mapu kde zastávka leží',true);
-}
-function cancelNtAdd(){
-  ntAddMode=false;
-  ntPendingPrefill='';
-  document.body.classList.remove('nt-add-active');
-  let btn=document.getElementById('nt-add-btn');
-  if(btn)btn.classList.remove('on');
-}
-async function _doAddStop(lat,lng,name){
-  if(!name||!name.trim())return;
-  name=name.trim();
-  let mode=prompt('Zadej mód zastávky (bus / train / mixed):','bus');
-  if(!mode)mode='bus';
-  try{
-    let res=await fetch('/api/admin/save_stop_override',{method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name,lat,lng,mode})});
-    let rd=await res.json();
-    if(rd.status==='success'){
-      showAdminToast(`✅ Přidána: ${name}`,true);
-      appLog(`Přidána zastávka: "${name}" @ ${lat.toFixed(5)},${lng.toFixed(5)}`,'ok');
-      delete logMissingStops[name];
-      if(logCurrentTab==='missing')renderMissingLog();
-      if(!ntMode)toggleNT();else loadNTStops();
-      // Po přidání zastávky automaticky obnov aktivní trasu
-      setTimeout(refreshActiveRoute, 400);
-    }else showAdminToast('Chyba: '+(rd.message||'?'),false);
-  }catch(e){showAdminToast('Chyba spojení',false);}
-}
-map.on('click',async(e)=>{
-  if(leAddActive){let name=prompt('Název zastávky:','');if(name&&name.trim()){leStops.push({name:name.trim(),display_name:'',lat:e.latlng.lat,lng:e.latlng.lng,lines:[leLineName],_moved:true,_idx:leStops.length});leRender();let st=document.getElementById('le-status');if(st)st.textContent=leStops.length+' zastávek';}return;}
-  if(!ntAddMode)return;
-  let prefill=ntPendingPrefill;
-  cancelNtAdd();
-  if(prefill){
-    // Volano z logu "Chybí" - název z JŘ, žádný prompt, rovnou ulož
-    await _saveMissingFix(prefill, e.latlng.lat, e.latlng.lng, null);
-  } else {
-    // Volano z tlačítka + - zeptej se na název
-    let name=prompt('Název nové zastávky:','');
-    if(!name||!name.trim())return;
-    await _doAddStop(e.latlng.lat,e.latlng.lng,name.trim());
-  }
-});
+map.on('click',e=>{if(_fix)setFixPos(e.latlng.lat,e.latlng.lng);});
 map.on('moveend',()=>{
   if(!ntMode)return;
   clearTimeout(ntMoveTimer);ntMoveTimer=setTimeout(loadNTStops,400);
@@ -5580,87 +5505,99 @@ function _lineColor(line){
 }
 function _resetLineColors(){_lineColors={};_lineColorOrder=[];}
 function toggleLinesPanel(){
-  let pan=document.getElementById('lines-overlay-panel');
-  if(!pan)return;
-  pan.style.display=(pan.style.display==='block'?'none':'block');
+  admToggle('lines-overlay-panel');
+  if(document.getElementById('lines-overlay-panel').classList.contains('open')&&!MOBILE_MAP.matches)document.getElementById('lines-filter-inp').focus();
 }
+let _lines=[],_activeLine=null,_linesReq=0;
+const _roadCache=new Map();
 async function loadLinesOverlay(){
-  let q=(document.getElementById('lines-filter-inp')||{}).value||'';
-  let status=document.getElementById('lines-status');
-  let legend=document.getElementById('lines-legend');
-  if(status)status.textContent='Načítám...';
-  if(legend)legend.innerHTML='';
-  linesOverlayLayer.clearLayers();
-  _linePolylines={}; _legendRows={}; _activeLine=null;
-  _resetLineColors();
-  try{
-    let url='/api/lines_map'+(q.trim()?'?q='+encodeURIComponent(q.trim()):'');
-    let r=await fetch(url);
-    let data=await r.json();
-    if(data.status!=='success'){if(status)status.textContent=data.message||'Chyba';return;}
-    let lines=data.lines;
-    let lineNamesMap=data.line_names || {};
-    let lineNames=Object.keys(lines).sort();
-    if(status)status.textContent=lineNames.length+' linek (Plzeňský kraj)';
-    if(legend)legend.innerHTML='';
-    lineNames.forEach(l=>{
-      let col=_lineColor(l);
-      let stops=lines[l];
-      if(stops.length<2)return;
-      let displayName = lineNamesMap[l] || l;
-      // Linie
-      let coords=stops.map(s=>[s.lat,s.lng]);
-      let glowL=L.polyline(coords,{color:col,weight:18,opacity:0.12,lineCap:'round',lineJoin:'round'});
-      linesOverlayLayer.addLayer(glowL);
-      let poly=L.polyline(coords,{color:col,weight:7,opacity:0.85,lineCap:'round',lineJoin:'round'});
-      poly.bindTooltip(`<b>${displayName}</b><br>${stops.length} zastávek`,{sticky:true,className:'dark-popup'});
-      linesOverlayLayer.addLayer(poly);
-      _linePolylines[l]=poly;
-      // Bod první a poslední zastávky
-      [[stops[0],'▶'],[stops[stops.length-1],'■']].forEach(([s,sym])=>{
-        let ic=L.divIcon({className:'',iconSize:[14,14],iconAnchor:[7,7],
-          html:`<div style="width:12px;height:12px;background:${col};border:2px solid white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:7px;color:white;">${sym}</div>`});
-        linesOverlayLayer.addLayer(L.marker([s.lat,s.lng],{icon:ic,zIndexOffset:-10}));
-      });
-      // Legenda
-      if(legend){
-        let row=document.createElement('div');
-        row.style.cssText='display:flex;align-items:center;gap:6px;padding:2px 0;font-size:11px;cursor:pointer;';
-        row.innerHTML=`<div style="width:22px;height:4px;background:${col};border-radius:2px;flex-shrink:0;"></div><span style="color:#cbd5e1;">${displayName}</span><span style="color:#64748b;font-size:10px;">(${stops.length} zast.)</span>`;
-        row.onclick=()=>_highlightLine(l);
-        legend.appendChild(row);
-        _legendRows[l]=row;
-      }
+  let q=document.getElementById('lines-filter-inp').value.trim(),status=document.getElementById('lines-status'),data;
+  clearLinesOverlay();
+  let req=_linesReq;
+  document.getElementById('lines-filter-inp').blur();
+  status.textContent='Hledám linku…';
+  try{data=await(await fetch('/api/lines_map?q='+encodeURIComponent(q))).json();}catch(e){data={message:'Spojení se serverem se nepovedlo, zkus to znovu.'};}
+  if(req!==_linesReq)return;
+  if(data.status!=='success'){status.textContent=data.message||'Linku se nepodařilo načíst.';return;}
+  _lines=data.lines.filter(l=>l.paths.length);
+  let few=_lines.length<=4,legend=document.getElementById('lines-legend');
+  _lines.forEach(l=>{
+    l.color=_lineColor(l.line);
+    l.group=L.layerGroup().addTo(linesOverlayLayer);
+    l.polys=l.paths.map(p=>{
+      let pts=p.shape||p.stops.map(i=>[l.stops[i].lat,l.stops[i].lng]);
+      let line=L.polyline(pts,{color:l.color,weight:p.shape?6:3,opacity:p.shape?.85:.6,dashArray:p.shape?null:'2,8'}).addTo(l.group);
+      line.bindTooltip(l.short+' '+l.name,{sticky:true,className:'stop-name-tip'});
+      line.on('click',()=>_highlightLine(l));
+      return line;
     });
-  }catch(e){if(status)status.textContent='Chyba: '+e;appLog('Linky: '+e,'error');}
+    let row=admItem(l.short+' '+l.name,l.stops.length+' zastávek'+(l.unknown.length?', '+l.unknown.length+' bez polohy':''));
+    row.insertAdjacentHTML('afterbegin',`<div class="ap-dot" style="background:${l.color};"></div>`);
+    row.onclick=()=>_highlightLine(l);
+    legend.appendChild(row);l.row=row;
+    if(few)_lineStops(l);
+  });
+  document.getElementById('lines-clear').style.display='';
+  _fitLines(_lines);
+  status.textContent=few?'Kreslím trasu po silnicích…':`${_lines.length} linek. Klepni na linku a její trasa se dokreslí po silnicích.`;
+  if(!few)return;
+  let ok=true;
+  for(let l of _lines)ok=await _lineRoads(l)&&ok;
+  if(req===_linesReq)status.textContent=ok?'':'Část trasy se po silnici nepodařilo dokreslit, tečkovaně je spojnice zastávek.';
 }
-let _activeLine=null;
-let _linePolylines={};
-let _legendRows={};
-function _highlightLine(l){
-  if(_activeLine&&_linePolylines[_activeLine]){
-    _linePolylines[_activeLine].setStyle({weight:7,opacity:0.85});
-    if(_legendRows[_activeLine]){_legendRows[_activeLine].style.background='';_legendRows[_activeLine].style.borderLeft='';}
+function _fitLines(list){
+  let pts=list.flatMap(l=>l.stops.map(s=>[s.lat,s.lng]));
+  if(pts.length)map.fitBounds(L.latLngBounds(pts),admPad());
+}
+function _lineStops(l){
+  if(l.dots)return;
+  let ends=[l.paths[0].stops[0],l.paths[0].stops[l.paths[0].stops.length-1]];
+  l.dots=l.stops.map((s,i)=>L.circleMarker([s.lat,s.lng],{radius:ends.includes(i)?8:4.5,color:l.color,weight:ends.includes(i)?4:2.5,fillColor:'#fff',fillOpacity:1})
+    .bindTooltip(_stopTxt(stopDisplayName(s)),{direction:'top',className:'stop-name-tip'}).addTo(l.group));
+}
+// Trasu po silnici počítá veřejný OSRM. Ptáme se po jednom úseku a hotové si pamatujeme.
+async function _lineRoads(l){
+  let req=_linesReq,ok=true;
+  for(let i=0;i<l.paths.length;i++){
+    if(req!==_linesReq)return ok;
+    if(l.paths[i].shape)continue;
+    let pts=l.paths[i].stops.map(k=>[l.stops[k].lat,l.stops[k].lng]),key=pts.join(';');
+    if(!_roadCache.has(key)){let road=await _roadBetween(pts);if(road)_roadCache.set(key,road);}
+    if(_roadCache.has(key)){l.polys[i].setLatLngs(_roadCache.get(key));l.polys[i].setStyle({weight:6,opacity:.85,dashArray:null});}
+    else ok=false;
   }
-  if(_activeLine===l){_activeLine=null;return;}
-  _activeLine=l;
-  let poly=_linePolylines[l];
-  if(!poly)return;
-  poly.setStyle({weight:10,opacity:1.0});
-  poly.bringToFront();
-  let col=_lineColor(l);
-  map.fitBounds(poly.getBounds(),{padding:[30,30]});
-  if(_legendRows[l]){_legendRows[l].style.background='rgba(56,189,248,0.12)';_legendRows[l].style.borderLeft='3px solid '+col;}
+  return ok;
+}
+function _roadBetween(pts){
+  return new Promise(done=>_roadRouter().route(pts.map(p=>L.Routing.waypoint(L.latLng(p))),(err,routes)=>{
+    if(err||!routes||!routes.length)return done(null);
+    let c=routes[0].coordinates,idx=routes[0].waypointIndices,out=[];
+    for(let i=1;i<idx.length;i++){
+      let leg=c.slice(idx[i-1],idx[i]+1),len=0,air=map.distance(pts[i-1],pts[i]);
+      for(let k=1;k<leg.length;k++)len+=map.distance(leg[k-1],leg[k]);
+      // Nesmyslná objížďka (zastávka mimo silniční síť): radši rovná spojnice
+      out.push(...(len>air*3+1500?[pts[i-1],pts[i]]:leg));
+    }
+    done(out);
+  },null));
+}
+async function _highlightLine(l){
+  let off=_activeLine===l;
+  if(_activeLine)_activeLine.row.classList.remove('on');
+  _activeLine=off?null:l;
+  _lines.forEach(x=>x.polys.forEach(p=>p.setStyle({opacity:off||x===l?.85:.2})));
+  if(off)return;
+  l.row.classList.add('on');
+  _lineStops(l);_fitLines([l]);
+  l.polys.forEach(p=>p.bringToFront());l.dots.forEach(d=>d.bringToFront());
+  if(!await _lineRoads(l))document.getElementById('lines-status').textContent='Trasu po silnici se teď nepodařilo dokreslit, tečkovaně je spojnice zastávek.';
 }
 function clearLinesOverlay(){
-  linesOverlayLayer.clearLayers();
-  let status=document.getElementById('lines-status');
-  let legend=document.getElementById('lines-legend');
-  if(status)status.textContent='';
-  if(legend)legend.innerHTML='';
+  _linesReq++;linesOverlayLayer.clearLayers();_lines=[];_activeLine=null;_resetLineColors();
+  document.getElementById('lines-status').textContent='';
+  document.getElementById('lines-legend').innerHTML='';
+  document.getElementById('lines-clear').style.display='none';
 }
-// Backward compat - loadLineStops still works if called elsewhere
-function loadLineStops(){loadLinesOverlay();}
 
 // === Veřejné "Zobrazit zastávky" + stop info popup ===
 let pubStopsMode=false;
@@ -7090,11 +7027,10 @@ function renderDepotList(){
   if(!el)return;
   if(depotZones.length===0){el.innerHTML='<div style="color:#64748b;font-size:12px;text-align:center;padding:8px;">Žádné vozovny</div>';return;}
   el.innerHTML=depotZones.map(z=>`
-    <div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #1e293b;">
-      <div style="width:10px;height:10px;border-radius:2px;background:${z.color||'#facc15'};flex-shrink:0;"></div>
-      <span style="flex:1;font-size:12px;color:#e2e8f0;">${z.name}</span>
-      <button onclick="depotEditZone('${z.id}')" style="background:#1e40af;color:#93c5fd;border:none;border-radius:4px;padding:3px 7px;font-size:10px;cursor:pointer;">✏️ Edit</button>
-      <button onclick="depotDeleteZone('${z.id}','${z.name.replace(/'/g,"\\'")}')" style="background:#7f1d1d;color:#fca5a5;border:none;border-radius:4px;padding:3px 7px;font-size:10px;cursor:pointer;">🗑️</button>
+    <div class="ap-item" style="cursor:default;">
+      <div class="ap-dot" style="background:${z.color||'#facc15'};width:12px;height:12px;"></div><span>${z.name}</span>
+      <button class="ap-btn" onclick="depotEditZone('${z.id}')">Upravit</button>
+      <button class="ap-btn bad" onclick="depotDeleteZone('${z.id}','${z.name.replace(/'/g,"\\'")}')" aria-label="Smazat"><i class="fas fa-trash"></i></button>
     </div>`).join('');
 }
 
@@ -7212,32 +7148,25 @@ if(IS_ADMIN){
     depotBtn.className='n-btn';depotBtn.style.cssText='background:#78350f;color:#fcd34d;border:1px solid #b45309;';
     depotBtn.innerHTML='🅿️ Vozovny';
     depotBtn.onclick=()=>{
-      let p=document.getElementById('depot-admin-panel');
-      if(p)p.style.display=p.style.display==='none'?'block':'none';
+      admToggle('depot-admin-panel');
     };
     adminNav.appendChild(depotBtn);
   }
   // Injektuj admin panel pro vozovny do DOM
   let depotPanel=document.createElement('div');
   depotPanel.id='depot-admin-panel';
-  depotPanel.style.cssText='display:none;position:fixed;top:120px;right:10px;width:260px;background:#0f172a;border:1px solid #b45309;border-radius:10px;z-index:2000;box-shadow:0 8px 32px rgba(0,0,0,.7);padding:14px;';
+  depotPanel.className='adm-panel';
   depotPanel.innerHTML=`
-    <div style="color:#facc15;font-weight:bold;font-size:13px;margin-bottom:10px;display:flex;align-items:center;gap:6px;">🏭 Správa Vozoven <button onclick="document.getElementById('depot-admin-panel').style.display='none'" style="margin-left:auto;background:none;border:none;color:#64748b;cursor:pointer;font-size:16px;">✕</button></div>
-    <div id="depot-zone-list" style="max-height:180px;overflow-y:auto;margin-bottom:10px;"></div>
-    <button onclick="startDepotDraw()" style="width:100%;background:#b45309;color:#fcd34d;border:none;border-radius:6px;padding:9px;font-weight:bold;cursor:pointer;font-size:13px;">➕ Nová vozovna</button>
-    <div id="depot-draw-panel" style="display:none;margin-top:10px;border-top:1px solid #1e293b;padding-top:10px;">
-      <div style="color:#94a3b8;font-size:11px;margin-bottom:6px;">🖱️ Klikej na mapu pro body, dbl-click = uložit</div>
-      <input id="depot-name-inp" type="text" placeholder="Název vozovny..." style="width:100%;box-sizing:border-box;background:#1e293b;color:white;border:1px solid #334155;border-radius:5px;padding:7px;font-size:12px;margin-bottom:6px;">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-        <label style="color:#94a3b8;font-size:11px;">Barva:</label>
-        <input id="depot-color-inp" type="color" value="#facc15" style="width:40px;height:28px;border:none;cursor:pointer;background:none;">
+    <div class="ap-h"><i class="fas fa-parking"></i><b>Vozovny</b><button class="ap-x" onclick="admClose()" aria-label="Zavřít">✕</button></div>
+    <div class="ap-b">
+      <div id="depot-draw-panel" style="display:none;margin-bottom:10px;">
+        <div class="ap-note">Klepáním do mapy obkresli areál (aspoň 3 body) a ulož.</div>
+        <div class="ap-row"><input id="depot-name-inp" type="text" class="ap-in" placeholder="Název vozovny"><input id="depot-color-inp" type="color" value="#facc15" aria-label="Barva" class="ap-in" style="width:52px;flex:none;padding:3px;"></div>
+        <div class="ap-row"><button class="ap-btn bad" onclick="depotCancelDraw()">Zrušit</button><button class="ap-btn" onclick="depotUndoPoint()">Vrátit bod</button><button class="ap-btn main" onclick="depotSaveZone()">Uložit</button></div>
       </div>
-      <div style="display:flex;gap:5px;">
-        <button onclick="depotUndoPoint()" style="flex:1;background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:5px;padding:6px;font-size:11px;cursor:pointer;">↩️ Vrátit</button>
-        <button onclick="depotSaveZone()" style="flex:2;background:#10b981;color:white;border:none;border-radius:5px;padding:6px;font-weight:bold;font-size:12px;cursor:pointer;">💾 Uložit</button>
-        <button onclick="depotCancelDraw()" style="flex:1;background:#7f1d1d;color:#fca5a5;border:none;border-radius:5px;padding:6px;font-size:11px;cursor:pointer;">✕ Zrušit</button>
-      </div>
-    </div>`;
+      <div id="depot-zone-list"></div>
+    </div>
+    <div class="ap-f"><button class="ap-btn main" onclick="startDepotDraw()">Nová vozovna</button></div>`;
   document.body.appendChild(depotPanel);
 }
 
@@ -9007,6 +8936,16 @@ def _norm_txt(s):
     return re.sub(r'[^a-z0-9]+', '', _pre_normalize(s))
 
 
+def _name_words(s):
+    return re.findall(r'([a-z0-9]+)(\.?)', _pre_normalize(s))
+
+
+def _same_stop_words(a, b):
+    """Stejný název i se zkratkami: „kult.dům“ = „kulturní dům“, „u čerp.st.“ = „u čerpací stanice“."""
+    return len(a) == len(b) and all(x == y or (dot_x and y.startswith(x)) or (dot_y and x.startswith(y))
+                                    for (x, dot_x), (y, dot_y) in zip(a, b))
+
+
 def _tokenize(s):
     """Rozdeli nazev na normalizovana 'slova' (bez diakritiky, zkratky rozepsany,
     min. 3 znaky). Pouziva se pro presnejsi fuzzy parovani nazvu zastavek - misto
@@ -9217,6 +9156,7 @@ def reload_gtfs():
     """Po stažení nové databáze: zastávky v paměti a zapamatované spoje jsou ze staré."""
     _load_gtfs()
     _gtfs_trip_ends.cache_clear()
+    _line_variants.cache_clear()
 
 
 TRAIN_STATIONS = {}           # normalizovaný název -> [(název, lat, lng)]; zdroj nadrazi.json (OpenStreetMap)
@@ -10146,6 +10086,13 @@ def _lookup_stop_coords(name, anchor=None, max_anchor_dist_m=60000, bus_mode=Non
     if search_tokens and GTFS_TOKEN_IDX:
         for tok in search_tokens:
             candidate_idxs.update(GTFS_TOKEN_IDX.get(tok, ()))
+        # PVVD název zkracuje, GTFS ho mívá rozepsaný (nebo naopak)
+        words = _name_words(name)
+        abbrev = [i for i in candidate_idxs if _same_stop_words(words, _name_words(GTFS_STOPS[i][0]))]
+        if len({_norm_txt(GTFS_STOPS[i][0]) for i in abbrev}) == 1 and idxs_have_mode_ok(abbrev):
+            result = pick_best(abbrev, strict_mode=True)
+            if result:
+                return result, "exact"
         best_score = 0.0
         for idx in candidate_idxs:
             cand_tokens = GTFS_TOKENS[idx]
@@ -16865,6 +16812,7 @@ def api_admin_route_stops():
             "manual": bool(ov), "flagged": flagged,
             "approx": bool(ov and ov.get("approx")),
             "substitute": bool(ov and ov.get("substitute")),
+            "notfound": bool(ov and ov.get("notfound")),
         })
 
     return jsonify({"status": "success", "stops": stops_out, "count": len(stops_out)})
@@ -17031,7 +16979,7 @@ def api_admin_save_stop_override():
     """NT rezim: ulozi rucne opravenou zastavku natrvalo i do pameti.
     lat/lng jsou povinne jen pro novou zastavku (existujici lze updatovat
     jen flags/display_name/lines bez zmeny polohy)."""
-    is_admin, _ = _check_admin_request('admin')
+    is_admin, admin_name = _check_admin_request('admin')
     if not is_admin:
         return jsonify({"status": "error", "message": "Neautorizov\u00e1no"}), 401
     data = request.get_json(silent=True) or {}
@@ -17055,6 +17003,7 @@ def api_admin_save_stop_override():
 
     approx = bool(data["approx"]) if "approx" in data else existing.get("approx", False)
     substitute = bool(data["substitute"]) if "substitute" in data else existing.get("substitute", False)
+    notfound = bool(data["notfound"]) if "notfound" in data else existing.get("notfound", False)
     display_name = str(data["display_name"]).strip() if "display_name" in data else existing.get("display_name", "")
     # custom_lines: None = zachovej GTFS, [] = zadne linky, [...] = konkretni linky
     if "custom_lines" in data:
@@ -17070,7 +17019,7 @@ def api_admin_save_stop_override():
 
     STOP_OVERRIDES[key] = {
         "lat": lat, "lng": lng, "name": name,
-        "approx": approx, "substitute": substitute,
+        "approx": approx, "substitute": substitute, "notfound": notfound,
         "display_name": display_name,
         "custom_lines": custom_lines,
         "mode": mode
@@ -17083,13 +17032,15 @@ def api_admin_save_stop_override():
     if old_key != key and STOP_OVERRIDES.pop(old_key, None):
         _mapa_data_save("stop", old_key, None)
 
+    _UNKNOWN_STOPS["t"] = 0
+    sys_log(f"ZASTÁVKA {admin_name}: „{name}“ uložena na {lat:.5f}, {lng:.5f}")
     return _nt_save_response("stop", key, STOP_OVERRIDES[key])
 
 
 @mapa_bp.route('/api/admin/delete_stop_override', methods=['POST'])
 def api_admin_delete_stop_override():
     """NT rezim: vrati zastavku zpet na automaticky urcenou polohu (GTFS/Nominatim)."""
-    is_admin, _ = _check_admin_request('admin')
+    is_admin, admin_name = _check_admin_request('admin')
     if not is_admin:
         return jsonify({"status": "error", "message": "Neautorizov\u00e1no"}), 401
     data = request.get_json(silent=True) or {}
@@ -17099,6 +17050,8 @@ def api_admin_delete_stop_override():
         return jsonify({"status": "error", "message": "Chyb\u00ed n\u00e1zev zast\u00e1vky"}), 400
     key = f"{_norm_txt(name)}|{mode}"
     STOP_OVERRIDES.pop(key, None)
+    _UNKNOWN_STOPS["t"] = 0
+    sys_log(f"ZASTÁVKA {admin_name}: „{name}“ vrácena na automatickou polohu")
     return _nt_save_response("stop", key, None, "Vráceno na automatickou polohu")
 
 
@@ -17115,6 +17068,9 @@ def api_admin_assign_line_to_stop():
     stop_name = str(data.get("stop_name", "")).strip()
     line_str = str(data.get("line", "")).strip()
     remove = bool(data.get("remove", False))
+    found_lines = _find_lines(line_str)
+    if len(found_lines) == 1:
+        line_str = found_lines[0]
     mode = str(data.get("mode", "bus")).strip()
     if not stop_name or not line_str:
         return jsonify({"status": "error", "message": "Chyb\u00ed n\u00e1zev zast\u00e1vky nebo linky"}), 400
@@ -17159,6 +17115,7 @@ def api_admin_assign_line_to_stop():
         "lat": lat, "lng": lng, "name": stop_name,
         "approx": existing.get("approx", False),
         "substitute": existing.get("substitute", False),
+        "notfound": existing.get("notfound", False),
         "display_name": existing.get("display_name", ""),
         "custom_lines": cur_lines,
         "mode": mode
@@ -17171,108 +17128,168 @@ def api_admin_assign_line_to_stop():
     return jsonify({"status": "success", "lines": cur_lines})
 
 
-@mapa_bp.route('/api/admin/report_missing_stop', methods=['POST'])
-def api_admin_report_missing_stop():
-    """Backend-side logging of stops that route-builder couldn't locate.
-    Frontend also logs these; this endpoint allows the worker to report them
-    server-side so they persist across page reloads."""
+_UNKNOWN_STOPS = {"t": 0, "stops": []}
+
+
+def _find_unknown_stops():
+    """Zastávky z jízdních řádů vozů a z GTFS, u kterých neznáme polohu nebo ji jen odhadujeme."""
+    trips = []  # (linka, názvy zastávek, orientační poloha)
+    pages = {b: (tt, None) for b, (tt, _) in list(LAST_TT.items())}
+    pages.update({str(b): (c.get("tt_html"), (c.get("lat"), c.get("lng")) if c.get("lat") else None)
+                  for b, c in list(GLOBAL_BUS_CACHE.items()) if c.get("tt_html") and not c.get("is_train")})
+    for bus_id, (tt, pos) in pages.items():
+        if bus_id.startswith("-"):
+            continue
+        tt = tt.split('<div id="timetableNextContainer"')[0]
+        line = re.search(r'Linka\s+(\d+)', tt)
+        trips.append((line.group(1) if line else "", tuple(r[0] for r in parse_tt_rows(tt)), pos))
+    conn = _gtfs_conn()
+    try:
+        lines = [r[0] for r in conn.execute(
+            "SELECT DISTINCT r.route_short_name FROM stops s JOIN stop_times st USING(stop_id) JOIN trips t USING(trip_id) "
+            "JOIN routes r USING(route_id) WHERE s.lat = 0")]
+    finally:
+        conn.close()
+    for line in lines:
+        trips += [(line, tuple(s[0] for s in stops), next(((s[1], s[2]) for s in stops if s[1]), None))
+                  for stops in _line_variants(line, get_prague_time().strftime("%Y%m%d")) if not all(s[1] for s in stops)]
+
+    known, unknown = {}, {}
+    for line, names, anchor in dict.fromkeys(trips):
+        spots = []
+        for name in names:
+            if (line, name) not in known:
+                known[(line, name)] = _lookup_stop_coords(name, anchor=anchor, bus_mode="bus")
+            pos, conf = known[(line, name)]
+            anchor = pos or anchor
+            spots.append({"name": name, "lat": pos[0], "lng": pos[1], "sure": conf in ("exact", "manual")} if pos else None)
+        for i, name in enumerate(names):
+            if spots[i] and spots[i]["sure"]:
+                continue
+            u = unknown.setdefault(_norm_txt(name), {
+                "name": name, "state": "approx" if spots[i] else "missing", "lines": [],
+                "lat": spots[i] and spots[i]["lat"], "lng": spots[i] and spots[i]["lng"],
+                "prev": next((s for s in reversed(spots[:i]) if s and s["sure"]), None),
+                "next": next((s for s in spots[i + 1:] if s and s["sure"]), None)})
+            if line and line not in u["lines"]:
+                u["lines"].append(line)
+    for ov in STOP_OVERRIDES.values():
+        if ov.get("notfound"):
+            unknown[_norm_txt(ov["name"])] = {"name": ov["name"], "state": "wrong", "lines": ov.get("custom_lines") or [], "lat": ov["lat"],
+                                              "lng": ov["lng"], "prev": None, "next": None, "mode": ov.get("mode")}
+
+    for u in unknown.values():
+        near = [s for s in (u["prev"], u["next"], u) if s and s["lat"]]
+        words, tips = _tokenize(u["name"]), []
+        if near:
+            lat, lng = sum(s["lat"] for s in near) / len(near), sum(s["lng"] for s in near) / len(near)
+            for idx, (name, la, lo) in enumerate(GTFS_STOPS):
+                if abs(la - lat) < 0.08 and abs(lo - lng) < 0.12 and words & GTFS_TOKENS[idx]:
+                    tips.append((-len(words & GTFS_TOKENS[idx]), haversine_m(lat, lng, la, lo), name, la, lo))
+        u["tips"] = [{"name": n, "lat": la, "lng": lo} for _, _, n, la, lo in sorted(tips)[:4]]
+    return sorted(unknown.values(), key=lambda u: (u["state"] == "approx", u["name"]))
+
+
+@mapa_bp.route('/api/admin/unknown_stops')
+def api_admin_unknown_stops():
     is_admin, _ = _check_admin_request('admin')
     if not is_admin:
-        return jsonify({"status": "error", "message": "Neautorizov\u00e1no"}), 401
-    data = request.get_json(silent=True) or {}
-    stop_name = str(data.get("stop_name", "")).strip()
-    bus_id = str(data.get("bus_id", "")).strip()
-    if stop_name:
-        print(f"[ROUTE-MISS] Zast\u00e1vka nenalezena: '{stop_name}' (bus {bus_id})", flush=True)
-    return jsonify({"status": "ok"})
+        return jsonify({"status": "error", "message": "Neautorizováno"}), 401
+    if not GTFS_LOADED:
+        return jsonify({"status": "error", "message": "Jízdní řády se teprve načítají, zkus to za chvíli."}), 503
+    if time.time() - _UNKNOWN_STOPS["t"] > 120:
+        _UNKNOWN_STOPS.update(stops=_find_unknown_stops(), t=time.time())
+    return jsonify({"status": "success", "stops": _UNKNOWN_STOPS["stops"]})
+
+
+def _find_lines(q):
+    """Čísla linek podle dotazu: celé „460537“, veřejné „537“, jinak začátek čísla („490“)."""
+    q = re.sub(r'\D', '', str(q or ''))
+    lines = sorted({l for ls in GTFS_LINES for l in ls})
+    if not q:
+        return []
+    return ([l for l in lines if l == q] or [l for l in lines if len(q) <= 3 and l[-3:].lstrip('0') == q.lstrip('0')]
+            or [l for l in lines if l.startswith(q)])
+
+
+@functools.lru_cache(maxsize=512)
+def _line_variants(line, day):
+    """Všechny různé trasy linky podle spojů platných od daného dne: [((název, lat, lng), ...)], nejdelší první."""
+    conn = _gtfs_conn()
+    try:
+        valid = {r[0] for r in conn.execute("SELECT service_id FROM calendar WHERE end_date >= ? UNION "
+                                            "SELECT service_id FROM calendar_dates WHERE date >= ? AND exception_type = 1", (day, day))}
+        trips = {}
+        for trip_id, service, name, lat, lng in conn.execute(
+                "SELECT t.trip_id, t.service_id, s.name, s.lat, s.lon FROM routes r JOIN trips t USING(route_id) JOIN stop_times st USING(trip_id) "
+                "JOIN stops s USING(stop_id) WHERE r.route_short_name = ? ORDER BY t.trip_id, st.stop_sequence", (line,)):
+            trips.setdefault((service in valid, trip_id), []).append((name.strip(), lat, lng))
+    finally:
+        conn.close()
+    current = [tuple(s) for (ok, _), s in trips.items() if ok] or [tuple(s) for s in trips.values()]
+    return sorted(dict.fromkeys(current), key=len, reverse=True)
+
+
+def _line_shape(line):
+    """Linka pro mapu: zastávky v pořadí jízdy a úseky mezi nimi (každý jen jednou, i když tudy jede víc spojů)."""
+    variants = _line_variants(line, get_prague_time().strftime("%Y%m%d"))
+    drawn = {}  # trasa -> čára, kterou admin nakreslil ručně
+    for key, shape in CUSTOM_ROUTES.items():
+        num, first, last = (key.split("_") + ["", ""])[:3]
+        if is_same_line(line, num):
+            ends = _name_words(first), _name_words(last)
+            v = next((v for v in variants if _same_stop_words(ends[0], _name_words(v[0][0])) and _same_stop_words(ends[1], _name_words(v[-1][0]))), None)
+            if v:
+                drawn[v] = shape["coords"] if isinstance(shape, dict) else shape
+    stops, index, seen, paths, unknown = [], {}, set(), [], []
+    for v in sorted(variants, key=lambda v: v not in drawn):
+        order = []
+        for name, lat, lng in v:
+            key = _norm_txt(name)
+            if key not in index:
+                ov = _stop_override(key, "bus", name)
+                if ov:
+                    lat, lng = ov["lat"], ov["lng"]
+                elif not lat:
+                    pos, conf = _lookup_stop_coords(name, anchor=(stops[order[-1]]["lat"], stops[order[-1]]["lng"]) if order else None)
+                    lat, lng = pos if conf == "exact" else (None, None)
+                if not lat:
+                    if name not in unknown:
+                        unknown.append(name)
+                    continue
+                index[key] = len(stops)
+                stops.append({"name": name, "display_name": (ov or {}).get("display_name") or "", "lat": lat, "lng": lng,
+                              "manual": bool(ov), "approx": bool(ov and ov.get("approx"))})
+            order.append(index[key])
+        run = None
+        for a, b in zip(order, order[1:]):
+            if a == b:
+                continue
+            if frozenset((a, b)) in seen:
+                run = None
+                continue
+            seen.add(frozenset((a, b)))
+            if run is None:
+                run = [a]
+                paths.append({"stops": run, "shape": drawn.get(v)})
+            run.append(b)
+    longest = variants[0] if variants else (("", 0, 0),)
+    return {"line": line, "short": line[3:].lstrip("0") if len(line) == 6 else line, "name": f"{longest[0][0]} – {longest[-1][0]}",
+            "stops": stops, "paths": paths, "unknown": unknown}
 
 
 @mapa_bp.route('/api/lines_map')
 def api_lines_map():
-    """Verejny endpoint: vrati zastávky (s pořadím) pro filtrovane linky.
-    Parametr q: prefix nebo cele cislo linky (napr. '490', '760', '490735').
-    Vraci: {lines: {linka: [stops]}} kde kazdy stop ma name/lat/lng.
-    Poradi zastávek je urceno sekvenci z JR (jizda po trase ze zapad na vychod
-    nebo sever-jih, na zaklade heuristiky).
-    POZNAMKA: pro kazde unikatni cislo linky se zastávky RADI metodou
-    nejblizsiho souseda (nearest-neighbor) od prvniho bodu, cimz se ziskava
-    priblizna ale vizualne smysluplna trasa bez nutnosti mit ulozene stop_times."""
-    q = (request.args.get('q') or '').strip()
+    """Veřejné: trasy linek podle GTFS. Po silnici je mezi zastávkami dokreslí prohlížeč."""
     if not GTFS_LOADED:
-        return jsonify({'status': 'error', 'message': 'GTFS data nejsou načtena'}), 503
-
-    # Normalizuj dotaz: "490735" -> hledej taky "735", "490735", "735" a "490" (zkraceni)
-    # Cesty jake uzivatel zadava v PVVD (490735) vs jak jsou v GTFS (735)
-    q_raw = q
-    q_digits = re.sub(r'\D', '', q) if q else ''
-    # Pokud uzivatel zadal dlouhe cislo (>=6 cifer), zkus taky posledni 3
-    q_variants = set([q_digits])
-    if len(q_digits) >= 6:
-        q_variants.add(q_digits[-3:])  # 490735 -> 735
-        q_variants.add(q_digits[-4:])  # 490735 -> 0735
-    # Pokud zadal kratke cislo, zkus taky s prefixem (735 -> 490735) - matchuje oba
-    q_variants = {v for v in q_variants if v}
-
-    LAT_MIN, LAT_MAX = 49.2, 50.2
-    LON_MIN, LON_MAX = 12.4, 13.8
-    line_stops = {}
-    for idx, ln_list in enumerate(GTFS_LINES):
-        if not ln_list:
-            continue
-        name, la, lo = GTFS_STOPS[idx]
-        key = _norm_txt(name)
-        m = GTFS_MODES[idx] if idx < len(GTFS_MODES) else None
-        m_str = m or "bus"
-        ov = _stop_override(key, m_str, name)
-        eff_lat = ov['lat'] if ov else la
-        eff_lng = ov['lng'] if ov else lo
-        disp = (ov.get('display_name') or '') if ov else ''
-        for l in ln_list:
-            l_digits = re.sub(r'\D', '', l)
-            # Filtruj: pokud q zadano, shoda prefixu ci sufixu
-            if not (LAT_MIN <= la <= LAT_MAX and LON_MIN <= lo <= LON_MAX):
-                continue
-            if q_variants:
-                # Match: linka odpovida kterekoliv varianté dotazu
-                matched = any(
-                    l_digits == v or l_digits.startswith(v) or v == l_digits or
-                    (len(v) >= 3 and l_digits == v)
-                    for v in q_variants
-                )
-                if not matched:
-                    continue
-            if l not in line_stops:
-                line_stops[l] = []
-            line_stops[l].append({'name': disp or name, 'lat': eff_lat, 'lng': eff_lng})
-
-    line_stops = {l: s for l, s in line_stops.items() if len(s) >= 3}
-    if len(line_stops) > 200:
-        return jsonify({'status': 'error',
-                        'message': f'Nalezeno {len(line_stops)} linek — zadej přesnější číslo (např. 424, 722)'}), 400
-
-    result = {}
-    line_names = {}
-    for l, stops in line_stops.items():
-        # Deduplikuj (stejný bod z více stop_id)
-        seen = set()
-        unique = []
-        for s in stops:
-            k = (round(s['lat'],4), round(s['lng'],4))
-            if k not in seen:
-                seen.add(k)
-                unique.append(s)
-        # Byla odstraněna problematická sort_stops_nn, která 
-        # způsobovala cik-cak spojování bodů linek.
-        result[l] = unique
-        # Generuj název linky: první zastávka - poslední zastávka
-        if len(unique) >= 2:
-            first_stop = unique[0].get('name', '')
-            last_stop = unique[-1].get('name', '')
-            line_names[l] = f"{first_stop} - {last_stop}"
-        else:
-            line_names[l] = l
-
-    return jsonify({'status': 'success', 'lines': result, 'line_names': line_names, 'count': len(result)})
+        return jsonify({'status': 'error', 'message': 'Jízdní řády se teprve načítají, zkus to za chvíli.'}), 503
+    q = (request.args.get('q') or '').strip()
+    found = _find_lines(q)
+    if not found:
+        return jsonify({'status': 'error', 'message': f'Linka „{q}“ v jízdních řádech IDPK není.' if q else 'Zadej číslo linky, třeba 537.'}), 404
+    if len(found) > 60:
+        return jsonify({'status': 'error', 'message': f'Tomu odpovídá {len(found)} linek, zadej přesnější číslo.'}), 400
+    return jsonify({'status': 'success', 'lines': [_line_shape(l) for l in found]})
 
 
 @mapa_bp.route('/api/admin/report_situace')
@@ -17388,67 +17405,23 @@ def admin_clean_trains():
 
 @mapa_bp.route('/api/admin/line_stops')
 def api_admin_line_stops():
-    """NT linka-editor: vrati vsechny zastavky pro dané číslo linky Z CELE GTFS DB,
-    BEZ JAKEHOKOLI BBOXU. Pouziva GTFS_LINES pole (nacitane z DB), takze staci
-    zadne sitove pozadavky, vsechno je v pameti.
-
-    Hledani je flexibilni: '722' najde zastavky kde je linka '722', '490722'
-    i '722' se berou jako ekvivalentni — porovna se suffix i cele cislo."""
+    """Editor linky: zastávky v pořadí jízdy a navíc ty, které k lince ručně přidal admin."""
     is_admin, _ = _check_admin_request('admin')
     if not is_admin:
         return jsonify({"status": "error", "message": "Neautorizov\u00e1no"}), 401
-    line_q = (request.args.get("line") or "").strip()
-    if not line_q:
-        return jsonify({"status": "error", "message": "Chybi cislo linky"}), 400
     if not GTFS_LOADED:
-        return jsonify({"status": "error", "message": "GTFS data nejsou nactena"}), 503
-
-    # Normalizuj dotaz pro flexibilni porovnani
-    q_norm = re.sub(r'\D', '', line_q)  # jen cislice
-
-    matches = []
-    seen_key = {}  # norm_name -> index do matches (pro deduplikaci)
-    for idx, ln_list in enumerate(GTFS_LINES):
-        if not ln_list:
-            continue
-        found = False
-        for l in ln_list:
-            l_norm = re.sub(r'\D', '', l)
-            if l_norm == q_norm or l_norm.endswith(q_norm) or q_norm.endswith(l_norm):
-                found = True
-                break
-        if not found:
-            continue
-        name, la, lo = GTFS_STOPS[idx]
-        key = _norm_txt(name)
-        m = GTFS_MODES[idx] if idx < len(GTFS_MODES) else None
-        m_str = m or "bus"
-        ov = _stop_override(key, m_str, name)
-        eff_lat = ov["lat"] if ov else la
-        eff_lng = ov["lng"] if ov else lo
-        eff_lines = (ov.get("custom_lines") if ov and ov.get("custom_lines") is not None else ln_list) or []
-        md = GTFS_MODES[idx] if idx < len(GTFS_MODES) else None
-
-        if key in seen_key:
-            # Stejna zastavka na jine nastupisté — jen sluc linky
-            matches[seen_key[key]]["lines"] = sorted(set(matches[seen_key[key]]["lines"]) | set(eff_lines))
-            continue
-        seen_key[key] = len(matches)
-        matches.append({
-            "name": name,
-            "display_name": (ov.get("display_name") or "") if ov else "",
-            "lat": eff_lat, "lng": eff_lng,
-            "mode": md, "lines": eff_lines,
-            "manual": bool(ov),
-            "approx": bool(ov and ov.get("approx")),
-        })
-
-    return jsonify({
-        "status": "success",
-        "stops": matches,
-        "count": len(matches),
-        "line_query": line_q,
-    })
+        return jsonify({"status": "error", "message": "Jízdní řády se teprve načítají, zkus to za chvíli."}), 503
+    q = (request.args.get("line") or "").strip()
+    found = _find_lines(q)
+    if len(found) != 1:
+        return jsonify({"status": "error", "message": f"Upřesni číslo linky: {', '.join(found[:8])}" if found else f"Linka „{q}“ v jízdních řádech není."}), 404
+    data = _line_shape(found[0])
+    names = {_norm_txt(s["name"]) for s in data["stops"]}
+    for key, ov in STOP_OVERRIDES.items():
+        if found[0] in (ov.get("custom_lines") or []) and key.split("|")[0] not in names:
+            data["stops"].append({"name": ov["name"], "display_name": ov.get("display_name") or "", "lat": ov["lat"], "lng": ov["lng"],
+                                  "manual": True, "approx": bool(ov.get("approx")), "extra": True})
+    return jsonify({"status": "success", **data})
 
 
 @mapa_bp.route('/api/bus_detail/<bus_id>')
