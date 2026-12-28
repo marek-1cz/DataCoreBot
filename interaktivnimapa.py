@@ -12099,6 +12099,9 @@ def background_map_worker():
                         c["spz_verified"] = False
                     c["spz_inherited"] = spz_inherited
 
+                if normalize_spz_key(spz):
+                    c["investigating"] = False  # SPZ se našla; jinak by mapa místo ní dál psala „Zjišťování SPZ“
+
                 bind_bus_to_spz_metadata(c, spz)
 
                 # ── ŽIVOTNÍ CYKLUS A STATUSY (PVVD TELEMETRIE, ARRIVA LIVE, ODSTAVENÍ A ČEKÁNÍ NA SPOJ) ──
