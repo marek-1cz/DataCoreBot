@@ -1535,6 +1535,7 @@ body.nt-add-active #map{cursor:crosshair !important;}
 #close-route-btn, #edit-route-btn, #save-route-btn { display:none; position:fixed; z-index:4200; border-radius:24px; padding:8px 22px; font-size:13px; font-weight:700; cursor:pointer; backdrop-filter:blur(8px); transition:all .2s; letter-spacing:.3px; }
 #close-route-btn { top: 90px; bottom: auto; left: 50%; padding: 12px 28px; font-size: 15px; transform:translateX(-50%); background:rgba(15,23,42,.92); color:#ef4444; border:1.5px solid #ef4444; box-shadow:0 4px 20px rgba(239,68,68,.35); }
 #close-route-btn:hover { background:#ef4444; color:#fff; box-shadow:0 4px 28px rgba(239,68,68,.6); }
+#fix-route-btn { display:none; position:fixed; z-index:4200; top:146px; left:50%; transform:translateX(-50%); padding:10px 20px; border-radius:24px; background:#fbbf24; color:#1c1300; border:0; font-size:14px; font-weight:700; white-space:nowrap; cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,.5); }
 #edit-route-btn { bottom: 40px; left: calc(50% + 65px); transform:translateX(-50%); background:rgba(15,23,42,.92); color:#38bdf8; border:1.5px solid #38bdf8; box-shadow:0 4px 20px rgba(56,189,248,.35); }
 #edit-route-btn:hover { background:#38bdf8; color:#fff; box-shadow:0 4px 28px rgba(56,189,248,.6); }
 #save-route-btn { bottom: 40px; left: calc(50% + 65px); transform:translateX(-50%); background:rgba(239,68,68,.92); color:white; border:1.5px solid #f87171; box-shadow:0 4px 20px rgba(239,68,68,.35); }
@@ -1863,12 +1864,13 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
   .ap-h { padding: 6px 6px 6px 16px; } .ap-x { width: 42px; height: 42px; } .ap-b, .ap-f, .lp-tabs { padding-left: 16px; padding-right: 16px; }
   .ap-in { height: 44px; font-size: 16px; } .ap-btn { min-height: 44px; font-size: 14px; } .ap-item { min-height: 48px; font-size: 14px; } .ap-item .ap-btn { min-height: 38px; }
   .lp-tabs button { min-height: 36px; font-size: 13px; } #nt-edit-pop label { min-height: 40px; }
-  body:has(.adm-panel.open) :is(#admin-screen-freeze-btn, #close-route-btn, #edit-route-btn, #hud) { display: none !important; }
+  body:has(.adm-panel.open) :is(#admin-screen-freeze-btn, #close-route-btn, #edit-route-btn, #fix-route-btn, #hud) { display: none !important; }
   body:has(:is(.leaflet-popup.sheet, #stop-info-pop[style*="flex"])) #admin-screen-freeze-btn { display: none !important; }
   body #admin-toast { white-space: normal !important; width: max-content; max-width: 86vw; box-sizing: border-box; text-align: center; }
   body:has(.adm-panel.open) #admin-toast { bottom: auto !important; top: 64px; }
   #hud { top: auto; bottom: calc(var(--bar) + 12px); left: 10px; right: auto; z-index: 4500; }
   #close-route-btn, #edit-route-btn, #save-route-btn { top: auto; bottom: calc(var(--bar) + 14px); padding: 10px 20px; font-size: 13px; z-index: 4700; }
+  #fix-route-btn { top: 72px; min-height: 44px; }
   #close-route-btn { left: 30%; } #edit-route-btn, #save-route-btn { left: 72%; }
   #admin-toast { bottom: calc(var(--bar) + 66px) !important; }
   #admin-screen-freeze-btn { left: 10px !important; bottom: calc(var(--bar) + 12px) !important; z-index: 4400 !important; }
@@ -2210,6 +2212,7 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
 
   <div id="close-route-btn" onclick="closeActiveRoute()"><i class="fas fa-times"></i> Zavřít trasu</div>
 
+  <button id="fix-route-btn" onclick="openMissing(_routeScope)"></button>
   <div id="edit-route-btn" onclick="startEditRouteRoads()"><i class="fas fa-edit"></i> Silnice</div>
   <div id="save-route-btn" onclick="saveRouteRoads()"><i class="fas fa-save"></i> ULOŽIT TRASU</div>
   <div id="hud">
@@ -2272,6 +2275,7 @@ body.nav-static #nav-pin-btn, body.nav-glass:not(.nav-glass-hide) #nav-pin-btn {
       </div>
       <div id="lines-status" class="ap-note">Zadej číslo linky. Na „490“ se ukážou všechny linky, které tak začínají.</div>
       <div id="lines-legend"></div>
+      <button id="lines-fix" class="ap-btn main" style="display:none;width:100%;margin-top:10px;" onclick="openMissing(_lineScope)"></button>
       <button id="lines-clear" class="ap-btn" style="display:none;width:100%;margin-top:10px;" onclick="clearLinesOverlay()">Smazat z mapy</button>
     </div>
   </div>
@@ -3594,13 +3598,44 @@ function renderSpzLog(){
     body.appendChild(line);
   });
 }
+// Neznámé zastávky jdou zúžit na linku nebo trasu, která je zrovna na mapě
+let _missScope=null,_routeScope=null,_lineScope=null,_missAll='';
+function openMissing(scope){_missScope=scope;_missAll='';admOpen('log-panel');setLogTab('missing');}
+const _fixLabel=n=>'⚠️ Opravit zastávky ('+n+')';
+function _routeProblems(list){
+  let stops=currentRouteData.stops,bus=lastArr.find(b=>b.id===currentRouteBusId),out=[];
+  let key=s=>_stopTxt(s.name).toLowerCase(),known=new Map(list.map(u=>[key(u),u]));
+  let bad=s=>!s.lat||(!s.substitute&&(s.approx||s.confidence==='fuzzy'||s.confidence==='geocoded'))||(known.get(key(s))||{}).state==='wrong';
+  stops.forEach((s,i)=>{
+    if(!bad(s)||stops.findIndex(x=>key(x)===key(s))<i)return;
+    let u=known.get(key(s))||{};
+    out.push({name:s.name,lat:s.lat,lng:s.lng,state:u.state==='wrong'?'wrong':s.lat?'approx':'missing',lines:u.lines||(bus&&bus.line?[String(bus.line)]:[]),
+      mode:u.mode||s.mode,tips:u.tips,prev:stops.slice(0,i).reverse().find(x=>!bad(x)),next:stops.slice(i+1).find(x=>!bad(x))});
+  });
+  return out;
+}
+async function _unknownStops(){
+  let data=await(await fetch('/api/admin/unknown_stops')).json();
+  if(data.status!=='success')throw new Error(data.message);
+  return data.stops;
+}
 async function renderMissingLog(){
-  let body=document.getElementById('log-missing-body'),data;
+  let body=document.getElementById('log-missing-body'),stops;
   if(!body.childElementCount)admNote(body,'Procházím jízdní řády vozů…');
-  try{data=await(await fetch('/api/admin/unknown_stops')).json();}catch(e){data={message:'Spojení se serverem se nepovedlo.'};}
-  if(data.status!=='success'){admNote(body,data.message||'Seznam se nepodařilo načíst.');return;}
-  admNote(body,data.stops.length?'U těchto zastávek systém nezná polohu, nebo ji jen odhaduje. Klepni na zastávku a ukaž, kde leží.':'Systém zná polohu všech zastávek z jízdních řádů.');
-  data.stops.forEach(s=>{
+  try{stops=await _unknownStops();}catch(e){admNote(body,'Seznam se nepodařilo načíst. '+e.message);return;}
+  let scope=_missScope,only=scope&&_missAll!==scope.key;
+  if(only)stops=scope.pick(stops);
+  admNote(body,stops.length?'U těchto zastávek systém nezná polohu, nebo ji jen odhaduje. Klepni na zastávku a ukaž, kde leží.':only?scope.title+' má v pořádku všechny zastávky.':'Systém zná polohu všech zastávek z jízdních řádů.');
+  if(scope){
+    let row=document.createElement('div');row.className='ap-row';
+    [[scope.title,''],['Všechny linky',scope.key]].forEach(([txt,all])=>{
+      let b=document.createElement('button');
+      b.className='ap-btn'+(!all===only?' main':'');b.textContent=txt;b.onclick=()=>{_missAll=all;renderMissingLog();};
+      row.appendChild(b);
+    });
+    body.prepend(row);
+  }
+  stops.forEach(s=>{
     let where=s.lines.length?'Linka '+s.lines.map(shortLine).join(', '):'';
     let b=admItem(_stopTxt(s.name),[{missing:'Poloha chybí',approx:'Jen odhad',wrong:'Označená jako špatná'}[s.state],where].filter(Boolean).join(' · '));
     b.insertAdjacentHTML('afterbegin',`<i class="fas fa-map-marker-alt" style="color:${s.state==='approx'?'#fbbf24':'#f87171'};"></i>`);
@@ -3680,15 +3715,21 @@ async function saveStopFix(){
   let {stop:s,pos}=_fix,fresh=s.state==='new',btn=document.getElementById('fix-save');
   let name=fresh?document.getElementById('fix-name').value.trim():s.name;
   let body={name,lat:pos[0],lng:pos[1],mode:document.getElementById('fix-mode').value,approx:false,notfound:false};
-  if(s.lines&&s.lines.length&&s.state!=='approx')body.custom_lines=s.lines;
+  let lines=(s.lines||[]).filter(l=>/^[0-9]{6}$/.test(l));
+  if(lines.length&&s.state!=='approx')body.custom_lines=lines;
   btn.disabled=true;
   try{
     let rd=await(await fetch('/api/admin/save_stop_override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
     if(rd.status!=='success')throw new Error(rd.message||'neznámá chyba');
-    showAdminToast('Uloženo: '+_stopTxt(name),true);
     appLog('Zastávka „'+name+'“ uložena na '+pos[0].toFixed(5)+', '+pos[1].toFixed(5),'ok');
     if(ntMode)loadNTStops();
-    refreshActiveRoute();
+    await refreshActiveRoute();
+    if(_lineScope&&_missScope===_lineScope){
+      let scope=_lineScope;
+      document.getElementById('lines-filter-inp').value=scope.line;loadLinesOverlay();
+      _missScope=scope;
+    }
+    showAdminToast('Uloženo: '+_stopTxt(name),true);
     closeStopFix();
   }catch(e){showAdminToast('Neuloženo: '+e.message,false);fixButton();}
 }
@@ -4727,6 +4768,7 @@ function startEditRouteRoads() {
   if(waypoints.length < 2) return;
   routeLayer.clearLayers();
   document.getElementById('edit-route-btn').style.display = 'none';
+  document.getElementById('fix-route-btn').style.display = 'none';
   showAdminToast('Přesuňte zastávky pro úpravu jejich pozice na trase. Pro autobusy lze měnit i tvar čáry.', true);
   
   let bus = lastArr.find(b=>b.id===window.currentRouteBusId);
@@ -4947,12 +4989,24 @@ function closeActiveRoute(){
     window.autoRoutingControl = null;
   }
   if(activeRouteId){let btn=document.getElementById('route-btn-'+activeRouteId);if(btn){btn.textContent='🗺️ Zobrazit trasu';btn.style.background='#334155';}}
-  activeRouteId=null;
+  activeRouteId=null;_routeFix(null);
   let eBtn=document.getElementById('edit-route-btn');if(eBtn)eBtn.style.display='none';
   let sBtn=document.getElementById('save-route-btn');if(sBtn)sBtn.style.display='none';
   let crb=document.getElementById('close-route-btn');if(crb)crb.style.display='none';
 }
+function _routeFix(busId){
+  let btn=document.getElementById('fix-route-btn'),n=0;
+  if(_missScope===_routeScope)_missScope=_lineScope;
+  _routeScope=null;
+  if(IS_ADMIN&&busId){
+    let bus=lastArr.find(b=>b.id===busId);
+    _missScope=_routeScope={key:'r'+busId,title:'Linka '+(bus&&bus.line||'?'),pick:_routeProblems};
+    n=_routeProblems([]).length;
+  }
+  btn.textContent=_fixLabel(n);btn.style.display=n?'block':'none';
+}
 async function toggleRoute(busId){
+  _routeFix(null);
   if(activeRouteId===busId){
     routeLayer.clearLayers();activeRouteId=null;
     let btn=document.getElementById('route-btn-'+busId);
@@ -5189,6 +5243,7 @@ function _renderRoute(busId,data,btn){
     document.getElementById('log-tab-missing').classList.add('new');
   }
   appLog('Trasa '+busId+': '+found+'/'+data.stops.length+' (nejisté:'+uncertain+' chybí:'+missing.length+')','info');
+  _routeFix(busId);
   let label='🗺️ Zavřít trasu ('+found+'/'+data.stops.length+' zast.)'+(uncertain?' ⚠️'+uncertain:'')+(missing.length?' ❓'+missing.length:'');
   if(btn){btn.textContent=label;btn.style.background='#1e40af';}
   let crb=document.getElementById('close-route-btn');if(crb)crb.style.display='block';
@@ -5539,11 +5594,22 @@ async function loadLinesOverlay(){
   });
   document.getElementById('lines-clear').style.display='';
   _fitLines(_lines);
+  if(_lines.length===1)_lineFix(_lines[0]);
   status.textContent=few?'Kreslím trasu po silnicích…':`${_lines.length} linek. Klepni na linku a její trasa se dokreslí po silnicích.`;
   if(!few)return;
   let ok=true;
   for(let l of _lines)ok=await _lineRoads(l)&&ok;
   if(req===_linesReq)status.textContent=ok?'':'Část trasy se po silnici nepodařilo dokreslit, tečkovaně je spojnice zastávek.';
+}
+async function _lineFix(l){
+  if(!IS_ADMIN)return;
+  let mine=s=>s.lines.some(x=>x===l.line||(x.length<6&&x===l.short));
+  let scope=_missScope=_lineScope={key:'l'+l.line,line:l.line,title:'Linka '+l.short,pick:list=>list.filter(mine)};
+  let btn=document.getElementById('lines-fix'),n=0;
+  btn.style.display='none';
+  try{n=scope.pick(await _unknownStops()).length;}catch(e){}
+  if(_lineScope!==scope)return;
+  btn.textContent=_fixLabel(n);btn.style.display=n?'':'none';
 }
 function _fitLines(list){
   let pts=list.flatMap(l=>l.stops.map(s=>[s.lat,s.lng]));
@@ -5588,7 +5654,7 @@ async function _highlightLine(l){
   _lines.forEach(x=>x.polys.forEach(p=>p.setStyle({opacity:off||x===l?.85:.2})));
   if(off)return;
   l.row.classList.add('on');
-  _lineStops(l);_fitLines([l]);
+  _lineStops(l);_fitLines([l]);_lineFix(l);
   l.polys.forEach(p=>p.bringToFront());l.dots.forEach(d=>d.bringToFront());
   if(!await _lineRoads(l))document.getElementById('lines-status').textContent='Trasu po silnici se teď nepodařilo dokreslit, tečkovaně je spojnice zastávek.';
 }
@@ -5597,6 +5663,9 @@ function clearLinesOverlay(){
   document.getElementById('lines-status').textContent='';
   document.getElementById('lines-legend').innerHTML='';
   document.getElementById('lines-clear').style.display='none';
+  document.getElementById('lines-fix').style.display='none';
+  if(_missScope===_lineScope)_missScope=_routeScope;
+  _lineScope=null;
 }
 
 // === Veřejné "Zobrazit zastávky" + stop info popup ===
