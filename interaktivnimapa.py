@@ -8344,6 +8344,23 @@ class BusFusionEngine:
                 arriva_spz_set.add(a["_norm_spz"])
         arriva_by_norm = {a["_norm_spz"]: a for a in arriva_buses if a["_norm_spz"]}
 
+        # Kdo teď kterou SPZ má. Vůz na lince, kterou Arriva nezná (např. 537), o ni nesmí přijít kvůli vozu poblíž.
+        pvvd_pos = {str(p["id"]): (float(p.get("lat") or 0), float(p.get("lng") or 0)) for p in pvvd_buses}
+        spz_holders = {}
+        for h_id, h in self.registry_by_pvvd.items():
+            h_norm = normalize_spz_key(h.get("locked_spz") or h.get("spz"))
+            if h_norm and (h.get("spz_verified") or h_norm not in spz_holders):
+                spz_holders[h_norm] = (h_id, bool(h.get("spz_verified")), *pvvd_pos.get(h_id, (h.get("lat") or 0, h.get("lng") or 0)))
+
+        def other_holder(a, p_id):
+            h = spz_holders.get(a["_norm_spz"])
+            return h if h and h[0] != p_id else None
+
+        def holder_is_closer(a, p_id, dist):
+            """SPZ má ověřenou jiný vůz a ten je u polohy z Arrivy blíž, takže patří jemu."""
+            h = other_holder(a, p_id)
+            return bool(h and h[1] and haversine_m(h[2], h[3], a["lat"], a["lng"]) <= dist)
+
         candidates = []
 
         # 1. Vytvoření skórovací matice pro všechny dvojice (PVVD x Arriva)
@@ -8381,7 +8398,8 @@ class BusFusionEngine:
                                 continue
                             d_a = haversine_m(p_lat, p_lng, a["lat"], a["lng"])
                             if d_a <= best_d and are_destinations_compatible(p.get("finalStopName"), a["finalStopName"])[0] \
-                                    and is_bearing_compatible(p.get("azm"), a.get("bearing")):
+                                    and is_bearing_compatible(p.get("azm"), a.get("bearing")) \
+                                    and not holder_is_closer(a, p_id, d_a):
                                 best_d, found_arr = d_a, a
                     if found_arr:
                         a_spz = found_arr.get("spz")
@@ -8584,11 +8602,16 @@ class BusFusionEngine:
                     if any((c[2] == p_id) != (c[3] == a_spz) and c[0] > score - 25.0
                            and c[2] not in assigned_pvvd and c[3] not in used_spz for c in candidates):
                         continue
-                    # Vůz už SPZ má: vyměnit ji až po dlouhodobém důkazu
-                    if prev.get("locked_spz") or prev.get("spz"):
-                        need = (600, 6) if prev.get("spz_verified") else (120, 3)
+                    # Vůz už SPZ má, nebo tahle patří jinému vozu: vyměnit ji až po dlouhodobém důkazu
+                    has_own = bool(prev.get("locked_spz") or prev.get("spz"))
+                    holder = other_holder(a_bus, p_id)
+                    if holder_is_closer(a_bus, p_id, dist):
+                        continue
+                    if has_own or holder:
+                        need = (600, 6) if (has_own and prev.get("spz_verified")) or (holder and holder[1]) else (120, 3)
                         if not self.spz_evidence(p_id, a_norm, a_bus["lat"], a_bus["lng"], *need):
                             continue
+                    if has_own:
                         prev.pop("locked_spz", None)
                         prev["spz_verified"] = False
                 assigned_pvvd[p_id] = {
@@ -8717,9 +8740,9 @@ class BusFusionEngine:
                     if str(p_id) in admin_locks:
                         pass
                     elif spz_val and spz_val in active_spzs:
-                        del self.registry_by_pvvd[p_id]
-                        self.parked_by_pvvd.pop(p_id, None)
-                        continue
+                        # SPZ prokazatelně jezdí na jiném voze; odstavený zůstane na mapě bez ní
+                        rec.update(spz=None, locked_spz=None, spz_verified=False)
+                        spz_val = None
 
                     rec["status"] = "PARKED"
                     curr_l = rec.get("line") or rec.get("current_line") or rec.get("last_valid_line")
@@ -9274,6 +9297,30 @@ def _mapa_data_save(kind, key, data, durable=True):
     return False
 
 
+LAST_TT = {}                  # id vozu -> [HTML posledního jízdního řádu, čas uložení]; po odstavení ho PVVD už neposílá
+
+
+def tt_has_table(tt):
+    """PVVD posílá místo řádu větu „nepodařilo načíst“; ta je ale i v dobrém řádu u následujícího spoje."""
+    return "<table" in (tt or "")
+
+
+def _remember_tt(bid, c):
+    """Vůz mizí z PVVD: uloží jeho poslední jízdní řád, ať jde zobrazit i u odstaveného."""
+    bid, tt = str(bid), c.get("tt_html")
+    if bid.startswith("-") or not tt_has_table(tt):
+        return
+    tt = re.sub(r'<div id="timetableNextContainer".*', '', tt, flags=re.DOTALL)
+    tt = re.sub(r'<t([hd]) class="time[^"]*">[^<]*</t\1>(?=\s*</tr>)', '', tt)            # sloupec Očekáváno
+    tt = re.sub(r'<p class="ride-caption">(?!Linka)[^<]*</p>|(?<=<tr)\s+class="is-[^>]*', '', tt)  # zpoždění a projeté zastávky
+    tt = re.sub(r'\s+', ' ', tt)
+    if (LAST_TT.get(bid) or [None])[0] == tt:
+        return
+    LAST_TT[bid] = [tt, int(time.time())]
+    from cloudflare_d1 import get_d1_client as get_d1
+    get_d1().execute_durable(MAPA_DATA_SQL, ["jr", bid, json.dumps(LAST_TT[bid], ensure_ascii=False), time.time()])
+
+
 def _nt_save_response(kind, key, data, message="Uloženo"):
     if not _mapa_data_save(kind, key, data):
         message += " (databáze je teď přetížená, zápis čeká ve frontě a odešle se sám)"
@@ -9327,6 +9374,9 @@ def _load_nt_data():
             data = json.loads(row["data"]) if row.get("data") else None
             if row["kind"] == "telemetry":
                 SAVED_POSITIONS.update(data or {})
+                continue
+            if row["kind"] == "jr":
+                LAST_TT.setdefault(row["key"], data)
                 continue
             target = {"stop": stops, "segment": segments, "route": routes}.get(row["kind"])
             if target is None:
@@ -10365,7 +10415,7 @@ def fetch_tt_bg(bus_id, cached_dict):
                     cached_dict["destination"] = real_dest
 
             # Ulozime HTML jizdniho radu
-            if "nepodařilo načíst" not in tt:
+            if tt_has_table(tt):
                 cached_dict["tt_html"] = tt
                 success = True
         except Exception as e_tt:
@@ -11527,6 +11577,12 @@ def background_map_worker():
             try:
                 FUSION_ENGINE.load_state(db_client=db_client)
                 restored_parked = 0
+                # Jednorázově: vozy, které o SPZ přišly, i když ji nikdo jiný nemá (podle jejich posledních jízd)
+                have = {normalize_spz_key(r.get("locked_spz") or r.get("spz")) for r in FUSION_ENGINE.registry_by_pvvd.values()}
+                for b_id, b_spz in {"27": "8P2 9512", "74": "8P2 9697", "140": "8P2 9712", "237": "8P2 9566", "10420": "9P4 5113"}.items():
+                    r = FUSION_ENGINE.registry_by_pvvd.get(b_id)
+                    if r and not (r.get("spz") or r.get("locked_spz")) and normalize_spz_key(b_spz) not in have:
+                        r.update(spz=b_spz, spz_verified=False)
                 parked_reg = {k: r for k, r in FUSION_ENGINE.registry_by_pvvd.items() if r.get("status") == "PARKED"}
                 for p_id, rec in {**parked_reg, **FUSION_ENGINE.parked_by_pvvd}.items():
                     p_id_str = str(p_id)
@@ -12376,6 +12432,8 @@ def background_map_worker():
                         else:
                             # Vůz prokazatelně zmizel z PVVD
                             was_offline = bool(c.get("is_offline"))
+                            if not was_offline:
+                                _remember_tt(bid, c)
                             c["is_offline"] = True
                             c["is_withdrawn"] = True
                             p_since = v.get("parked_since") or int(time.time())
@@ -17409,12 +17467,15 @@ def api_bus_detail(bus_id):
             tt_html = ""
             
         # Pokud se jízdní řád nepodařilo načíst z PVVD, zkusíme použít naši CACHE
-        if not tt_html or "nepodařilo načíst" in tt_html:
-            if bus_id in GLOBAL_BUS_CACHE and GLOBAL_BUS_CACHE[bus_id].get("tt_html"):
-                tt_html = GLOBAL_BUS_CACHE[bus_id]["tt_html"]
+        if not tt_has_table(tt_html):
+            tt_html = (GLOBAL_BUS_CACHE.get(bus_id) or {}).get("tt_html") or ""
+            if LAST_TT.get(bus_id) and (not tt_html or GLOBAL_BUS_CACHE[bus_id].get("is_offline")):
+                tt_html, saved_at = LAST_TT[bus_id]
+                saved_txt = datetime.fromtimestamp(saved_at, ZoneInfo("Europe/Prague")).strftime("%d.%m. %H:%M")
+                info_html = f"Poslední jízdní řád, než vůz {saved_txt} zmizel z mapy PVVD."
                 
         # Pokud cache stále nemáme, nebo selhalo i to
-        if not tt_html or "nepodařilo načíst" in tt_html:
+        if not tt_has_table(tt_html):
              tt_html = "<p style='color:#94a3b8;'>Jízdní řád není momentálně pro tento spoj dostupný (ani v paměti bota).</p>"
 
         # Strip active script/event handlers from upstream timetable HTML
