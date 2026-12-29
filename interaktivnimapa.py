@@ -13040,7 +13040,7 @@ def background_map_worker():
 
                 # ★ Plán B: Asynchronní Supabase operace v daemon vlákně - NIKDY neblokuje hlavní GPS smyčku!
                 active_ids_snapshot = list(safe_bus_cache_keys())
-                def _bg_supabase_sync(rows_to_save, active_ids, eg_save):
+                def _bg_supabase_sync(active_ids, eg_save):
                     global _bg_flush_in_progress
                     if _bg_flush_in_progress:
                         return
@@ -13049,25 +13049,8 @@ def background_map_worker():
                         return
                     _bg_flush_in_progress = True
                     try:
+                        # Kopie vozů se do Tursa neposílá: nic ji nečte a každých 5 minut to stálo stovky zápisů z kvóty
                         dbc = get_db_client()
-                        if dbc and rows_to_save:
-                            try:
-                                sb_cache_rows = []
-                                for r_c in rows_to_save:
-                                    r_copy = dict(r_c)
-                                    r_copy.pop("offline_since_time", None)
-                                    r_copy.pop("parked_since", None)
-                                    sb_cache_rows.append(r_copy)
-                                # Šetříme Turso kvótu - hromadný dump 360 řádků každých 5 min vyřazen
-                                pass
-                                try:
-                                    from local_db import try_sync_to_supabase as _try_sync
-                                    _try_sync(dbc)
-                                except Exception:
-                                    pass
-                            except Exception as e_flush:
-                                print(f"[SPZ CACHE] Chyba pri zapisu do Supabase (lokální kopie OK): {e_flush}", flush=True)
-
                         try:
                             FUSION_ENGINE.save_state(db_client=dbc)
                         except Exception:
@@ -13081,7 +13064,7 @@ def background_map_worker():
                     finally:
                         _bg_flush_in_progress = False
 
-                threading.Thread(target=_bg_supabase_sync, args=(cache_rows, active_ids_snapshot, _egress_save), daemon=True).start()
+                threading.Thread(target=_bg_supabase_sync, args=(active_ids_snapshot, _egress_save), daemon=True).start()
 
             # ── Metriky pro denní report ────────────────────────────────
             try:
