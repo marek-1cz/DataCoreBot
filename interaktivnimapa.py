@@ -2729,6 +2729,8 @@ const VEHICLE_ICONS = [
   [/setra.*416/, 'setra-s-416-le-business'],
   [/setra.*418/, 'setra-s-418-le-business'],
   [/setra.*518/, 'setra518le'],
+  [/sprinter/, 'sprinter'],
+  [/nahradni.*dekstra/, 'nv-dekstra'],
   [/dekstra/, 'dekstra'],
   [/rosero/, 'rosero'],
   [/sor.*10[.,]5/, 'sor10-5'],
@@ -3213,7 +3215,7 @@ window.adminSetSPZ=(id)=>{
     window.adminClearSPZ(id);
   }
 };
-const KNOWN_VEHICLE_TYPES=['Bus Design Sprinter 316 CDI','Dekstra LE 37','Iveco Crossway LE LINE 10.8M','Iveco Crossway LE LINE 13M','MAN EL 293 Lion´s City LE Ü','NÁHRADNÍ VOZIDLO Irisbus Crossway LE 12M','NÁHRADNÍ VOZIDLO SOR CN 10.5','NÁHRADNÍ VOZIDLO SOR CN 12','ROŠERO - P First FCLLI','Setra S 416 LE business','Setra S 418 LE business','Setra S 518 LE'];
+const KNOWN_VEHICLE_TYPES=['Bus Design Sprinter 316 CDI','Dekstra LE 37','Iveco Crossway LE LINE 10.8M','Iveco Crossway LE LINE 13M','MAN EL 293 Lion´s City LE Ü','NÁHRADNÍ VOZIDLO Dekstra LE 37','NÁHRADNÍ VOZIDLO Irisbus Crossway LE 12M','NÁHRADNÍ VOZIDLO SOR CN 10.5','NÁHRADNÍ VOZIDLO SOR CN 12','ROŠERO - P First FCLLI','Setra S 416 LE business','Setra S 418 LE business','Setra S 518 LE'];
 function knownVehicleTypes(){
   let live=(lastArr||[]).map(b=>b.vehicle_type).filter(t=>t&&!t.endsWith(' *')&&!/["<>]/.test(t));
   return [...new Set([...KNOWN_VEHICLE_TYPES,...live])].sort();
